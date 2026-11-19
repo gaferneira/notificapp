@@ -117,6 +117,7 @@ fun FilterSheetFooter(
     applyLabel: String,
     onApply: () -> Unit,
     modifier: Modifier = Modifier,
+    applyEnabled: Boolean = true,
 ) {
     Column(modifier = modifier.navigationBarsPadding()) {
         HorizontalDivider()
@@ -139,7 +140,7 @@ fun FilterSheetFooter(
                 )
                 Text(stringResource(R.string.clear_all))
             }
-            Button(onClick = onApply, modifier = Modifier.weight(1f)) {
+            Button(onClick = onApply, modifier = Modifier.weight(1f), enabled = applyEnabled) {
                 Text(applyLabel)
             }
         }

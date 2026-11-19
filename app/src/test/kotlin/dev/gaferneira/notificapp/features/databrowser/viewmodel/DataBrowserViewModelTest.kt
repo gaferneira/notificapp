@@ -10,14 +10,21 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
-import dev.gaferneira.notificapp.domain.model.DataBrowserRow
+import dev.gaferneira.notificapp.domain.model.DataRecord
+import dev.gaferneira.notificapp.domain.model.DataRecordField
 import dev.gaferneira.notificapp.domain.model.DataSort
+import dev.gaferneira.notificapp.domain.model.DataTopValue
+import dev.gaferneira.notificapp.domain.model.DataTotal
 import dev.gaferneira.notificapp.domain.model.ExportFormat
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserEffect
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserEvent
 import dev.gaferneira.notificapp.features.databrowser.contract.DataFilterChip
+import dev.gaferneira.notificapp.features.databrowser.contract.DataViewMode
 import dev.gaferneira.notificapp.features.databrowser.contract.FilterOption
+import dev.gaferneira.notificapp.features.databrowser.contract.SummaryFieldOption
+import dev.gaferneira.notificapp.features.databrowser.contract.isTableMode
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestField
 import dev.gaferneira.notificapp.testutil.createTestNotification
@@ -25,6 +32,7 @@ import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeDataBrowserRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeNotificationRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -50,11 +58,13 @@ class DataBrowserViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var repository: FakeDataBrowserRepository
+    private lateinit var preferences: FakeUserPreferencesRepository
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         repository = FakeDataBrowserRepository()
+        preferences = FakeUserPreferencesRepository()
     }
 
     @AfterEach
@@ -74,6 +84,7 @@ class DataBrowserViewModelTest {
         dataBrowserRepository = repository,
         ruleRepository = ruleRepository,
         notificationRepository = notificationRepository,
+        userPreferencesRepository = preferences,
         ioDispatcher = testDispatcher,
     )
 
@@ -85,7 +96,7 @@ class DataBrowserViewModelTest {
         @Test
         fun `filter change recreates the pager via flatMapLatest with the new filter`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
-            val collectJob = launch { viewModel.rows.collect { } }
+            val collectJob = launch { viewModel.records.collect { } }
             testDispatcher.scheduler.advanceUntilIdle()
 
             val newFilter = DataBrowserFilter(ruleIds = listOf("rule-1"))
@@ -99,7 +110,7 @@ class DataBrowserViewModelTest {
         @Test
         fun `a filter with a non-blank search query uses searchPaged instead of browsePaged`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
-            val collectJob = launch { viewModel.rows.collect { } }
+            val collectJob = launch { viewModel.records.collect { } }
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.onEvent(DataBrowserEvent.OnSearchQueryChange("invoice"))
@@ -152,7 +163,7 @@ class DataBrowserViewModelTest {
         @Test
         fun `OnSortChange updates the sort and requeries with it`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
-            val collectJob = launch { viewModel.rows.collect { } }
+            val collectJob = launch { viewModel.records.collect { } }
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.onEvent(DataBrowserEvent.OnSortChange(DataSort.RULE_ASC))
@@ -161,6 +172,353 @@ class DataBrowserViewModelTest {
             collectJob.cancel()
             viewModel.uiState.value.filter shouldBe DataBrowserFilter(sort = DataSort.RULE_ASC)
             repository.browseCalls.last() shouldBe DataBrowserFilter(sort = DataSort.RULE_ASC)
+        }
+    }
+
+    @Nested
+    inner class TableModeTests {
+
+        private val amountField = createTestField(id = "f1", name = "Amount", method = RuleField.ExtractionMethod.SmartAmountDetection)
+        private val merchantField = createTestField(id = "f2", name = "Merchant", method = RuleField.ExtractionMethod.SmartAmountDetection)
+        private val bank = createTestRule(
+            id = "bank",
+            name = "Bank",
+            actions = listOf(createTestAction(type = ActionType.SAVE_DATA, fields = listOf(merchantField, amountField))),
+        )
+
+        @Test
+        fun `the layout starts as cards`() = runTest(testDispatcher) {
+            createViewModel().uiState.value.viewMode shouldBe DataViewMode.CARDS
+        }
+
+        @Test
+        fun `OnViewModeChange switches the layout and persists the choice in the saved state`() = runTest(testDispatcher) {
+            val handle = SavedStateHandle()
+            val viewModel = createViewModel(savedStateHandle = handle)
+
+            viewModel.onEvent(DataBrowserEvent.OnViewModeChange(DataViewMode.TABLE))
+
+            viewModel.uiState.value.viewMode shouldBe DataViewMode.TABLE
+            createViewModel(savedStateHandle = handle).uiState.value.viewMode shouldBe DataViewMode.TABLE
+        }
+
+        @Test
+        fun `an unknown saved layout falls back to cards`() = runTest(testDispatcher) {
+            val handle = SavedStateHandle(mapOf("data_browser_view_mode" to "GRID"))
+
+            createViewModel(savedStateHandle = handle).uiState.value.viewMode shouldBe DataViewMode.CARDS
+        }
+
+        @Test
+        fun `table columns are the single filtered rule's field names in the rule's order`() = runTest(testDispatcher) {
+            val viewModel = createViewModel(ruleRepository = FakeRuleRepository(listOf(bank)), initialRuleId = "bank")
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.tableColumns shouldBe listOf("Merchant", "Amount")
+        }
+
+        @Test
+        fun `table columns are empty without a rule filter and follow the filter`() = runTest(testDispatcher) {
+            val viewModel = createViewModel(ruleRepository = FakeRuleRepository(listOf(bank)))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.tableColumns shouldBe emptyList()
+
+            viewModel.onEvent(DataBrowserEvent.OnFilterChange(DataBrowserFilter(ruleIds = listOf("bank"))))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.tableColumns shouldBe listOf("Merchant", "Amount")
+
+            viewModel.onEvent(DataBrowserEvent.OnFilterChange(DataBrowserFilter(ruleIds = listOf("bank", "other"))))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.tableColumns shouldBe emptyList()
+        }
+
+        @Test
+        fun `a chosen table is only effective while exactly one rule is filtered`() = runTest(testDispatcher) {
+            val viewModel = createViewModel(initialRuleId = "bank")
+            viewModel.onEvent(DataBrowserEvent.OnViewModeChange(DataViewMode.TABLE))
+            viewModel.uiState.value.isTableMode() shouldBe true
+
+            viewModel.onEvent(DataBrowserEvent.OnRemoveFilterChip(DataFilterChip.Rule("bank")))
+
+            viewModel.uiState.value.viewMode shouldBe DataViewMode.TABLE
+            viewModel.uiState.value.isTableMode() shouldBe false
+        }
+    }
+
+    @Nested
+    inner class TotalsTests {
+
+        private fun total(name: String, sum: Double = 10.0, count: Int = 1) = DataTotal(name, RuleField.FieldType.NUMBER, null, sum, count, min = 1.0, max = 9.0, latest = 5.0)
+
+        @Test
+        fun `totals are observed for the current filter and shown in the state`() = runTest(testDispatcher) {
+            repository.totals.value = listOf(total("Amount", 30.0, 3))
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.totals shouldBe listOf(total("Amount", 30.0, 3))
+            repository.totalsCalls shouldBe listOf(DataBrowserFilter())
+        }
+
+        @Test
+        fun `a filter change observes the totals of the new filter`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+            val newFilter = DataBrowserFilter(ruleIds = listOf("r1"), valueMin = 5.0)
+
+            viewModel.onEvent(DataBrowserEvent.OnFilterChange(newFilter))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            repository.totalsCalls shouldBe listOf(DataBrowserFilter(), newFilter)
+        }
+
+        @Test
+        fun `a sort change does not re-observe the totals unnecessarily`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(DataBrowserEvent.OnSortChange(DataSort.RULE_ASC))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            // The sort is part of the filter, so the flow is re-collected once; the totals themselves are unchanged.
+            repository.totalsCalls.last() shouldBe DataBrowserFilter(sort = DataSort.RULE_ASC)
+        }
+
+        @Test
+        fun `live updates replace the totals`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            repository.totals.value = listOf(total("Amount", 99.0, 9))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.totals.single().sum shouldBe 99.0
+        }
+
+        @Test
+        fun `every numeric group is kept in the repository's order, with no cap`() = runTest(testDispatcher) {
+            repository.totals.value = listOf(total("A"), total("B"), total("C"), total("D"))
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.totals.map { it.fieldName } shouldBe listOf("A", "B", "C", "D")
+        }
+
+        @Test
+        fun `nothing numeric leaves the totals empty`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.totals shouldBe emptyList()
+        }
+    }
+
+    @Nested
+    inner class SummaryTests {
+
+        private fun total(name: String, type: RuleField.FieldType = RuleField.FieldType.CURRENCY) = DataTotal(name, type, null, 10.0, 2, min = 1.0, max = 9.0, latest = 5.0)
+
+        private fun rule(id: String = "r1") = createTestRule(
+            id = id,
+            name = "Bank $id",
+            actions = listOf(
+                createTestAction(
+                    type = ActionType.SAVE_DATA,
+                    fields = listOf(
+                        createTestField(id = "f1", name = "Merchant", fieldType = RuleField.FieldType.STRING, method = RuleField.ExtractionMethod.SmartAmountDetection),
+                        createTestField(id = "f2", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = RuleField.ExtractionMethod.SmartAmountDetection),
+                        createTestField(id = "f3", name = "Date", fieldType = RuleField.FieldType.DATE, method = RuleField.ExtractionMethod.SmartAmountDetection),
+                    ),
+                ),
+            ),
+        )
+
+        private fun TestScope.singleRuleViewModel(): DataBrowserViewModel {
+            repository.totals.value = listOf(total("Amount"))
+            repository.topValues.value = listOf(DataTopValue("Merchant", "ICA", 9))
+            val viewModel = createViewModel(ruleRepository = FakeRuleRepository(listOf(rule())), initialRuleId = "r1")
+            testDispatcher.scheduler.advanceUntilIdle()
+            return viewModel
+        }
+
+        @Test
+        fun `the summary starts collapsed with the default metrics`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.summaryExpanded shouldBe false
+            viewModel.uiState.value.summaryMetrics shouldBe setOf(DataSummaryMetric.SUM, DataSummaryMetric.COUNT, DataSummaryMetric.AVERAGE)
+        }
+
+        @Test
+        fun `toggling the summary flips it and saves the choice in the saved state`() = runTest(testDispatcher) {
+            val handle = SavedStateHandle()
+            val viewModel = createViewModel(savedStateHandle = handle)
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryExpanded)
+
+            viewModel.uiState.value.summaryExpanded shouldBe true
+            createViewModel(savedStateHandle = handle).uiState.value.summaryExpanded shouldBe true
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryExpanded)
+            viewModel.uiState.value.summaryExpanded shouldBe false
+        }
+
+        @Test
+        fun `multi-rule default summarizes every numeric field and no text field`() = runTest(testDispatcher) {
+            repository.totals.value = listOf(total("Amount"), total("Distance", RuleField.FieldType.NUMBER))
+            repository.topValues.value = listOf(DataTopValue("Merchant", "ICA", 9))
+            preferences.toggleDataSummaryMetric(DataSummaryMetric.TOP_VALUES)
+            val viewModel = createViewModel(ruleRepository = FakeRuleRepository(listOf(rule("r1"), rule("r2"))))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.totals.map { it.fieldName } shouldBe listOf("Amount", "Distance")
+            viewModel.uiState.value.topValues shouldBe emptyList()
+            viewModel.uiState.value.summaryFieldOptions shouldBe emptyList()
+        }
+
+        @Test
+        fun `a single rule offers its numeric and text fields, all selected by default`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+
+            viewModel.uiState.value.summaryFieldOptions shouldBe listOf(
+                SummaryFieldOption("Merchant", RuleField.FieldType.STRING, selected = true),
+                SummaryFieldOption("Amount", RuleField.FieldType.CURRENCY, selected = true),
+            )
+        }
+
+        @Test
+        fun `top values only appear once the Top values metric is on`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+            viewModel.uiState.value.topValues shouldBe emptyList()
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryMetric(DataSummaryMetric.TOP_VALUES))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.topValues shouldBe listOf(DataTopValue("Merchant", "ICA", 9))
+        }
+
+        @Test
+        fun `toggling a metric saves it globally in the preferences`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryMetric(DataSummaryMetric.MAX))
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryMetric(DataSummaryMetric.COUNT))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            preferences.current().dataSummarySettings.metrics shouldBe setOf(DataSummaryMetric.SUM, DataSummaryMetric.AVERAGE, DataSummaryMetric.MAX)
+            viewModel.uiState.value.summaryMetrics shouldBe setOf(DataSummaryMetric.SUM, DataSummaryMetric.AVERAGE, DataSummaryMetric.MAX)
+        }
+
+        @Test
+        fun `the last enabled metric cannot be switched off`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+            listOf(DataSummaryMetric.COUNT, DataSummaryMetric.AVERAGE).forEach { viewModel.onEvent(DataBrowserEvent.OnToggleSummaryMetric(it)) }
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryMetric(DataSummaryMetric.SUM))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.summaryMetrics shouldBe setOf(DataSummaryMetric.SUM)
+        }
+
+        @Test
+        fun `deselecting a field saves the selection for that rule and hides the field`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryField("Merchant"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            preferences.current().dataSummarySettings.fieldsByRule shouldBe mapOf("r1" to setOf("Amount"))
+            viewModel.uiState.value.summaryFieldOptions.map { it.name to it.selected } shouldBe listOf("Merchant" to false, "Amount" to true)
+        }
+
+        @Test
+        fun `a field selection is remembered per rule, not shared with another rule`() = runTest(testDispatcher) {
+            preferences.setDataSummaryFields("r2", setOf("Merchant"))
+            repository.totals.value = listOf(total("Amount"))
+            val viewModel = createViewModel(ruleRepository = FakeRuleRepository(listOf(rule("r1"), rule("r2"))), initialRuleId = "r1")
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.summaryFieldOptions.map { it.selected } shouldBe listOf(true, true)
+
+            viewModel.onEvent(DataBrowserEvent.OnFilterChange(DataBrowserFilter(ruleIds = listOf("r2"))))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.summaryFieldOptions.map { it.name to it.selected } shouldBe listOf("Merchant" to true, "Amount" to false)
+        }
+
+        @Test
+        fun `a deselected numeric field leaves the totals`() = runTest(testDispatcher) {
+            val twoNumbers = createTestRule(
+                id = "r1",
+                name = "Run",
+                actions = listOf(
+                    createTestAction(
+                        type = ActionType.SAVE_DATA,
+                        fields = listOf(
+                            createTestField(id = "f1", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = RuleField.ExtractionMethod.SmartAmountDetection),
+                            createTestField(id = "f2", name = "Distance", fieldType = RuleField.FieldType.NUMBER, method = RuleField.ExtractionMethod.SmartAmountDetection),
+                        ),
+                    ),
+                ),
+            )
+            repository.totals.value = listOf(total("Amount"), total("Distance", RuleField.FieldType.NUMBER))
+            val viewModel = createViewModel(ruleRepository = FakeRuleRepository(listOf(twoNumbers)), initialRuleId = "r1")
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.totals.map { it.fieldName } shouldBe listOf("Amount", "Distance")
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryField("Distance"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.totals.map { it.fieldName } shouldBe listOf("Amount")
+        }
+
+        @Test
+        fun `the last selected field cannot be deselected`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryField("Merchant"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryField("Amount"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            preferences.current().dataSummarySettings.fieldsByRule shouldBe mapOf("r1" to setOf("Amount"))
+        }
+
+        @Test
+        fun `toggling a field is ignored without exactly one filtered rule`() = runTest(testDispatcher) {
+            val viewModel = createViewModel(ruleRepository = FakeRuleRepository(listOf(rule("r1"), rule("r2"))))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(DataBrowserEvent.OnToggleSummaryField("Amount"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            preferences.current().dataSummarySettings.fieldsByRule shouldBe emptyMap()
+        }
+
+        @Test
+        fun `a failed settings write reports an error`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+            preferences.summaryWriteFailure = IllegalStateException("disk full")
+
+            viewModel.effect.test {
+                viewModel.onEvent(DataBrowserEvent.OnToggleSummaryMetric(DataSummaryMetric.MAX))
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe DataBrowserEffect.ShowError(UiText.StringResource(R.string.data_error_summary_settings))
+            }
+        }
+
+        @Test
+        fun `the summary reports data only when the selection can cover something`() = runTest(testDispatcher) {
+            val viewModel = singleRuleViewModel()
+            viewModel.uiState.value.hasSummaryData shouldBe true
+
+            repository.totals.value = emptyList()
+            repository.topValues.value = emptyList()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.hasSummaryData shouldBe false
         }
     }
 
@@ -249,6 +607,27 @@ class DataBrowserViewModelTest {
 
             viewModel.uiState.value.filter shouldBe applied.copy(dateFrom = null, dateTo = null)
         }
+
+        @Test
+        fun `removing a field type chip keeps the other field types`() = runTest(testDispatcher) {
+            val withTypes = applied.copy(fieldTypes = listOf(RuleField.FieldType.CURRENCY, RuleField.FieldType.DATE))
+            val viewModel = createViewModel()
+            viewModel.onEvent(DataBrowserEvent.OnFilterChange(withTypes))
+
+            viewModel.onEvent(DataBrowserEvent.OnRemoveFilterChip(DataFilterChip.FieldType(RuleField.FieldType.CURRENCY)))
+
+            viewModel.uiState.value.filter shouldBe withTypes.copy(fieldTypes = listOf(RuleField.FieldType.DATE))
+        }
+
+        @Test
+        fun `OnClearFilters also clears field types`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.onEvent(DataBrowserEvent.OnFilterChange(DataBrowserFilter(fieldTypes = listOf(RuleField.FieldType.DATE))))
+
+            viewModel.onEvent(DataBrowserEvent.OnClearFilters)
+
+            viewModel.uiState.value.filter shouldBe DataBrowserFilter()
+        }
     }
 
     @Nested
@@ -281,8 +660,40 @@ class DataBrowserViewModelTest {
             viewModel.onEvent(DataBrowserEvent.OnConfirmBulkDelete)
             testDispatcher.scheduler.advanceUntilIdle()
 
-            repository.deleteByIdsCalls shouldBe listOf(previewedIds)
+            repository.deleteRecordsCalls shouldBe listOf(previewedIds)
             viewModel.uiState.value.pendingDeleteCount shouldBe null
+        }
+
+        @Test
+        fun `confirming bulk delete reports the number of removed records`() = runTest(testDispatcher) {
+            repository.previewDeleteResult = Result.success(listOf("e1", "e2"))
+            repository.deleteRecordsResult = Result.success(2)
+            val viewModel = createViewModel()
+            viewModel.onEvent(DataBrowserEvent.OnBulkDeleteClick)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.effect.test {
+                viewModel.onEvent(DataBrowserEvent.OnConfirmBulkDelete)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe DataBrowserEffect.ShowBulkDeleted(2)
+            }
+        }
+
+        @Test
+        fun `a failed bulk delete reports an error`() = runTest(testDispatcher) {
+            repository.previewDeleteResult = Result.success(listOf("e1"))
+            repository.deleteRecordsResult = Result.failure(RuntimeException("db"))
+            val viewModel = createViewModel()
+            viewModel.onEvent(DataBrowserEvent.OnBulkDeleteClick)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.effect.test {
+                viewModel.onEvent(DataBrowserEvent.OnConfirmBulkDelete)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe DataBrowserEffect.ShowError(UiText.StringResource(R.string.data_error_delete_entries))
+            }
         }
 
         @Test
@@ -296,7 +707,7 @@ class DataBrowserViewModelTest {
             viewModel.onEvent(DataBrowserEvent.OnCancelBulkDelete)
 
             viewModel.uiState.value.pendingDeleteCount shouldBe null
-            repository.deleteByIdsCalls shouldBe emptyList()
+            repository.deleteRecordsCalls shouldBe emptyList()
         }
     }
 
@@ -365,7 +776,7 @@ class DataBrowserViewModelTest {
         @Test
         fun `a route rule id seeds a removable rule filter`() = runTest(testDispatcher) {
             val viewModel = createViewModel(initialRuleId = "rule-9")
-            val collectJob = launch { viewModel.rows.collect { } }
+            val collectJob = launch { viewModel.records.collect { } }
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.uiState.value.filter shouldBe DataBrowserFilter(ruleIds = listOf("rule-9"))
@@ -385,7 +796,7 @@ class DataBrowserViewModelTest {
         fun `a route since seeds an open-ended date filter in the first state and the first query`() = runTest(testDispatcher) {
             // Given / When
             val viewModel = createViewModel(initialRuleId = "rule-9", initialSince = windowStart)
-            val collectJob = launch { viewModel.rows.collect { } }
+            val collectJob = launch { viewModel.records.collect { } }
             testDispatcher.scheduler.advanceUntilIdle()
 
             // Then
@@ -446,29 +857,22 @@ class DataBrowserViewModelTest {
     }
 
     @Nested
-    inner class RowDeleteTests {
+    inner class RecordDeleteTests {
 
-        private fun row(id: String) = DataBrowserRow(
-            valueId = id,
-            executionId = "e-$id",
+        private fun record(id: String) = DataRecord(
+            executionId = id,
             notificationId = "n-$id",
             ruleName = "Rule",
             packageName = "com.a",
             appName = "A",
-            fieldName = "Amount",
-            fieldType = RuleField.FieldType.NUMBER,
-            valueText = null,
-            valueNumber = 1.0,
-            valueDate = null,
-            notificationTitle = null,
-            notificationContent = null,
             createdAt = 0L,
+            fields = listOf(DataRecordField("v-$id", "Amount", RuleField.FieldType.NUMBER, null, 1.0, null)),
         )
 
         private val differ = AsyncPagingDataDiffer(
-            diffCallback = object : DiffUtil.ItemCallback<DataBrowserRow>() {
-                override fun areItemsTheSame(oldItem: DataBrowserRow, newItem: DataBrowserRow) = oldItem.valueId == newItem.valueId
-                override fun areContentsTheSame(oldItem: DataBrowserRow, newItem: DataBrowserRow) = oldItem == newItem
+            diffCallback = object : DiffUtil.ItemCallback<DataRecord>() {
+                override fun areItemsTheSame(oldItem: DataRecord, newItem: DataRecord) = oldItem.executionId == newItem.executionId
+                override fun areContentsTheSame(oldItem: DataRecord, newItem: DataRecord) = oldItem == newItem
             },
             updateCallback = object : ListUpdateCallback {
                 override fun onInserted(position: Int, count: Int) = Unit
@@ -480,60 +884,60 @@ class DataBrowserViewModelTest {
             workerDispatcher = testDispatcher,
         )
 
-        private fun visibleIds() = differ.snapshot().items.map { it.valueId }
+        private fun visibleIds() = differ.snapshot().items.map { it.executionId }
 
         private fun TestScope.startCollecting(viewModel: DataBrowserViewModel): Job {
-            repository.pagedRows = PagingData.from(listOf(row("a"), row("b")))
-            val job = launch { viewModel.rows.collectLatest { differ.submitData(it) } }
+            repository.pagedRows = PagingData.from(listOf(record("a"), record("b")))
+            val job = launch { viewModel.records.collectLatest { differ.submitData(it) } }
             testDispatcher.scheduler.advanceUntilIdle()
             return job
         }
 
         @Test
-        fun `deleting a row hides it and offers undo without deleting yet`() = runTest(testDispatcher) {
+        fun `deleting a record hides it and offers undo without deleting yet`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
             val job = startCollecting(viewModel)
             visibleIds() shouldBe listOf("a", "b")
 
             viewModel.effect.test {
-                viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+                viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
                 testDispatcher.scheduler.runCurrent()
 
                 awaitItem() shouldBe DataBrowserEffect.ShowUndoDelete("a")
                 cancelAndIgnoreRemainingEvents()
             }
             visibleIds() shouldBe listOf("b")
-            repository.deleteByIdCalls shouldBe emptyList()
+            repository.deleteRecordCalls shouldBe emptyList()
             job.cancel()
         }
 
         @Test
-        fun `committing the pending delete deletes the row once`() = runTest(testDispatcher) {
+        fun `committing the pending delete deletes the record once`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
             val job = startCollecting(viewModel)
 
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
             viewModel.onEvent(DataBrowserEvent.OnDeleteCommitted("a"))
             viewModel.onEvent(DataBrowserEvent.OnDeleteCommitted("a"))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            repository.deleteByIdCalls shouldBe listOf("a")
+            repository.deleteRecordCalls shouldBe listOf("a")
             visibleIds() shouldBe listOf("b")
             job.cancel()
         }
 
         @Test
-        fun `undo restores the row without calling the repository`() = runTest(testDispatcher) {
+        fun `undo restores the record without calling the repository`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
             val job = startCollecting(viewModel)
 
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
             viewModel.onEvent(DataBrowserEvent.OnUndoDelete("a"))
             viewModel.onEvent(DataBrowserEvent.OnDeleteCommitted("a"))
             testDispatcher.scheduler.advanceUntilIdle()
 
             visibleIds() shouldBe listOf("a", "b")
-            repository.deleteByIdCalls shouldBe emptyList()
+            repository.deleteRecordCalls shouldBe emptyList()
             job.cancel()
         }
 
@@ -542,23 +946,23 @@ class DataBrowserViewModelTest {
             val viewModel = createViewModel()
             val job = startCollecting(viewModel)
 
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("b"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("b"))
             testDispatcher.scheduler.runCurrent()
 
-            repository.deleteByIdCalls shouldBe listOf("a")
+            repository.deleteRecordCalls shouldBe listOf("a")
             visibleIds() shouldBe emptyList()
             job.cancel()
         }
 
         @Test
-        fun `a failed commit unhides the row and reports the error`() = runTest(testDispatcher) {
-            repository.deleteByIdResult = Result.failure(RuntimeException("db"))
+        fun `a failed commit unhides the record and reports the error`() = runTest(testDispatcher) {
+            repository.deleteRecordResult = Result.failure(RuntimeException("db"))
             val viewModel = createViewModel()
             val job = startCollecting(viewModel)
 
             viewModel.effect.test {
-                viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+                viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
                 viewModel.onEvent(DataBrowserEvent.OnDeleteCommitted("a"))
                 testDispatcher.scheduler.advanceUntilIdle()
 
@@ -575,29 +979,29 @@ class DataBrowserViewModelTest {
             val viewModel = createViewModel()
             val job = startCollecting(viewModel)
 
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
             testDispatcher.scheduler.advanceTimeBy(UNDO_WINDOW_MS - 1)
             testDispatcher.scheduler.runCurrent()
-            repository.deleteByIdCalls shouldBe emptyList()
+            repository.deleteRecordCalls shouldBe emptyList()
 
             testDispatcher.scheduler.advanceTimeBy(1)
             testDispatcher.scheduler.runCurrent()
 
-            repository.deleteByIdCalls shouldBe listOf("a")
+            repository.deleteRecordCalls shouldBe listOf("a")
             job.cancel()
         }
 
         @Test
-        fun `undo stops the timer so the row is never deleted`() = runTest(testDispatcher) {
+        fun `undo stops the timer so the record is never deleted`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
             val job = startCollecting(viewModel)
 
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
             viewModel.onEvent(DataBrowserEvent.OnUndoDelete("a"))
             testDispatcher.scheduler.advanceTimeBy(UNDO_WINDOW_MS * 2)
             testDispatcher.scheduler.runCurrent()
 
-            repository.deleteByIdCalls shouldBe emptyList()
+            repository.deleteRecordCalls shouldBe emptyList()
             visibleIds() shouldBe listOf("a", "b")
             job.cancel()
         }
@@ -605,7 +1009,7 @@ class DataBrowserViewModelTest {
         @Test
         fun `onCleared commits a still-pending delete`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
             testDispatcher.scheduler.runCurrent()
 
             DataBrowserViewModel::class.java.getDeclaredMethod("onCleared")
@@ -613,29 +1017,29 @@ class DataBrowserViewModelTest {
                 .invoke(viewModel)
             testDispatcher.scheduler.advanceUntilIdle()
 
-            repository.deleteByIdCalls shouldBe listOf("a")
+            repository.deleteRecordCalls shouldBe listOf("a")
         }
 
         @Test
-        fun `exporting first makes the pending delete final so the hidden row is not exported`() = runTest(testDispatcher) {
+        fun `exporting first makes the pending delete final so the hidden record is not exported`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
 
             viewModel.exportTo(ByteArrayOutputStream(), ExportFormat.CSV)
 
-            repository.deleteByIdCalls shouldBe listOf("a")
+            repository.deleteRecordCalls shouldBe listOf("a")
             repository.exportCalls.size shouldBe 1
         }
 
         @Test
         fun `previewing a bulk delete first makes the pending delete final`() = runTest(testDispatcher) {
             val viewModel = createViewModel()
-            viewModel.onEvent(DataBrowserEvent.OnDeleteRowClick("a"))
+            viewModel.onEvent(DataBrowserEvent.OnDeleteRecordClick("a"))
 
             viewModel.onEvent(DataBrowserEvent.OnBulkDeleteClick)
             testDispatcher.scheduler.advanceUntilIdle()
 
-            repository.deleteByIdCalls shouldBe listOf("a")
+            repository.deleteRecordCalls shouldBe listOf("a")
         }
     }
 }

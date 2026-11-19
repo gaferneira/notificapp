@@ -1,6 +1,8 @@
 package dev.gaferneira.notificapp.domain.repository
 
 import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.domain.model.preferences.RulesFilterSettings
@@ -88,6 +90,22 @@ interface UserPreferencesRepository {
      * Update the app language preference.
      */
     suspend fun setLanguage(language: AppLanguage): Result<Unit>
+
+    /**
+     * Observe the Data Browser summary customization (global metrics, per-rule fields) as a Flow.
+     */
+    fun observeDataSummarySettings(): Flow<DataSummarySettings>
+
+    /**
+     * Toggle one summary [metric] on or off (global). Switching off the last remaining metric is a
+     * no-op, never a failure.
+     */
+    suspend fun toggleDataSummaryMetric(metric: DataSummaryMetric): Result<Unit>
+
+    /**
+     * Set the field names summarized for [ruleId] (per rule); replaces any previous selection.
+     */
+    suspend fun setDataSummaryFields(ruleId: String, fieldNames: Set<String>): Result<Unit>
 
     /**
      * Reset all preferences to default values.

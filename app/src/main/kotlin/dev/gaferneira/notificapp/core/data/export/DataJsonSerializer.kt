@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.data.export
 import dev.gaferneira.notificapp.domain.model.DataBrowserRow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.ZoneId
 
 /**
  * Streams [DataBrowserRow]s as a single well-formed JSON array to an [Appendable] (typically a
@@ -29,14 +30,19 @@ internal object DataJsonSerializer {
      * the very first call after [writeArrayStart], so the leading element of the array isn't
      * preceded by a comma.
      */
-    fun writeRows(writer: Appendable, rows: List<DataBrowserRow>, isFirstBatch: Boolean) {
+    fun writeRows(
+        writer: Appendable,
+        rows: List<DataBrowserRow>,
+        isFirstBatch: Boolean,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ) {
         rows.forEachIndexed { index, row ->
             if (!isFirstBatch || index != 0) writer.append(",")
-            writer.append(json.encodeToString(row.toDto()))
+            writer.append(json.encodeToString(row.toDto(zone)))
         }
     }
 
-    private fun DataBrowserRow.toDto() = DataBrowserRowDto(
+    private fun DataBrowserRow.toDto(zone: ZoneId) = DataBrowserRowDto(
         valueId = valueId,
         executionId = executionId,
         ruleName = ruleName,
@@ -50,12 +56,13 @@ internal object DataJsonSerializer {
         unit = unit,
         notificationTitle = notificationTitle,
         notificationContent = notificationContent,
-        createdAt = createdAt,
+        notificationId = notificationId,
+        createdAt = formatTimestamp(createdAt, zone),
     )
 }
 
 /**
- * JSON wire shape for one exported row (`valueDate` is an ISO-8601 `yyyy-MM-dd` calendar day). Deliberately separate from the domain [DataBrowserRow] (a
+ * JSON wire shape for one exported row (`valueDate` is an ISO-8601 `yyyy-MM-dd` calendar day; `createdAt` is an ISO-8601 offset date-time). Deliberately separate from the domain [DataBrowserRow] (a
  * plain `String` `fieldType` rather than the enum) so the export file format doesn't silently
  * change if the domain model's shape or enum `@SerialName`s ever change.
  */
@@ -63,6 +70,7 @@ internal object DataJsonSerializer {
 private data class DataBrowserRowDto(
     val valueId: String,
     val executionId: String,
+    val notificationId: String,
     val ruleName: String,
     val packageName: String,
     val appName: String,
@@ -74,5 +82,5 @@ private data class DataBrowserRowDto(
     val unit: String?,
     val notificationTitle: String?,
     val notificationContent: String?,
-    val createdAt: Long,
+    val createdAt: String,
 )

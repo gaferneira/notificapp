@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.features.databrowser.viewmodel
 
+import dev.gaferneira.notificapp.features.databrowser.contract.DataDatePreset
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -90,5 +91,66 @@ class DataDateRangeTest {
 
         DataDateRange.toPickerMillis(null, null, bogota) shouldBe (null to null)
         DataDateRange.toPickerMillis(instant, null, bogota).second shouldBe null
+    }
+
+    // ---- presets ----
+
+    private val now = Instant.parse("2026-03-15T15:30:00Z") // 10:30 on 2026-03-15 in Bogota (UTC-5)
+    private val nowMillis = now.toEpochMilli()
+
+    @Test
+    fun `TODAY spans the local day of now`() {
+        val bounds = DataDateRange.forPreset(DataDatePreset.TODAY, nowMillis, bogota)
+
+        bounds.dateFrom shouldBe localMillis(LocalDate.of(2026, 3, 15), bogota)
+        bounds.dateTo shouldBe localMillis(LocalDate.of(2026, 3, 16), bogota) - 1
+    }
+
+    @Test
+    fun `LAST_7_DAYS starts six days before today so seven days are included`() {
+        val bounds = DataDateRange.forPreset(DataDatePreset.LAST_7_DAYS, nowMillis, bogota)
+
+        bounds.dateFrom shouldBe localMillis(LocalDate.of(2026, 3, 9), bogota)
+        bounds.dateTo shouldBe localMillis(LocalDate.of(2026, 3, 16), bogota) - 1
+    }
+
+    @Test
+    fun `LAST_30_DAYS starts twenty-nine days before today`() {
+        val bounds = DataDateRange.forPreset(DataDatePreset.LAST_30_DAYS, nowMillis, bogota)
+
+        bounds.dateFrom shouldBe localMillis(LocalDate.of(2026, 2, 14), bogota)
+    }
+
+    @Test
+    fun `THIS_MONTH starts on the first of the month and ends today`() {
+        val bounds = DataDateRange.forPreset(DataDatePreset.THIS_MONTH, nowMillis, bogota)
+
+        bounds.dateFrom shouldBe localMillis(LocalDate.of(2026, 3, 1), bogota)
+        bounds.dateTo shouldBe localMillis(LocalDate.of(2026, 3, 16), bogota) - 1
+    }
+
+    @Test
+    fun `the day boundary follows the zone, not UTC`() {
+        // 2026-03-16T03:00Z is still 2026-03-15 22:00 in Bogota but already 2026-03-16 in UTC.
+        val lateUtc = Instant.parse("2026-03-16T03:00:00Z").toEpochMilli()
+
+        DataDateRange.forPreset(DataDatePreset.TODAY, lateUtc, bogota).dateFrom shouldBe localMillis(LocalDate.of(2026, 3, 15), bogota)
+        DataDateRange.forPreset(DataDatePreset.TODAY, lateUtc, ZoneOffset.UTC).dateFrom shouldBe localMillis(LocalDate.of(2026, 3, 16), ZoneOffset.UTC)
+    }
+
+    @Test
+    fun `matchingPreset recognizes a range produced by a preset`() {
+        val bounds = DataDateRange.forPreset(DataDatePreset.LAST_30_DAYS, nowMillis, bogota)
+
+        DataDateRange.matchingPreset(bounds.dateFrom, bounds.dateTo, nowMillis, bogota) shouldBe DataDatePreset.LAST_30_DAYS
+    }
+
+    @Test
+    fun `matchingPreset is null for a custom or open-ended range`() {
+        val bounds = DataDateRange.forPreset(DataDatePreset.TODAY, nowMillis, bogota)
+
+        DataDateRange.matchingPreset(bounds.dateFrom + 1, bounds.dateTo, nowMillis, bogota) shouldBe null
+        DataDateRange.matchingPreset(bounds.dateFrom, null, nowMillis, bogota) shouldBe null
+        DataDateRange.matchingPreset(null, null, nowMillis, bogota) shouldBe null
     }
 }

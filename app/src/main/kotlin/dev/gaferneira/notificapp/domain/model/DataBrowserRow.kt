@@ -52,6 +52,8 @@ data class DataBrowserRow(
  * @property fieldTypes Restrict to these field types, empty = all types
  * @property dateFrom Restrict to executions at/after this epoch-millis timestamp, null = no lower bound
  * @property dateTo Restrict to executions at/before this epoch-millis timestamp, null = no upper bound
+ * @property valueMin Lower bound (inclusive) for NUMBER/CURRENCY values; a record matches when any of its numeric values is in range. Null = no lower bound
+ * @property valueMax Upper bound (inclusive) for NUMBER/CURRENCY values, same semantics. Null = no upper bound
  * @property searchQuery Free-text search over `value_text`, blank = no search
  * @property sort Result ordering
  */
@@ -61,6 +63,8 @@ data class DataBrowserFilter(
     val fieldTypes: List<RuleField.FieldType> = emptyList(),
     val dateFrom: Long? = null,
     val dateTo: Long? = null,
+    val valueMin: Double? = null,
+    val valueMax: Double? = null,
     val searchQuery: String = "",
     val sort: DataSort = DataSort.DATE_DESC,
 )

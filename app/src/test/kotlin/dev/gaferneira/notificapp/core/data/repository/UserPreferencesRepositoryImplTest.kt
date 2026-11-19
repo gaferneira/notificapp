@@ -3,6 +3,8 @@ package dev.gaferneira.notificapp.core.data.repository
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.core.data.preferences.UserPreferencesLocalDataSource
 import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
@@ -255,5 +257,67 @@ class UserPreferencesRepositoryImplTest {
 
         persisted.appLanguage shouldBe AppLanguage.ES
         persisted.themePreference shouldBe ThemePreference.DARK
+    }
+
+    @Test
+    fun `observeDataSummarySettings projects only the summary settings`() = runTest(testDispatcher) {
+        val settings = DataSummarySettings(metrics = setOf(DataSummaryMetric.MAX), fieldsByRule = mapOf("r1" to setOf("Amount")))
+        every { localDataSource.observeUserPreferences() } returns MutableStateFlow(UserPreferences(dataSummarySettings = settings))
+
+        repository.observeDataSummarySettings().test {
+            awaitItem() shouldBe settings
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `toggleDataSummaryMetric flips the metric inside the datastore transform and keeps everything else`() = runTest(testDispatcher) {
+        val slot = slot<(UserPreferences) -> UserPreferences>()
+        coEvery { localDataSource.updateUserPreferences(capture(slot)) } returns Result.success(Unit)
+
+        val result = repository.toggleDataSummaryMetric(DataSummaryMetric.MAX)
+
+        result.isSuccess shouldBe true
+        val updated = slot.captured(UserPreferences(themePreference = ThemePreference.DARK))
+        updated.dataSummarySettings.metrics shouldBe setOf(DataSummaryMetric.SUM, DataSummaryMetric.COUNT, DataSummaryMetric.AVERAGE, DataSummaryMetric.MAX)
+        updated.themePreference shouldBe ThemePreference.DARK
+    }
+
+    @Test
+    fun `toggleDataSummaryMetric never switches off the last metric`() = runTest(testDispatcher) {
+        val slot = slot<(UserPreferences) -> UserPreferences>()
+        coEvery { localDataSource.updateUserPreferences(capture(slot)) } returns Result.success(Unit)
+        repository.toggleDataSummaryMetric(DataSummaryMetric.SUM)
+
+        val current = UserPreferences(dataSummarySettings = DataSummarySettings(metrics = setOf(DataSummaryMetric.SUM)))
+
+        slot.captured(current).dataSummarySettings.metrics shouldBe setOf(DataSummaryMetric.SUM)
+    }
+
+    @Test
+    fun `setDataSummaryFields replaces the selection of that rule only`() = runTest(testDispatcher) {
+        val slot = slot<(UserPreferences) -> UserPreferences>()
+        coEvery { localDataSource.updateUserPreferences(capture(slot)) } returns Result.success(Unit)
+
+        repository.setDataSummaryFields("r1", setOf("Amount"))
+
+        val current = UserPreferences(
+            dataSummarySettings = DataSummarySettings(fieldsByRule = mapOf("r1" to setOf("Merchant", "Amount"), "r2" to setOf("Distance"))),
+        )
+        slot.captured(current).dataSummarySettings.fieldsByRule shouldBe mapOf("r1" to setOf("Amount"), "r2" to setOf("Distance"))
+    }
+
+    @Test
+    fun `setDataSummaryFields maps a datasource exception to Result_failure without throwing`() = runTest(testDispatcher) {
+        coEvery { localDataSource.updateUserPreferences(any()) } throws IllegalStateException("io error")
+
+        repository.setDataSummaryFields("r1", setOf("Amount")).isFailure shouldBe true
+    }
+
+    @Test
+    fun `toggleDataSummaryMetric maps a datasource exception to Result_failure without throwing`() = runTest(testDispatcher) {
+        coEvery { localDataSource.updateUserPreferences(any()) } throws IllegalStateException("io error")
+
+        repository.toggleDataSummaryMetric(DataSummaryMetric.MAX).isFailure shouldBe true
     }
 }

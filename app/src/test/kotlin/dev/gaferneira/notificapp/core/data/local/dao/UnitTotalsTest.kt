@@ -85,11 +85,8 @@ class UnitTotalsTest {
     @Test
     fun `data browser rows expose the stored unit`() = runBlocking<Unit> {
         seed(value("v1", FIELD_A, "EUR", 10.0))
-        val dao = database.dataBrowserDao()
 
-        val ids = dao.getMatchingIds(emptyList(), false, emptyList(), false, emptyList(), false, 0L, false, 0L, false, "", false)
-
-        dao.getMatchingBatch(ids).single().unit shouldBe "EUR"
+        database.dataBrowserDao().getValuesForExecutions(listOf("e1")).single().unit shouldBe "EUR"
     }
 
     private suspend fun seed(vararg values: ExtractedFieldValueEntity) {

@@ -1,6 +1,8 @@
 package dev.gaferneira.notificapp.testutil.fakes
 
 import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.domain.model.preferences.RulesFilterSettings
@@ -69,6 +71,27 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
 
     override suspend fun setLanguage(language: AppLanguage): Result<Unit> {
         preferences.value = preferences.value.copy(appLanguage = language)
+        return Result.success(Unit)
+    }
+
+    /** When set, every summary-settings write fails with it (and changes nothing). */
+    var summaryWriteFailure: Throwable? = null
+
+    override fun observeDataSummarySettings(): Flow<DataSummarySettings> = preferences.map { it.dataSummarySettings }
+
+    override suspend fun toggleDataSummaryMetric(metric: DataSummaryMetric): Result<Unit> {
+        summaryWriteFailure?.let { return Result.failure(it) }
+        val settings = preferences.value.dataSummarySettings
+        preferences.value = preferences.value.copy(dataSummarySettings = settings.withMetricToggled(metric))
+        return Result.success(Unit)
+    }
+
+    override suspend fun setDataSummaryFields(ruleId: String, fieldNames: Set<String>): Result<Unit> {
+        summaryWriteFailure?.let { return Result.failure(it) }
+        val settings = preferences.value.dataSummarySettings
+        preferences.value = preferences.value.copy(
+            dataSummarySettings = settings.copy(fieldsByRule = settings.fieldsByRule + (ruleId to fieldNames)),
+        )
         return Result.success(Unit)
     }
 

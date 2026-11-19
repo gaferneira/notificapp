@@ -163,8 +163,11 @@ class HistorySurvivalTest {
             .map { it.label to it.count } shouldBe listOf("Bank purchases" to 2)
         dao.getMostActiveRule(NO_IDS, false, NO_IDS, false, NO_IDS, false, 0L, false, 0L, false)?.ruleName shouldBe "Bank purchases"
 
-        val ids = dao.getMatchingIds(NO_IDS, false, NO_IDS, false, NO_IDS, false, 0L, false, 0L, false, "", false)
-        val rows = dao.getMatchingBatch(ids)
+        val ids = dao.getSortedExecutionIds(
+            NO_IDS, false, NO_IDS, false, NO_IDS, false, 0L, false, 0L, false, 0.0, false, 0.0, false, "", false, 0,
+        )
+        ids shouldBe listOf(EXECUTION_ID)
+        val rows = dao.getValuesForExecutions(ids)
         rows.map { it.ruleName }.distinct() shouldBe listOf("Bank purchases")
         rows.associate { it.fieldName to it.fieldType } shouldBe mapOf(
             "Amount" to RuleField.FieldType.CURRENCY,

@@ -5,8 +5,11 @@ import dev.gaferneira.notificapp.domain.model.RuleField
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.io.StringWriter
+import java.time.ZoneId
 
 class DataJsonSerializerTest {
 
@@ -77,5 +80,19 @@ class DataJsonSerializerTest {
         DataJsonSerializer.writeArrayEnd(single)
 
         streamed.toString() shouldBe single.toString()
+    }
+
+    @Test
+    fun `createdAt is ISO-8601 with offset and notificationId is included`() {
+        val writer = StringWriter()
+
+        DataJsonSerializer.writeArrayStart(writer)
+        DataJsonSerializer.writeRows(writer, listOf(row("v1")), isFirstBatch = true, zone = ZoneId.of("+01:00"))
+        DataJsonSerializer.writeArrayEnd(writer)
+
+        val obj = (Json.parseToJsonElement(writer.toString()) as JsonArray).single().jsonObject
+        obj.getValue("createdAt").jsonPrimitive.content shouldBe "1970-01-01T01:00:01+01:00"
+        obj.getValue("notificationId").jsonPrimitive.content shouldBe "notif-v1"
+        obj.getValue("executionId").jsonPrimitive.content shouldBe "exec-v1"
     }
 }

@@ -2,27 +2,38 @@ package dev.gaferneira.notificapp.core.data.repository
 
 import androidx.paging.PagingSource
 import androidx.room.withTransaction
+import dev.gaferneira.notificapp.core.data.export.formatTimestamp
 import dev.gaferneira.notificapp.core.data.local.AppDatabase
 import dev.gaferneira.notificapp.core.data.local.dao.DataBrowserDao
+import dev.gaferneira.notificapp.core.data.local.dao.DataRecordHead
+import dev.gaferneira.notificapp.core.data.local.dao.DataTopValueRow
+import dev.gaferneira.notificapp.core.data.local.dao.DataTotalRow
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
+import dev.gaferneira.notificapp.core.data.local.dao.FieldProfileRow
 import dev.gaferneira.notificapp.core.data.local.dao.MostActiveRuleRow
 import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.domain.model.CountBucket
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.DataBrowserRow
 import dev.gaferneira.notificapp.domain.model.DataSort
+import dev.gaferneira.notificapp.domain.model.DataTopValue
+import dev.gaferneira.notificapp.domain.model.DataTotal
 import dev.gaferneira.notificapp.domain.model.ExportFormat
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.TrendPoint
 import io.kotest.matchers.shouldBe
+import io.mockk.MockKMatcherScope
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -86,21 +97,20 @@ class DataBrowserRepositoryImplTest {
         createdAt = 1_000L,
     )
 
-    // ---- previewDelete / deleteByIds ----
+    // ---- previewDelete / deleteRecords ----
 
     @Test
-    fun `previewDelete returns the concrete matching id list`() = runTest(testDispatcher) {
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            listOf("v1", "v2", "v3")
+    fun `previewDelete returns the execution ids of the matching records`() = runTest(testDispatcher) {
+        coEvery { anySortedIds() } returns listOf("e1", "e2", "e3")
 
         val result = repository().previewDelete(DataBrowserFilter())
 
-        result.getOrThrow() shouldBe listOf("v1", "v2", "v3")
+        result.getOrThrow() shouldBe listOf("e1", "e2", "e3")
     }
 
     @Test
     fun `previewDelete on a zero-match filter returns an empty list, not an error`() = runTest(testDispatcher) {
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns emptyList()
+        coEvery { anySortedIds() } returns emptyList()
 
         val result = repository().previewDelete(DataBrowserFilter())
 
@@ -109,83 +119,137 @@ class DataBrowserRepositoryImplTest {
     }
 
     @Test
-    fun `deleteByIds deletes exactly the previewed id set inside a transaction`() = runTest(testDispatcher) {
-        mockWithTransaction()
-        coEvery { dataBrowserDao.deleteByIds(listOf("v1", "v2")) } returns 2
+    fun `previewDelete passes the field types and the sanitized search to the dao`() = runTest(testDispatcher) {
+        coEvery { anySortedIds() } returns emptyList()
 
-        val result = repository().deleteByIds(listOf("v1", "v2"))
+        repository().previewDelete(DataBrowserFilter(fieldTypes = listOf(RuleField.FieldType.CURRENCY), searchQuery = "ica"))
 
-        result.getOrThrow() shouldBe 2
-        coVerify(exactly = 1) { dataBrowserDao.deleteByIds(listOf("v1", "v2")) }
+        coVerify(exactly = 1) {
+            dataBrowserDao.getSortedExecutionIds(
+                ruleIds = emptyList(), hasRuleFilter = false,
+                packageNames = emptyList(), hasPackageFilter = false,
+                fieldTypes = listOf("CURRENCY"), hasFieldTypeFilter = true,
+                dateFrom = 0L, hasDateFromFilter = false,
+                dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 0.0, hasValueMinFilter = false,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "\"ica\"*", hasSearchFilter = true,
+                sortKey = any(),
+            )
+        }
     }
 
     @Test
-    fun `deleteByIds never re-resolves the filter - a row inserted after preview is not deleted`() = runTest(testDispatcher) {
+    fun `deleteRecords deletes exactly the previewed execution ids and returns how many records had values`() = runTest(testDispatcher) {
         mockWithTransaction()
-        // Given: preview resolved ["v1", "v2"] before a new matching row "v3" was inserted
-        coEvery { dataBrowserDao.deleteByIds(listOf("v1", "v2")) } returns 2
+        coEvery { dataBrowserDao.getExecutionIdsWithValues(listOf("e1", "e2")) } returns listOf("e1")
+        coEvery { dataBrowserDao.deleteByExecutionIds(listOf("e1", "e2")) } returns 3
 
-        val result = repository().deleteByIds(listOf("v1", "v2"))
+        val result = repository().deleteRecords(listOf("e1", "e2"))
 
-        result.getOrThrow() shouldBe 2
-        // Then: deleteByIds is invoked with exactly the previewed set, never re-querying getMatchingIds
-        coVerify(exactly = 0) { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        result.getOrThrow() shouldBe 1
+        coVerify(exactly = 1) { dataBrowserDao.deleteByExecutionIds(listOf("e1", "e2")) }
     }
 
     @Test
-    fun `deleteByIds with an empty list is a no-op success without touching the dao`() = runTest(testDispatcher) {
-        val result = repository().deleteByIds(emptyList())
+    fun `deleteRecords never re-resolves the filter`() = runTest(testDispatcher) {
+        mockWithTransaction()
+        coEvery { dataBrowserDao.getExecutionIdsWithValues(any()) } returns listOf("e1", "e2")
+        coEvery { dataBrowserDao.deleteByExecutionIds(any()) } returns 2
+
+        repository().deleteRecords(listOf("e1", "e2")).getOrThrow()
+
+        coVerify(exactly = 0) { anySortedIds() }
+    }
+
+    @Test
+    fun `deleteRecords with an empty list is a no-op success without touching the dao`() = runTest(testDispatcher) {
+        val result = repository().deleteRecords(emptyList())
 
         result.getOrThrow() shouldBe 0
-        coVerify(exactly = 0) { dataBrowserDao.deleteByIds(any()) }
+        coVerify(exactly = 0) { dataBrowserDao.deleteByExecutionIds(any()) }
     }
 
     @Test
-    fun `deleteByIds maps a dao failure to Result_failure`() = runTest(testDispatcher) {
+    fun `deleteRecords maps a dao failure to Result_failure`() = runTest(testDispatcher) {
         mockWithTransaction()
-        coEvery { dataBrowserDao.deleteByIds(any()) } throws SQLException("db locked")
+        coEvery { dataBrowserDao.getExecutionIdsWithValues(any()) } returns listOf("e1")
+        coEvery { dataBrowserDao.deleteByExecutionIds(any()) } throws SQLException("db locked")
 
-        val result = repository().deleteByIds(listOf("v1"))
+        val result = repository().deleteRecords(listOf("e1"))
 
         result.isFailure shouldBe true
     }
 
     @Test
-    fun `deleteByIds chunks a large id set into fixed-size batches, same as exportRows`() = runTest(testDispatcher) {
+    fun `deleteRecords chunks a large id set into fixed-size batches, same as exportRows`() = runTest(testDispatcher) {
         mockWithTransaction()
-        val ids = (1..1500).map { "v$it" }
-        coEvery { dataBrowserDao.deleteByIds(ids.subList(0, 1000)) } returns 1000
-        coEvery { dataBrowserDao.deleteByIds(ids.subList(1000, 1500)) } returns 500
+        val ids = (1..1500).map { "e$it" }
+        coEvery { dataBrowserDao.getExecutionIdsWithValues(ids.subList(0, 1000)) } returns ids.subList(0, 1000)
+        coEvery { dataBrowserDao.getExecutionIdsWithValues(ids.subList(1000, 1500)) } returns ids.subList(1000, 1500)
+        coEvery { dataBrowserDao.deleteByExecutionIds(any()) } returns 0
 
-        val result = repository().deleteByIds(ids)
+        val result = repository().deleteRecords(ids)
 
         result.getOrThrow() shouldBe 1500
-        coVerify(exactly = 1) { dataBrowserDao.deleteByIds(ids.subList(0, 1000)) }
-        coVerify(exactly = 1) { dataBrowserDao.deleteByIds(ids.subList(1000, 1500)) }
-        coVerify(exactly = 2) { dataBrowserDao.deleteByIds(any()) }
+        coVerify(exactly = 1) { dataBrowserDao.deleteByExecutionIds(ids.subList(0, 1000)) }
+        coVerify(exactly = 1) { dataBrowserDao.deleteByExecutionIds(ids.subList(1000, 1500)) }
+        coVerify(exactly = 2) { dataBrowserDao.deleteByExecutionIds(any()) }
     }
 
     @Test
-    fun `deleteById delegates to ExtractedFieldValueDao and is a no-op on an already-deleted id`() = runTest(testDispatcher) {
-        coEvery { extractedFieldValueDao.delete("v1") } returns Unit
+    fun `deleteRecord deletes every value of the execution through ExtractedFieldValueDao`() = runTest(testDispatcher) {
+        coEvery { extractedFieldValueDao.deleteValuesForExecution("e1") } returns Unit
 
-        val result = repository().deleteById("v1")
+        val result = repository().deleteRecord("e1")
 
         result.isSuccess shouldBe true
+        coVerify(exactly = 1) { extractedFieldValueDao.deleteValuesForExecution("e1") }
     }
 
     @Test
-    fun `deleteById maps a dao failure to Result_failure`() = runTest(testDispatcher) {
-        coEvery { extractedFieldValueDao.delete("v1") } throws SQLException("db locked")
+    fun `deleteRecord maps a dao failure to Result_failure`() = runTest(testDispatcher) {
+        coEvery { extractedFieldValueDao.deleteValuesForExecution("e1") } throws SQLException("db locked")
 
-        val result = repository().deleteById("v1")
+        repository().deleteRecord("e1").isFailure shouldBe true
+    }
 
-        result.isFailure shouldBe true
+    // ---- countRecords ----
+
+    @Test
+    fun `countRecords passes the whole filter to the dao and returns its count`() = runTest(testDispatcher) {
+        coEvery { dataBrowserDao.getRecordCount(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 4
+
+        val result = repository().countRecords(
+            DataBrowserFilter(ruleIds = listOf("r1"), fieldTypes = listOf(RuleField.FieldType.DATE), dateFrom = 5L, searchQuery = "  "),
+        )
+
+        result.getOrThrow() shouldBe 4
+        coVerify(exactly = 1) {
+            dataBrowserDao.getRecordCount(
+                ruleIds = listOf("r1"), hasRuleFilter = true,
+                packageNames = emptyList(), hasPackageFilter = false,
+                fieldTypes = listOf("DATE"), hasFieldTypeFilter = true,
+                dateFrom = 5L, hasDateFromFilter = true,
+                dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 0.0, hasValueMinFilter = false,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "", hasSearchFilter = false,
+            )
+        }
+    }
+
+    @Test
+    fun `countRecords maps a dao failure to Result_failure`() = runTest(testDispatcher) {
+        coEvery { dataBrowserDao.getRecordCount(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } throws
+            SQLException("db locked")
+
+        repository().countRecords(DataBrowserFilter()).isFailure shouldBe true
     }
 
     @Test
     fun `previewDelete maps a dao failure to Result_failure`() = runTest(testDispatcher) {
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } throws
+        coEvery { anySortedIds() } throws
             SQLException("db error")
 
         val result = repository().previewDelete(DataBrowserFilter())
@@ -195,34 +259,115 @@ class DataBrowserRepositoryImplTest {
 
     // ---- exportRows ----
 
+    private suspend fun MockKMatcherScope.anySortedIds(sortKey: Int? = null) = dataBrowserDao.getSortedExecutionIds(
+        any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+        sortKey ?: any(),
+    )
+
+    @Suppress("LongParameterList") // test fixture builder
+    private fun valueRow(
+        executionId: String,
+        fieldName: String,
+        type: RuleField.FieldType = RuleField.FieldType.STRING,
+        text: String? = null,
+        number: Double? = null,
+        unit: String? = null,
+        createdAt: Long = 1_000L,
+    ) = row(executionId).copy(
+        valueId = "$executionId-$fieldName",
+        executionId = executionId,
+        notificationId = "notif-$executionId",
+        fieldName = fieldName,
+        fieldType = type,
+        valueText = text,
+        valueNumber = number,
+        unit = unit,
+        createdAt = createdAt,
+    )
+
+    private val zone: ZoneId = ZoneId.systemDefault()
+
     @Test
-    fun `exportRows snapshots the matching ids once, immune to a concurrent delete changing the live table`() = runTest(testDispatcher) {
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            listOf("v1", "v2")
-        coEvery { dataBrowserDao.getMatchingBatch(listOf("v1", "v2")) } returns listOf(row("v1"), row("v2"))
+    fun `exportRows snapshots the matching execution ids once, immune to a concurrent delete changing the live table`() = runTest(testDispatcher) {
+        coEvery { anySortedIds() } returns listOf("e1", "e2")
+        coEvery { dataBrowserDao.getValuesForExecutions(listOf("e1", "e2")) } returns listOf(valueRow("e1", "A"), valueRow("e2", "A"))
         val sink = ByteArrayOutputStream()
 
         val result = repository().exportRows(DataBrowserFilter(), sink, ExportFormat.CSV)
 
         result.isSuccess shouldBe true
-        // Then: the id snapshot is resolved exactly once, regardless of how many batches follow
-        coVerify(exactly = 1) { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { anySortedIds() }
+    }
+
+    @Test
+    fun `exportRows passes the filter sort and value range to the id query`() = runTest(testDispatcher) {
+        coEvery { anySortedIds() } returns emptyList()
+
+        repository().exportRows(DataBrowserFilter(sort = DataSort.DATE_ASC, valueMin = 5.0, valueMax = 9.0), ByteArrayOutputStream(), ExportFormat.CSV)
+
+        coVerify {
+            dataBrowserDao.getSortedExecutionIds(
+                ruleIds = emptyList(), hasRuleFilter = false,
+                packageNames = emptyList(), hasPackageFilter = false,
+                fieldTypes = emptyList(), hasFieldTypeFilter = false,
+                dateFrom = 0L, hasDateFromFilter = false,
+                dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 5.0, hasValueMinFilter = true,
+                valueMax = 9.0, hasValueMaxFilter = true,
+                ftsQuery = "", hasSearchFilter = false,
+                sortKey = DataSort.DATE_ASC.ordinal,
+            )
+        }
+    }
+
+    @Test
+    fun `a multi-rule export is long, one line per value of every matching record, in snapshot order across batches`() = runTest(testDispatcher) {
+        val ids = (1..1500).map { "e$it" }
+        coEvery { anySortedIds() } returns ids
+        // The batch query returns rows in arbitrary (reversed) execution order; the repository must restore the snapshot order.
+        coEvery { dataBrowserDao.getValuesForExecutions(any()) } answers {
+            firstArg<List<String>>().reversed().flatMap { listOf(valueRow(it, "A"), valueRow(it, "B")) }
+        }
+        val sink = ByteArrayOutputStream()
+
+        val result = repository().exportRows(DataBrowserFilter(ruleIds = listOf("r1", "r2")), sink, ExportFormat.CSV)
+
+        result.isSuccess shouldBe true
+        val lines = sink.toString(Charsets.UTF_8.name()).trim().split("\r\n").drop(1)
+        lines.size shouldBe 3000
+        lines[0].startsWith("A,") shouldBe true
+        lines[0].endsWith(",e1,notif-e1") shouldBe true
+        lines[1].startsWith("B,") shouldBe true
+        lines.last().endsWith(",e1500,notif-e1500") shouldBe true
+        coVerify(exactly = 0) { dataBrowserDao.getRuleFieldNames(any()) }
+    }
+
+    @Test
+    fun `exportRows batches matching ids into fixed EXPORT_BATCH_SIZE chunks`() = runTest(testDispatcher) {
+        val ids = (1..1500).map { "e$it" }
+        coEvery { anySortedIds() } returns ids
+        coEvery { dataBrowserDao.getValuesForExecutions(any()) } returns emptyList()
+
+        repository().exportRows(DataBrowserFilter(), ByteArrayOutputStream(), ExportFormat.CSV)
+
+        coVerify(exactly = 1) { dataBrowserDao.getValuesForExecutions(ids.subList(0, 1000)) }
+        coVerify(exactly = 1) { dataBrowserDao.getValuesForExecutions(ids.subList(1000, 1500)) }
     }
 
     @Test
     fun `exportRows on a zero-result filter writes a valid empty CSV - header only`() = runTest(testDispatcher) {
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns emptyList()
+        coEvery { anySortedIds() } returns emptyList()
         val sink = ByteArrayOutputStream()
 
         val result = repository().exportRows(DataBrowserFilter(), sink, ExportFormat.CSV)
 
         result.isSuccess shouldBe true
-        sink.toString(Charsets.UTF_8.name()) shouldBe "Field Name,Field Type,Value,Unit,Source App,Rule Name,Timestamp\r\n"
+        sink.toString(Charsets.UTF_8.name()) shouldBe "Field Name,Field Type,Value,Unit,Source App,Rule Name,Timestamp,Capture ID,Notification ID\r\n"
     }
 
     @Test
     fun `exportRows on a zero-result filter writes a valid empty JSON array`() = runTest(testDispatcher) {
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns emptyList()
+        coEvery { anySortedIds() } returns emptyList()
         val sink = ByteArrayOutputStream()
 
         val result = repository().exportRows(DataBrowserFilter(), sink, ExportFormat.JSON)
@@ -233,31 +378,194 @@ class DataBrowserRepositoryImplTest {
 
     @Test
     fun `a mid-export batch failure surfaces as Result_failure so the caller does not rename a partial temp file`() = runTest(testDispatcher) {
-        // Given: 2 batches worth of ids, the second batch read fails
-        val ids = (1..1500).map { "v$it" }
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns ids
-        coEvery { dataBrowserDao.getMatchingBatch(ids.subList(0, 1000)) } returns ids.subList(0, 1000).map { row(it) }
-        coEvery { dataBrowserDao.getMatchingBatch(ids.subList(1000, 1500)) } throws SQLException("db error mid-export")
-        val sink = ByteArrayOutputStream()
+        val ids = (1..1500).map { "e$it" }
+        coEvery { anySortedIds() } returns ids
+        coEvery { dataBrowserDao.getValuesForExecutions(ids.subList(0, 1000)) } returns ids.subList(0, 1000).map { valueRow(it, "A") }
+        coEvery { dataBrowserDao.getValuesForExecutions(ids.subList(1000, 1500)) } throws SQLException("db error mid-export")
 
-        val result = repository().exportRows(DataBrowserFilter(), sink, ExportFormat.CSV)
+        val result = repository().exportRows(DataBrowserFilter(), ByteArrayOutputStream(), ExportFormat.CSV)
 
-        // Then: the whole export is reported as a failure - the caller must not rename the temp
-        // file it wrote `sink` to into place at the final share-sheet path
+        // The caller must not rename the temp file it wrote the sink to into place at the share-sheet path.
         result.isFailure shouldBe true
     }
 
+    private fun stubPivotRule(ids: List<String>, ruleFields: List<String>, profile: List<FieldProfileRow>) {
+        coEvery { anySortedIds() } returns ids
+        coEvery { dataBrowserDao.getRuleFieldNames("r1") } returns ruleFields
+        coEvery { dataBrowserDao.getFieldProfile(any()) } returns profile
+    }
+
+    private val pivotProfile = listOf(
+        FieldProfileRow("Amount", "CURRENCY", "SEK"),
+        FieldProfileRow("Merchant", "STRING", null),
+        FieldProfileRow("Old field", "STRING", null),
+    )
+
     @Test
-    fun `exportRows batches matching ids into fixed EXPORT_BATCH_SIZE chunks`() = runTest(testDispatcher) {
-        val ids = (1..1500).map { "v$it" }
-        coEvery { dataBrowserDao.getMatchingIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns ids
-        coEvery { dataBrowserDao.getMatchingBatch(any()) } returns emptyList()
+    fun `a single-rule CSV export is pivoted with the rule's field order, snapshot-only fields after it and a unit column`() = runTest(testDispatcher) {
+        stubPivotRule(listOf("e2", "e1"), ruleFields = listOf("Merchant", "Amount"), profile = pivotProfile)
+        coEvery { dataBrowserDao.getValuesForExecutions(listOf("e2", "e1")) } returns listOf(
+            valueRow("e1", "Merchant", text = "ICA", createdAt = 1_000L),
+            valueRow("e1", "Amount", RuleField.FieldType.CURRENCY, text = "249.90 kr", number = 249.9, unit = "SEK", createdAt = 1_000L),
+            valueRow("e2", "Old field", text = "x", createdAt = 2_000L),
+        )
         val sink = ByteArrayOutputStream()
 
-        repository().exportRows(DataBrowserFilter(), sink, ExportFormat.CSV)
+        val result = repository().exportRows(DataBrowserFilter(ruleIds = listOf("r1")), sink, ExportFormat.CSV)
 
-        coVerify(exactly = 1) { dataBrowserDao.getMatchingBatch(ids.subList(0, 1000)) }
-        coVerify(exactly = 1) { dataBrowserDao.getMatchingBatch(ids.subList(1000, 1500)) }
+        result.isSuccess shouldBe true
+        sink.toString(Charsets.UTF_8.name()).trim().split("\r\n") shouldBe listOf(
+            "Timestamp,App,Merchant,Amount,Amount unit,Old field,Capture ID,Notification ID",
+            "${formatTimestamp(2_000L, zone)},Test App,,,,x,e2,notif-e2",
+            "${formatTimestamp(1_000L, zone)},Test App,ICA,249.9,SEK,,e1,notif-e1",
+        )
+        coVerify(exactly = 1) { dataBrowserDao.getFieldProfile(listOf("e2", "e1")) }
+    }
+
+    @Test
+    fun `a single-rule JSON export is an array of one object per capture`() = runTest(testDispatcher) {
+        stubPivotRule(listOf("e1"), ruleFields = listOf("Merchant"), profile = listOf(FieldProfileRow("Merchant", "STRING", null)))
+        coEvery { dataBrowserDao.getValuesForExecutions(listOf("e1")) } returns listOf(valueRow("e1", "Merchant", text = "ICA"))
+        val sink = ByteArrayOutputStream()
+
+        val result = repository().exportRows(DataBrowserFilter(ruleIds = listOf("r1")), sink, ExportFormat.JSON)
+
+        result.isSuccess shouldBe true
+        sink.toString(Charsets.UTF_8.name()) shouldBe
+            "[{\"capturedAt\":\"${formatTimestamp(1_000L, zone)}\",\"app\":\"Test App\",\"rule\":\"Rule\"," +
+            "\"captureId\":\"e1\",\"notificationId\":\"notif-e1\",\"fields\":{\"Merchant\":\"ICA\"},\"units\":{}}]"
+    }
+
+    @Test
+    fun `a single-rule export with no matching record still writes the rule's columns`() = runTest(testDispatcher) {
+        stubPivotRule(emptyList(), ruleFields = listOf("Merchant", "Amount"), profile = emptyList())
+        val sink = ByteArrayOutputStream()
+
+        repository().exportRows(DataBrowserFilter(ruleIds = listOf("r1")), sink, ExportFormat.CSV)
+
+        sink.toString(Charsets.UTF_8.name()) shouldBe "Timestamp,App,Merchant,Amount,Capture ID,Notification ID\r\n"
+    }
+
+    // ---- observeTotals ----
+
+    @Test
+    fun `observeTotals maps the dao rows to domain totals`() = runTest(testDispatcher) {
+        every { anyObserveTotals() } returns flowOf(
+            listOf(DataTotalRow("Amount", "CURRENCY", "SEK", 100.0, 4, minValue = 10.0, maxValue = 50.0, latest = 30.0)),
+        )
+
+        val totals = repository().observeTotals(DataBrowserFilter()).first()
+
+        totals shouldBe listOf(
+            DataTotal("Amount", RuleField.FieldType.CURRENCY, "SEK", sum = 100.0, count = 4, min = 10.0, max = 50.0, latest = 30.0),
+        )
+        totals.single().average shouldBe 25.0
+    }
+
+    @Test
+    fun `observeTotals passes the whole filter including the value range and search to the dao`() = runTest(testDispatcher) {
+        every { anyObserveTotals() } returns flowOf(emptyList())
+
+        repository().observeTotals(DataBrowserFilter(ruleIds = listOf("r1"), valueMin = 1.5, searchQuery = "ica")).first()
+
+        verify(exactly = 1) {
+            dataBrowserDao.observeTotals(
+                ruleIds = listOf("r1"), hasRuleFilter = true,
+                packageNames = emptyList(), hasPackageFilter = false,
+                fieldTypes = emptyList(), hasFieldTypeFilter = false,
+                dateFrom = 0L, hasDateFromFilter = false,
+                dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 1.5, hasValueMinFilter = true,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "\"ica\"*", hasSearchFilter = true,
+            )
+        }
+    }
+
+    @Test
+    fun `observeTotals turns a dao failure into an empty list instead of throwing`() = runTest(testDispatcher) {
+        every { anyObserveTotals() } returns flow { throw SQLException("db closed") }
+
+        repository().observeTotals(DataBrowserFilter()).first() shouldBe emptyList()
+    }
+
+    // ---- observeTopValues ----
+
+    @Test
+    fun `observeTopValues keeps the three most frequent values of each field`() = runTest(testDispatcher) {
+        every { anyObserveTopValues() } returns flowOf(
+            listOf(
+                DataTopValueRow("Category", "Food", 4),
+                DataTopValueRow("Merchant", "ICA", 9),
+                DataTopValueRow("Merchant", "Coop", 5),
+                DataTopValueRow("Merchant", "Lidl", 3),
+                DataTopValueRow("Merchant", "Willys", 1),
+            ),
+        )
+
+        val top = repository().observeTopValues(DataBrowserFilter()).first()
+
+        top shouldBe listOf(
+            DataTopValue("Category", "Food", 4),
+            DataTopValue("Merchant", "ICA", 9),
+            DataTopValue("Merchant", "Coop", 5),
+            DataTopValue("Merchant", "Lidl", 3),
+        )
+    }
+
+    @Test
+    fun `observeTopValues passes the whole filter including search to the dao`() = runTest(testDispatcher) {
+        every { anyObserveTopValues() } returns flowOf(emptyList())
+
+        repository().observeTopValues(DataBrowserFilter(ruleIds = listOf("r1"), searchQuery = "ica")).first()
+
+        verify(exactly = 1) {
+            dataBrowserDao.observeTopValues(
+                ruleIds = listOf("r1"), hasRuleFilter = true,
+                packageNames = emptyList(), hasPackageFilter = false,
+                fieldTypes = emptyList(), hasFieldTypeFilter = false,
+                dateFrom = 0L, hasDateFromFilter = false,
+                dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 0.0, hasValueMinFilter = false,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "\"ica\"*", hasSearchFilter = true,
+            )
+        }
+    }
+
+    @Test
+    fun `observeTopValues turns a dao failure into an empty list instead of throwing`() = runTest(testDispatcher) {
+        every { anyObserveTopValues() } returns flow { throw SQLException("db closed") }
+
+        repository().observeTopValues(DataBrowserFilter()).first() shouldBe emptyList()
+    }
+
+    private fun MockKMatcherScope.anyObserveTopValues() = dataBrowserDao.observeTopValues(
+        any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+    )
+
+    private fun MockKMatcherScope.anyObserveTotals() = dataBrowserDao.observeTotals(
+        any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+    )
+
+    @Test
+    fun `countRecords passes the value range to the dao`() = runTest(testDispatcher) {
+        coEvery { dataBrowserDao.getRecordCount(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1
+
+        repository().countRecords(DataBrowserFilter(valueMin = 10.0, valueMax = 20.0))
+
+        coVerify(exactly = 1) {
+            dataBrowserDao.getRecordCount(
+                ruleIds = emptyList(), hasRuleFilter = false,
+                packageNames = emptyList(), hasPackageFilter = false,
+                fieldTypes = emptyList(), hasFieldTypeFilter = false,
+                dateFrom = 0L, hasDateFromFilter = false,
+                dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 10.0, hasValueMinFilter = true,
+                valueMax = 20.0, hasValueMaxFilter = true,
+                ftsQuery = "", hasSearchFilter = false,
+            )
+        }
     }
 
     // ---- statistics ----
@@ -398,58 +706,71 @@ class DataBrowserRepositoryImplTest {
 
     @Test
     fun `browsePaged builds its PagingSource via the injected DataBrowserDao`() = runTest(testDispatcher) {
-        val pagingSource = mockk<PagingSource<Int, DataBrowserRow>>()
+        val pagingSource = mockk<PagingSource<Int, DataRecordHead>>()
         every {
-            dataBrowserDao.getFilteredPaged(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            dataBrowserDao.getRecordHeadsPaged(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns pagingSource
 
         repository().browsePaged(DataBrowserFilter())
 
         // Constructing the Flow shouldn't eagerly invoke the DAO; the factory is lazy until
         // collected by a Pager. Verifying no exception is thrown on construction is sufficient
-        // here since Paging3's load() internals are exercised by Android instrumentation, not
-        // this JVM-only suite (see design.md Testing Strategy coverage gap).
+        // here since Paging3's load() internals are exercised by DataRecordPagingSourceTest.
     }
 
     @Test
-    fun `browsePaged's PagingSource factory calls DataBrowserDao with the filter's own params`() = runTest(testDispatcher) {
+    fun `browsePaged's PagingSource factory calls DataBrowserDao with the filter's own params and ignores the search text`() = runTest(testDispatcher) {
         every {
-            dataBrowserDao.getFilteredPaged(
+            dataBrowserDao.getRecordHeadsPaged(
                 ruleIds = listOf("rule-1"), hasRuleFilter = true,
                 packageNames = emptyList(), hasPackageFilter = false,
-                fieldTypes = emptyList(), hasFieldTypeFilter = false,
+                fieldTypes = listOf("CURRENCY"), hasFieldTypeFilter = true,
                 dateFrom = 0L, hasDateFromFilter = false,
                 dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 0.0, hasValueMinFilter = false,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "", hasSearchFilter = false,
                 sortKey = DataSort.RULE_ASC.ordinal,
             )
         } returns mockk(relaxed = true)
-        val filter = DataBrowserFilter(ruleIds = listOf("rule-1"), sort = DataSort.RULE_ASC)
+        val filter = DataBrowserFilter(
+            ruleIds = listOf("rule-1"),
+            fieldTypes = listOf(RuleField.FieldType.CURRENCY),
+            searchQuery = "ignored",
+            sort = DataSort.RULE_ASC,
+        )
 
         // Collecting the first emission is enough to force the Pager to invoke the lazy
         // pagingSourceFactory once, without exercising real Paging3 load() internals.
         runCatching { repository().browsePaged(filter).first() }
 
         coVerify(exactly = 1) {
-            dataBrowserDao.getFilteredPaged(
+            dataBrowserDao.getRecordHeadsPaged(
                 ruleIds = listOf("rule-1"), hasRuleFilter = true,
                 packageNames = emptyList(), hasPackageFilter = false,
-                fieldTypes = emptyList(), hasFieldTypeFilter = false,
+                fieldTypes = listOf("CURRENCY"), hasFieldTypeFilter = true,
                 dateFrom = 0L, hasDateFromFilter = false,
                 dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 0.0, hasValueMinFilter = false,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "", hasSearchFilter = false,
                 sortKey = DataSort.RULE_ASC.ordinal,
             )
         }
     }
 
     @Test
-    fun `searchPaged's PagingSource factory calls DataBrowserDao with the filter's own params`() = runTest(testDispatcher) {
+    fun `searchPaged's PagingSource factory calls DataBrowserDao with the sanitized search expression`() = runTest(testDispatcher) {
         every {
-            dataBrowserDao.searchFtsPaged(
-                ftsQuery = any(), ruleIds = emptyList(), hasRuleFilter = false,
+            dataBrowserDao.getRecordHeadsPaged(
+                ruleIds = emptyList(), hasRuleFilter = false,
                 packageNames = emptyList(), hasPackageFilter = false,
                 fieldTypes = emptyList(), hasFieldTypeFilter = false,
                 dateFrom = 0L, hasDateFromFilter = false,
                 dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 0.0, hasValueMinFilter = false,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "\"acme\"*", hasSearchFilter = true,
                 sortKey = DataSort.DATE_DESC.ordinal,
             )
         } returns mockk(relaxed = true)
@@ -458,12 +779,15 @@ class DataBrowserRepositoryImplTest {
         runCatching { repository().searchPaged(filter).first() }
 
         coVerify(exactly = 1) {
-            dataBrowserDao.searchFtsPaged(
-                ftsQuery = any(), ruleIds = emptyList(), hasRuleFilter = false,
+            dataBrowserDao.getRecordHeadsPaged(
+                ruleIds = emptyList(), hasRuleFilter = false,
                 packageNames = emptyList(), hasPackageFilter = false,
                 fieldTypes = emptyList(), hasFieldTypeFilter = false,
                 dateFrom = 0L, hasDateFromFilter = false,
                 dateTo = Long.MAX_VALUE, hasDateToFilter = false,
+                valueMin = 0.0, hasValueMinFilter = false,
+                valueMax = 0.0, hasValueMaxFilter = false,
+                ftsQuery = "\"acme\"*", hasSearchFilter = true,
                 sortKey = DataSort.DATE_DESC.ordinal,
             )
         }

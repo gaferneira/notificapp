@@ -17,6 +17,7 @@ import kotlinx.serialization.Serializable
  * @property monitoringPaused Global kill switch for notification capture. When `true`, freshly
  * posted notifications are neither captured nor processed. Defaults to `false` (monitoring active).
  * @property appLanguage Preferred app language (system, English, Spanish).
+ * @property dataSummarySettings Customization of the Data Browser summary card (metrics, per-rule fields)
  * @property version Version for migration handling
  */
 @Serializable
@@ -27,6 +28,7 @@ data class UserPreferences(
     val retentionPeriod: RetentionPeriod = RetentionPeriod.NEVER,
     val monitoringPaused: Boolean = false,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val dataSummarySettings: DataSummarySettings = DataSummarySettings(),
     val version: Int = CURRENT_VERSION,
 ) {
     companion object {

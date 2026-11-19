@@ -65,7 +65,7 @@ class DateValueEpochDayTest {
     fun `data browser projection exposes the stored epoch day as a LocalDate`() = runBlocking<Unit> {
         seed("jan-15" to LocalDate.of(2024, 1, 15), "none" to null)
 
-        val rows = database.dataBrowserDao().getMatchingBatch(listOf("jan-15", "none")).associateBy { it.valueId }
+        val rows = database.dataBrowserDao().getValuesForExecutions(listOf(EXECUTION_ID)).associateBy { it.valueId }
 
         rows.getValue("jan-15").valueDate shouldBe LocalDate.of(2024, 1, 15)
         rows.getValue("none").valueDate shouldBe null

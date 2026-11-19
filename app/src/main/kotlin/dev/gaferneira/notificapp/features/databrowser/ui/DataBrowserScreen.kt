@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,17 +61,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -83,7 +83,6 @@ import androidx.paging.compose.itemKey
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.components.EmptyStateMessage
 import dev.gaferneira.notificapp.core.ui.components.FilterEmptyState
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
@@ -92,21 +91,27 @@ import dev.gaferneira.notificapp.core.ui.theme.LocalAppTokens
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.LocalIoDispatcher
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
-import dev.gaferneira.notificapp.domain.model.DataBrowserRow
+import dev.gaferneira.notificapp.domain.model.DataRecord
 import dev.gaferneira.notificapp.domain.model.DataSort
 import dev.gaferneira.notificapp.domain.model.ExportFormat
-import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserEffect
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserEvent
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserUiState
 import dev.gaferneira.notificapp.features.databrowser.contract.DataListContent
+import dev.gaferneira.notificapp.features.databrowser.contract.DataViewMode
+import dev.gaferneira.notificapp.features.databrowser.contract.RECORD_SORT_OPTIONS
 import dev.gaferneira.notificapp.features.databrowser.contract.activeFilterCount
 import dev.gaferneira.notificapp.features.databrowser.contract.dataListContent
+import dev.gaferneira.notificapp.features.databrowser.contract.hasValueLevelFilter
 import dev.gaferneira.notificapp.features.databrowser.contract.isNarrowed
+import dev.gaferneira.notificapp.features.databrowser.contract.isTableMode
+import dev.gaferneira.notificapp.features.databrowser.contract.supportsTable
 import dev.gaferneira.notificapp.features.databrowser.viewmodel.DataBrowserViewModel
 import dev.gaferneira.notificapp.features.databrowser.viewmodel.DataBrowserVisitArgs
 import dev.gaferneira.notificapp.features.databrowser.viewmodel.UNDO_WINDOW_MS
-import dev.gaferneira.notificapp.util.formatNotificationTime
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -116,7 +121,6 @@ import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
-import java.util.Date
 import java.util.UUID
 
 /**
@@ -136,7 +140,7 @@ fun DataBrowserScreen(
     },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val rows = viewModel.rows.collectAsLazyPagingItems()
+    val records = viewModel.records.collectAsLazyPagingItems()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -150,11 +154,12 @@ fun DataBrowserScreen(
             )
             // Launched so a pending Undo snackbar never blocks the effect collector.
             is DataBrowserEffect.ShowUndoDelete -> coroutineScope.launch {
-                showUndoSnackbar(context, snackbarHostState, effect.valueId, viewModel::onEvent)
+                showUndoSnackbar(context, snackbarHostState, effect.executionId, viewModel::onEvent)
             }
             is DataBrowserEffect.RequestExportSink -> {
                 coroutineScope.launch {
-                    exportAndShare(context, ioDispatcher, viewModel::exportTo, effect.format)
+                    val shared = exportAndShare(context, ioDispatcher, viewModel::exportTo, effect.format)
+                    if (!shared) snackbarHostState.showSnackbar(context.getString(R.string.data_error_export))
                 }
             }
         }
@@ -162,7 +167,7 @@ fun DataBrowserScreen(
 
     DataBrowserScreenContent(
         uiState = uiState,
-        rows = rows,
+        records = records,
         onEvent = viewModel::onEvent,
         navigateTo = navigateTo,
         navigateBack = navigateBack,
@@ -171,14 +176,14 @@ fun DataBrowserScreen(
 }
 
 /**
- * Shows the Undo snackbar for a pending delete. Undo restores the row and a dismissal (swipe or a newer
+ * Shows the Undo snackbar for a pending delete. Undo restores the record and a dismissal (swipe or a newer
  * snackbar) makes the delete final. The timeout and the commit belong to the ViewModel: this scope is
  * cancelled on rotation, so cancellation (or the [UNDO_WINDOW_MS] visual timeout) sends nothing.
  */
 private suspend fun showUndoSnackbar(
     context: Context,
     snackbarHostState: SnackbarHostState,
-    valueId: String,
+    executionId: String,
     onEvent: (DataBrowserEvent) -> Unit,
 ) {
     snackbarHostState.currentSnackbarData?.dismiss()
@@ -190,8 +195,8 @@ private suspend fun showUndoSnackbar(
         )
     }
     when (result) {
-        SnackbarResult.ActionPerformed -> onEvent(DataBrowserEvent.OnUndoDelete(valueId))
-        SnackbarResult.Dismissed -> onEvent(DataBrowserEvent.OnDeleteCommitted(valueId))
+        SnackbarResult.ActionPerformed -> onEvent(DataBrowserEvent.OnUndoDelete(executionId))
+        SnackbarResult.Dismissed -> onEvent(DataBrowserEvent.OnDeleteCommitted(executionId))
         null -> Unit // Timed out: the ViewModel's own timer commits the delete.
     }
 }
@@ -201,31 +206,35 @@ private suspend fun showUndoSnackbar(
  * stream-batched repository write never holds the full result set in memory), then renames it into
  * place and launches the share sheet - mirroring `RulesScreen.shareRuleJson`'s file-ownership
  * split, since only this UI layer can create an Android file/Uri.
+ *
+ * Returns false only when a share-step failure still needs reporting to the user.
  */
+// Any share-step failure must surface as a snackbar, never a crash.
+@Suppress("TooGenericExceptionCaught")
 private suspend fun exportAndShare(
     context: Context,
     ioDispatcher: CoroutineDispatcher,
     exportTo: suspend (OutputStream, ExportFormat) -> Result<Unit>,
     format: ExportFormat,
-) {
-    val exportsDir = File(context.cacheDir, "data-exports").apply { mkdirs() }
+): Boolean {
     val extension = if (format == ExportFormat.CSV) "csv" else "json"
     val exportId = UUID.randomUUID()
-    val tempFile = File(exportsDir, "export-$exportId.tmp")
-    val finalFile = File(exportsDir, "extracted-data-$exportId.$extension")
-
-    val result = withContext(ioDispatcher) {
-        val writeResult = FileOutputStream(tempFile).use { stream -> exportTo(stream, format) }
-        if (writeResult.isSuccess) {
-            tempFile.copyTo(finalFile, overwrite = true)
-            tempFile.delete()
-        } else {
-            tempFile.delete()
+    var tempFile: File? = null
+    return try {
+        val finalFile = withContext(ioDispatcher) {
+            val exportsDir = File(context.cacheDir, "data-exports").apply { mkdirs() }
+            val temp = File(exportsDir, "export-$exportId.tmp").also { tempFile = it }
+            val final = File(exportsDir, "extracted-data-$exportId.$extension")
+            val writeResult = FileOutputStream(temp).use { stream -> exportTo(stream, format) }
+            if (writeResult.isFailure) {
+                temp.delete()
+                return@withContext null
+            }
+            check(temp.renameTo(final)) { "Could not move export into place" }
+            final
         }
-        writeResult
-    }
-
-    if (result.isSuccess) {
+        // A failed write was already reported by the ViewModel; don't show a second error.
+        if (finalFile == null) return true
         val mimeType = if (format == ExportFormat.CSV) "text/csv" else "application/json"
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", finalFile)
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -234,6 +243,13 @@ private suspend fun exportAndShare(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, context.getString(R.string.data_export_chooser_title)))
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.e(e, "Failed to export and share data")
+        tempFile?.delete()
+        false
     }
 }
 
@@ -241,7 +257,7 @@ private suspend fun exportAndShare(
 @Composable
 private fun DataBrowserScreenContent(
     uiState: DataBrowserUiState,
-    rows: LazyPagingItems<DataBrowserRow>,
+    records: LazyPagingItems<DataRecord>,
     onEvent: (DataBrowserEvent) -> Unit,
     navigateTo: (Screen, NavOptions?) -> Unit,
     navigateBack: () -> Unit,
@@ -281,11 +297,14 @@ private fun DataBrowserScreenContent(
                 onRemove = { onEvent(DataBrowserEvent.OnRemoveFilterChip(it)) },
             )
 
-            DataRowList(
-                rows = rows,
+            DataBrowserSummary(uiState = uiState, onEvent = onEvent)
+
+            DataRecordList(
+                records = records,
                 filter = uiState.filter,
-                onRowClick = { navigateTo(Screen.NotificationDetails(it.notificationId), null) },
-                onDeleteRow = { onEvent(DataBrowserEvent.OnDeleteRowClick(it)) },
+                tableColumns = if (uiState.isTableMode()) uiState.tableColumns else null,
+                onRecordClick = { navigateTo(Screen.NotificationDetails(it.notificationId), null) },
+                onDeleteRecord = { onEvent(DataBrowserEvent.OnDeleteRecordClick(it)) },
                 onClearFilters = { onEvent(DataBrowserEvent.OnClearFilters) },
                 onGoToRules = { navigateTo(Screen.Rules, navOptions { clearStack() }) },
             )
@@ -300,6 +319,7 @@ private fun DataBrowserScreenContent(
         BulkDeleteConfirmDialog(
             count = count,
             isFiltered = uiState.filter.isNarrowed(),
+            deletesUnmatchedFields = uiState.filter.hasValueLevelFilter(),
             onConfirm = { onEvent(DataBrowserEvent.OnConfirmBulkDelete) },
             onDismiss = { onEvent(DataBrowserEvent.OnCancelBulkDelete) },
         )
@@ -399,7 +419,7 @@ private fun OverflowAction(currentSort: DataSort, onSort: (DataSort) -> Unit, on
             onClick = {},
             enabled = false,
         )
-        DataSort.entries.forEach { sort ->
+        RECORD_SORT_OPTIONS.forEach { sort ->
             val isSelected = sort == currentSort
             DropdownMenuItem(
                 text = { Text(stringResource(sort.labelRes())) },
@@ -509,28 +529,91 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 }
 
 @Composable
-private fun DataRowList(
-    rows: LazyPagingItems<DataBrowserRow>,
+private fun DataRecordList(
+    records: LazyPagingItems<DataRecord>,
     filter: DataBrowserFilter,
-    onRowClick: (DataBrowserRow) -> Unit,
-    onDeleteRow: (String) -> Unit,
+    tableColumns: List<String>?,
+    onRecordClick: (DataRecord) -> Unit,
+    onDeleteRecord: (String) -> Unit,
     onClearFilters: () -> Unit,
     onGoToRules: () -> Unit,
 ) {
-    val refresh = rows.loadState.refresh
-    when (dataListContent(refresh, rows.itemCount, filter)) {
+    val refresh = records.loadState.refresh
+    when (dataListContent(refresh, records.itemCount, filter)) {
         DataListContent.Loading -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         }
         DataListContent.Error -> {
-            (refresh as? LoadState.Error)?.error?.let { Timber.e(it, "Failed to load data rows") }
-            DataRowListError(onRetry = { rows.retry() })
+            (refresh as? LoadState.Error)?.error?.let { Timber.e(it, "Failed to load data records") }
+            DataRowListError(onRetry = { records.retry() })
         }
         DataListContent.FilterEmpty -> FilterEmptyState(onClearFilters = onClearFilters)
         DataListContent.NoData -> NoDataState(onGoToRules = onGoToRules)
-        DataListContent.Rows -> DataRowListContent(rows = rows, onRowClick = onRowClick, onDeleteRow = onDeleteRow)
+        DataListContent.Records -> if (tableColumns != null) {
+            DataRecordTable(records = records, baseColumns = tableColumns, onRecordClick = onRecordClick)
+        } else {
+            DataRecordListContent(
+                records = records,
+                onRecordClick = onRecordClick,
+                onDeleteRecord = onDeleteRecord,
+            )
+        }
+    }
+}
+
+/** Between the filters and the list: the Cards / Table switch (single-rule filters only) and the summary card. */
+@Composable
+private fun DataBrowserSummary(uiState: DataBrowserUiState, onEvent: (DataBrowserEvent) -> Unit) {
+    var showCustomize by rememberSaveable { mutableStateOf(false) }
+    if (uiState.filter.supportsTable()) {
+        ViewModeToggle(
+            selected = uiState.viewMode,
+            onSelect = { onEvent(DataBrowserEvent.OnViewModeChange(it)) },
+        )
+    }
+    if (uiState.hasSummaryData) {
+        DataSummaryCard(
+            totals = uiState.totals,
+            topValues = uiState.topValues,
+            metrics = uiState.summaryMetrics,
+            expanded = uiState.summaryExpanded,
+            onToggleExpanded = { onEvent(DataBrowserEvent.OnToggleSummaryExpanded) },
+            onCustomize = { showCustomize = true },
+        )
+    }
+    if (showCustomize) {
+        DataSummaryCustomizeSheet(
+            metrics = uiState.summaryMetrics,
+            fieldOptions = uiState.summaryFieldOptions,
+            onToggleMetric = { onEvent(DataBrowserEvent.OnToggleSummaryMetric(it)) },
+            onToggleField = { onEvent(DataBrowserEvent.OnToggleSummaryField(it)) },
+            onDismiss = { showCustomize = false },
+        )
+    }
+}
+
+/** Cards / Table switch, shown while exactly one rule is filtered (the table needs one set of columns). */
+@Composable
+private fun ViewModeToggle(selected: DataViewMode, onSelect: (DataViewMode) -> Unit) {
+    val modes = DataViewMode.entries
+    val description = stringResource(R.string.data_view_mode_cd)
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .semantics { contentDescription = description },
+    ) {
+        modes.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = mode == selected,
+                onClick = { onSelect(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+            ) {
+                Text(stringResource(if (mode == DataViewMode.CARDS) R.string.data_view_cards else R.string.data_view_table), maxLines = 1)
+            }
+        }
     }
 }
 
@@ -572,31 +655,35 @@ private fun NoDataState(onGoToRules: () -> Unit) {
 }
 
 @Composable
-private fun DataRowListContent(
-    rows: LazyPagingItems<DataBrowserRow>,
-    onRowClick: (DataBrowserRow) -> Unit,
-    onDeleteRow: (String) -> Unit,
+private fun DataRecordListContent(
+    records: LazyPagingItems<DataRecord>,
+    onRecordClick: (DataRecord) -> Unit,
+    onDeleteRecord: (String) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(count = rows.itemCount, key = rows.itemKey { it.valueId }) { index ->
-            val row = rows[index]
-            if (row != null) {
-                DataRowItem(row = row, onClick = { onRowClick(row) }, onDelete = { onDeleteRow(row.valueId) })
+        items(count = records.itemCount, key = records.itemKey { it.executionId }) { index ->
+            val record = records[index]
+            if (record != null) {
+                DataRecordItem(
+                    record = record,
+                    onClick = { onRecordClick(record) },
+                    onDelete = { onDeleteRecord(record.executionId) },
+                )
             }
         }
     }
 }
 
 /**
- * A row that deletes on end-to-start swipe. Swiping isn't reachable with assistive tech, so the
- * same delete is also exposed as a custom accessibility action.
+ * A record that deletes (all of its values) on end-to-start swipe. Swiping isn't reachable with
+ * assistive tech, so the same delete is also exposed as a custom accessibility action.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DataRowItem(row: DataBrowserRow, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun DataRecordItem(record: DataRecord, onClick: () -> Unit, onDelete: () -> Unit) {
     val deleteLabel = stringResource(R.string.data_row_delete_cd)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { target ->
@@ -621,7 +708,7 @@ private fun DataRowItem(row: DataBrowserRow, onClick: () -> Unit, onDelete: () -
         enableDismissFromStartToEnd = false,
         backgroundContent = { SwipeDeleteBackground(dismissState) },
     ) {
-        DataRowCard(row = row, onClick = onClick)
+        DataRecordCard(record = record, onClick = onClick)
     }
 }
 
@@ -645,46 +732,15 @@ private fun SwipeDeleteBackground(state: SwipeToDismissBoxState) {
     }
 }
 
-/** Field name as a label, the value prominent, then "rule · app · time". Tapping opens the notification. */
-@Composable
-private fun DataRowCard(row: DataBrowserRow, onClick: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
-    val emptyValue = stringResource(R.string.data_row_value_empty)
-    val value = remember(row, locale) { formatDataValue(row, locale) ?: emptyValue }
-    val time = remember(row.createdAt, locale) { Date(row.createdAt).formatNotificationTime(locale) }
-    val meta = stringResource(R.string.data_row_meta, row.ruleName, row.appName, time)
-
-    TonalCard(modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClick)) {
-        Text(
-            text = row.fieldName,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = meta,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** Confirms the bulk delete; the copy says "all data" when no filter is active, else counts the matches. */
+/**
+ * Confirms the bulk delete; the copy says "all data" when no filter is active, else counts the matching records.
+ * [deletesUnmatchedFields] adds a note that whole records go, including fields the filter did not match.
+ */
 @Composable
 private fun BulkDeleteConfirmDialog(
     count: Int,
     isFiltered: Boolean,
+    deletesUnmatchedFields: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -698,7 +754,18 @@ private fun BulkDeleteConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(message) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(message)
+                if (deletesUnmatchedFields && count > 0) {
+                    Text(
+                        text = stringResource(R.string.data_delete_whole_records_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(if (count == 0) R.string.data_delete_ok else R.string.data_delete_confirm))
@@ -714,32 +781,15 @@ private fun BulkDeleteConfirmDialog(
 
 // region Previews
 
-private fun previewRow() = DataBrowserRow(
-    valueId = "1",
-    executionId = "e1",
-    notificationId = "n1",
-    ruleName = "ICA Purchase",
-    packageName = "com.ica",
-    appName = "ICA",
-    fieldName = "Amount",
-    fieldType = RuleField.FieldType.CURRENCY,
-    valueText = "249.90 kr",
-    valueNumber = 249.9,
-    valueDate = null,
-    notificationTitle = "Receipt",
-    notificationContent = "Thanks for shopping",
-    createdAt = System.currentTimeMillis(),
-)
-
 @Preview(showBackground = true)
 @Composable
 private fun DataBrowserScreenPreview() {
     NotificappTheme(darkTheme = false, dynamicColor = false) {
-        val lazyPagingItems = flowOf(PagingData.from(listOf(previewRow()))).collectAsLazyPagingItems()
+        val lazyPagingItems = flowOf(PagingData.from(listOf(previewRecord()))).collectAsLazyPagingItems()
 
         DataBrowserScreenContent(
-            uiState = DataBrowserUiState(),
-            rows = lazyPagingItems,
+            uiState = DataBrowserUiState(totals = previewTotals.take(2).toImmutableList(), hasSummaryData = true),
+            records = lazyPagingItems,
             onEvent = {},
             navigateTo = { _, _ -> },
             navigateBack = {},
@@ -751,11 +801,11 @@ private fun DataBrowserScreenPreview() {
 @Composable
 private fun DataBrowserScreenPreviewDark() {
     NotificappTheme(darkTheme = true, dynamicColor = false) {
-        val lazyPagingItems = flowOf(PagingData.from(listOf(previewRow()))).collectAsLazyPagingItems()
+        val lazyPagingItems = flowOf(PagingData.from(listOf(previewRecord()))).collectAsLazyPagingItems()
 
         DataBrowserScreenContent(
             uiState = DataBrowserUiState(filter = DataBrowserFilter(ruleIds = listOf("r1"))),
-            rows = lazyPagingItems,
+            records = lazyPagingItems,
             onEvent = {},
             navigateTo = { _, _ -> },
             navigateBack = {},
@@ -763,11 +813,55 @@ private fun DataBrowserScreenPreviewDark() {
     }
 }
 
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 1.3f)
+@Composable
+private fun DataBrowserScreenTablePreviewDark() {
+    NotificappTheme(darkTheme = true, dynamicColor = false) {
+        val lazyPagingItems = flowOf(PagingData.from(listOf(previewRecord()))).collectAsLazyPagingItems()
+
+        DataBrowserScreenContent(
+            uiState = DataBrowserUiState(
+                filter = DataBrowserFilter(ruleIds = listOf("r1")),
+                viewMode = DataViewMode.TABLE,
+                tableColumns = persistentListOf("Merchant", "Amount", "Date"),
+                totals = previewTotals.toImmutableList(),
+                topValues = previewTopValues.toImmutableList(),
+                summaryExpanded = true,
+                hasSummaryData = true,
+            ),
+            records = lazyPagingItems,
+            onEvent = {},
+            navigateTo = { _, _ -> },
+            navigateBack = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun BulkDeleteConfirmDialogPreview() {
+    NotificappTheme(darkTheme = false, dynamicColor = false) {
+        BulkDeleteConfirmDialog(
+            count = 12,
+            isFiltered = false,
+            deletesUnmatchedFields = false,
+            onConfirm = {},
+            onDismiss = {},
+        )
+    }
+}
+
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun BulkDeleteConfirmDialogPreviewDark() {
+private fun BulkDeleteConfirmDialogValueFilterPreviewDark() {
     NotificappTheme(darkTheme = true, dynamicColor = false) {
-        BulkDeleteConfirmDialog(count = 12, isFiltered = false, onConfirm = {}, onDismiss = {})
+        BulkDeleteConfirmDialog(
+            count = 12,
+            isFiltered = true,
+            deletesUnmatchedFields = true,
+            onConfirm = {},
+            onDismiss = {},
+        )
     }
 }
 

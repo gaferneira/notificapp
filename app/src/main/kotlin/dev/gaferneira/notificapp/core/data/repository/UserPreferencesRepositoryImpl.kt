@@ -5,6 +5,8 @@ import dev.gaferneira.notificapp.core.data.preferences.UserPreferencesLocalDataS
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.domain.model.preferences.RulesFilterSettings
@@ -130,6 +132,35 @@ internal class UserPreferencesRepositoryImpl @Inject constructor(
             localDataSource.updateUserPreferences { current -> current.copy(appLanguage = language) }
         } catch (e: Exception) {
             Timber.e(e, "Failed to set app language preference")
+            e.toFailureResult()
+        }
+    }
+
+    override fun observeDataSummarySettings(): Flow<DataSummarySettings> = localDataSource.observeUserPreferences()
+        .map { it.dataSummarySettings }
+        .distinctUntilChanged()
+        .flowOn(ioDispatcher)
+
+    /** The toggle is applied inside the DataStore transaction, so rapid taps never lose an update. */
+    override suspend fun toggleDataSummaryMetric(metric: DataSummaryMetric): Result<Unit> = withContext(ioDispatcher) {
+        try {
+            localDataSource.updateUserPreferences { current ->
+                current.copy(dataSummarySettings = current.dataSummarySettings.withMetricToggled(metric))
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to toggle data summary metric")
+            e.toFailureResult()
+        }
+    }
+
+    override suspend fun setDataSummaryFields(ruleId: String, fieldNames: Set<String>): Result<Unit> = withContext(ioDispatcher) {
+        try {
+            localDataSource.updateUserPreferences { current ->
+                val settings = current.dataSummarySettings
+                current.copy(dataSummarySettings = settings.copy(fieldsByRule = settings.fieldsByRule + (ruleId to fieldNames)))
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to set data summary fields")
             e.toFailureResult()
         }
     }

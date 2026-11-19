@@ -15,18 +15,29 @@ import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
-import dev.gaferneira.notificapp.domain.model.DataBrowserRow
+import dev.gaferneira.notificapp.domain.model.DataRecord
+import dev.gaferneira.notificapp.domain.model.DataTopValue
+import dev.gaferneira.notificapp.domain.model.DataTotal
 import dev.gaferneira.notificapp.domain.model.ExportFormat
+import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
+import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.saveDataFields
 import dev.gaferneira.notificapp.domain.repository.DataBrowserRepository
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
+import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserEffect
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserEvent
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserUiState
+import dev.gaferneira.notificapp.features.databrowser.contract.DataViewMode
 import dev.gaferneira.notificapp.features.databrowser.contract.FilterOption
+import dev.gaferneira.notificapp.features.databrowser.contract.SummaryFieldOption
+import dev.gaferneira.notificapp.features.databrowser.contract.summaryFieldOptions
+import dev.gaferneira.notificapp.features.databrowser.contract.summaryScope
 import dev.gaferneira.notificapp.features.databrowser.contract.without
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,22 +58,23 @@ import java.io.OutputStream
  * ViewModel for the Data Browser Screen.
  *
  * Implements MVI pattern per ADR 001:
- * - StateFlow for UI state (filter, delete-confirmation, export-in-progress)
- * - Separate `Flow<PagingData<DataBrowserRow>>` for paginated content, recreated per filter change
+ * - StateFlow for UI state (filter, view mode, table columns, summary, delete-confirmation, export-in-progress)
+ * - Separate `Flow<PagingData<DataRecord>>` for paginated content (one record per captured rule execution), recreated per filter change
  *   via `flatMapLatest` (mirrors `InboxViewModel`)
  * - Channel for effects
  * - Centralized event handling via onEvent()
  *
  * Bulk delete NEVER re-resolves the filter at confirm time: [onBulkDeleteClick] resolves and
- * caches the concrete ID list via `previewDelete`, and [onConfirmBulkDelete] deletes exactly that
- * cached list, per the data-deletion spec's "only the originally-resolved ID set is deleted".
+ * caches the concrete execution-ID list (the matching records) via `previewDelete`, and
+ * [onConfirmBulkDelete] deletes exactly that cached list, per the data-deletion spec's "only the
+ * originally-resolved ID set is deleted".
  *
- * Single-row delete is deferred behind an Undo window: [onDeleteRowClick] only hides the row (via
- * [hiddenValueIds], filtered out of [rows]) and offers Undo; the repository delete happens when the
- * [UNDO_WINDOW_MS] timer owned by this ViewModel fires (so a rotation never commits early), on
- * [DataBrowserEvent.OnDeleteCommitted] (snackbar dismissed), when another delete starts, before an export
- * or bulk-delete preview (so the hidden row is not exported or counted), or in [onCleared]. Undo
- * restores the row without touching the repository.
+ * Single-record delete is deferred behind an Undo window: [onDeleteRecordClick] only hides the record
+ * (via [hiddenExecutionIds], filtered out of [records]) and offers Undo; the repository delete (all of
+ * the record's values) happens when the [UNDO_WINDOW_MS] timer owned by this ViewModel fires (so a
+ * rotation never commits early), on [DataBrowserEvent.OnDeleteCommitted] (snackbar dismissed), when
+ * another delete starts, before an export or bulk-delete preview (so the hidden record is not exported
+ * or counted), or in [onCleared]. Undo restores the record without touching the repository.
  *
  * Export is a streamed write, so [exportTo] is a plain suspend function the UI calls directly with
  * a real `OutputStream` sink it owns - not routed through [DataBrowserEvent]/the effect channel,
@@ -70,6 +82,7 @@ import java.io.OutputStream
  * split of responsibilities.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LongParameterList") // Hilt ViewModel: assisted args + SavedStateHandle + repositories + injected dispatcher, same precedent as RuleEditorViewModel
 @HiltViewModel(assistedFactory = DataBrowserViewModel.Factory::class)
 class DataBrowserViewModel @AssistedInject constructor(
     @Assisted visitArgs: DataBrowserVisitArgs,
@@ -77,6 +90,7 @@ class DataBrowserViewModel @AssistedInject constructor(
     private val dataBrowserRepository: DataBrowserRepository,
     private val ruleRepository: RuleRepository,
     private val notificationRepository: NotificationRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MviViewModel<DataBrowserUiState, DataBrowserEvent, DataBrowserEffect>(
     DataBrowserUiState(
@@ -84,6 +98,8 @@ class DataBrowserViewModel @AssistedInject constructor(
             ruleIds = listOfNotNull(savedStateHandle.resolveRuleId(visitArgs.ruleId)),
             dateFrom = savedStateHandle.resolveSince(visitArgs.since),
         ),
+        viewMode = savedStateHandle.resolveViewMode(),
+        summaryExpanded = savedStateHandle[KEY_SUMMARY_EXPANDED] ?: false,
     ),
 ) {
 
@@ -97,10 +113,10 @@ class DataBrowserViewModel @AssistedInject constructor(
         fun create(visitArgs: DataBrowserVisitArgs): DataBrowserViewModel
     }
 
-    /** Rows swiped away: hidden from [rows] immediately, deleted for real once committed. */
-    private val hiddenValueIds = MutableStateFlow<Set<String>>(emptySet())
+    /** Records swiped away: hidden from [records] immediately, deleted for real once committed. */
+    private val hiddenExecutionIds = MutableStateFlow<Set<String>>(emptySet())
 
-    /** The single row whose delete is still inside its Undo window, if any. */
+    /** The single record whose delete is still inside its Undo window, if any. */
     private var pendingDeleteId: String? = null
 
     /** Fires [commitPendingDelete] once the Undo window of [pendingDeleteId] elapses. */
@@ -110,11 +126,11 @@ class DataBrowserViewModel @AssistedInject constructor(
     private var previewedDeleteIds: List<String> = emptyList()
 
     /**
-     * The paginated row stream. Recreated whenever [DataBrowserUiState.filter] changes via
+     * The paginated record stream. Recreated whenever [DataBrowserUiState.filter] changes via
      * `flatMapLatest`; a blank [DataBrowserFilter.searchQuery] uses the plain filtered browse
      * query, a non-blank one uses the FTS-backed search query.
      */
-    val rows: Flow<PagingData<DataBrowserRow>> =
+    val records: Flow<PagingData<DataRecord>> =
         uiState
             .map { it.filter }
             .distinctUntilChanged()
@@ -126,12 +142,17 @@ class DataBrowserViewModel @AssistedInject constructor(
                 }
             }
             .cachedIn(viewModelScope)
-            .combine(hiddenValueIds) { paging, hidden ->
-                if (hidden.isEmpty()) paging else paging.filter { it.valueId !in hidden }
+            .combine(hiddenExecutionIds) { paging, hidden ->
+                if (hidden.isEmpty()) paging else paging.filter { it.executionId !in hidden }
             }
+
+    /** Extracted fields per rule id, from the observed rules; feeds [DataBrowserUiState.tableColumns] and the summary's field options. */
+    private val ruleFields = MutableStateFlow<Map<String, List<RuleField>>>(emptyMap())
 
     init {
         observeFilterOptions()
+        observeTableColumns()
+        observeSummary()
     }
 
     override fun onEvent(event: DataBrowserEvent) {
@@ -139,12 +160,31 @@ class DataBrowserViewModel @AssistedInject constructor(
             is DataBrowserEvent.OnSearchQueryChange -> updateFilter { copy(searchQuery = event.query) }
             is DataBrowserEvent.OnFilterChange -> updateFilter { event.filter }
             is DataBrowserEvent.OnSortChange -> updateFilter { copy(sort = event.sort) }
+            is DataBrowserEvent.OnViewModeChange -> {
+                savedStateHandle[KEY_VIEW_MODE] = event.mode.name
+                setState { copy(viewMode = event.mode) }
+            }
             is DataBrowserEvent.OnRemoveFilterChip -> updateFilter { without(event.chip) }
             DataBrowserEvent.OnClearFilters -> updateFilter { DataBrowserFilter(sort = sort) }
             is DataBrowserEvent.OnExportClick -> onExportClick(event.format)
-            is DataBrowserEvent.OnDeleteRowClick -> onDeleteRowClick(event.valueId)
-            is DataBrowserEvent.OnUndoDelete -> onUndoDelete(event.valueId)
-            is DataBrowserEvent.OnDeleteCommitted -> commitPendingDelete(event.valueId)
+            is DataBrowserEvent.OnDeleteRecordClick -> onDeleteRecordClick(event.executionId)
+            is DataBrowserEvent.OnUndoDelete -> onUndoDelete(event.executionId)
+            is DataBrowserEvent.OnDeleteCommitted -> commitPendingDelete(event.executionId)
+            is DataBrowserEvent.SummaryEvent -> onSummaryEvent(event)
+            is DataBrowserEvent.BulkDeleteEvent -> onBulkDeleteEvent(event)
+        }
+    }
+
+    private fun onSummaryEvent(event: DataBrowserEvent.SummaryEvent) {
+        when (event) {
+            DataBrowserEvent.OnToggleSummaryExpanded -> onToggleSummaryExpanded()
+            is DataBrowserEvent.OnToggleSummaryMetric -> onToggleSummaryMetric(event.metric)
+            is DataBrowserEvent.OnToggleSummaryField -> onToggleSummaryField(event.fieldName)
+        }
+    }
+
+    private fun onBulkDeleteEvent(event: DataBrowserEvent.BulkDeleteEvent) {
+        when (event) {
             DataBrowserEvent.OnBulkDeleteClick -> onBulkDeleteClick()
             DataBrowserEvent.OnConfirmBulkDelete -> onConfirmBulkDelete()
             DataBrowserEvent.OnCancelBulkDelete -> onCancelBulkDelete()
@@ -171,6 +211,7 @@ class DataBrowserViewModel @AssistedInject constructor(
                     .map { FilterOption(id = it.id, label = it.name) }
                     .sortedBy { it.label.lowercase() }
                 setState { copy(ruleOptions = options.toImmutableList()) }
+                ruleFields.value = rules.associate { rule -> rule.id to rule.saveDataFields() }
             }
         }
         viewModelScope.launch {
@@ -181,6 +222,111 @@ class DataBrowserViewModel @AssistedInject constructor(
                 setState { copy(appOptions = options.toImmutableList()) }
             }
         }
+    }
+
+    /** The single filtered rule's field names, or none when zero or several rules are filtered. */
+    private fun observeTableColumns() {
+        viewModelScope.launch {
+            combine(
+                uiState.map { it.filter.ruleIds.singleOrNull() }.distinctUntilChanged(),
+                ruleFields,
+            ) { ruleId, fieldsByRule -> ruleId?.let { fieldsByRule[it] }.orEmpty().map { it.name } }
+                .distinctUntilChanged()
+                .collect { names -> setState { copy(tableColumns = names.toImmutableList()) } }
+        }
+    }
+
+    /**
+     * Live summary of the records matching the current filter: numeric aggregates and text top values
+     * (both follow filter and data changes) narrowed by the saved metrics and, for a single filtered rule,
+     * that rule's saved field selection. Several or no rules summarize every numeric field and no text
+     * field, so cross-rule results stay free of noise.
+     */
+    private fun observeSummary() {
+        val filters = uiState.map { it.filter }.distinctUntilChanged()
+        val totals = filters.flatMapLatest { filter -> dataBrowserRepository.observeTotals(filter) }
+        val topValues = filters.flatMapLatest { filter -> dataBrowserRepository.observeTopValues(filter) }
+        val singleRuleId = filters.map { it.ruleIds.singleOrNull() }.distinctUntilChanged()
+        viewModelScope.launch {
+            combine(
+                totals,
+                topValues,
+                userPreferencesRepository.observeDataSummarySettings(),
+                ruleFields,
+                singleRuleId,
+            ) { totalRows, topRows, settings, fieldsByRule, ruleId ->
+                buildSummary(totalRows, topRows, settings, ruleId?.let { fieldsByRule[it] }, ruleId)
+            }.collect { summary ->
+                setState {
+                    copy(
+                        totals = summary.totals.toImmutableList(),
+                        topValues = summary.topValues.toImmutableList(),
+                        summaryMetrics = summary.metrics.toImmutableSet(),
+                        summaryFieldOptions = summary.fieldOptions.toImmutableList(),
+                        hasSummaryData = summary.hasData,
+                    )
+                }
+            }
+        }
+    }
+
+    private class SummaryState(
+        val totals: List<DataTotal>,
+        val topValues: List<DataTopValue>,
+        val metrics: Set<DataSummaryMetric>,
+        val fieldOptions: List<SummaryFieldOption>,
+        val hasData: Boolean,
+    )
+
+    /** [ruleFields] is the single filtered rule's fields, or null when no single known rule is filtered. */
+    private fun buildSummary(
+        totals: List<DataTotal>,
+        topValues: List<DataTopValue>,
+        settings: DataSummarySettings,
+        ruleFields: List<RuleField>?,
+        ruleId: String?,
+    ): SummaryState {
+        val options = ruleFields?.let { summaryFieldOptions(it, settings.fieldsByRule[ruleId]) }
+        val scope = summaryScope(totals, topValues, options)
+        val showTopValues = DataSummaryMetric.TOP_VALUES in settings.metrics
+        return SummaryState(
+            totals = scope.totals,
+            topValues = if (showTopValues) scope.topValues else emptyList(),
+            metrics = settings.metrics,
+            fieldOptions = options.orEmpty(),
+            hasData = scope.totals.isNotEmpty() || scope.topValues.isNotEmpty(),
+        )
+    }
+
+    private fun onToggleSummaryExpanded() {
+        val expanded = !uiState.value.summaryExpanded
+        savedStateHandle[KEY_SUMMARY_EXPANDED] = expanded
+        setState { copy(summaryExpanded = expanded) }
+    }
+
+    private fun onToggleSummaryMetric(metric: DataSummaryMetric) {
+        val metrics = uiState.value.summaryMetrics
+        if (metrics.size == 1 && metric in metrics) return // the last metric stays on
+        viewModelScope.launch {
+            userPreferencesRepository.toggleDataSummaryMetric(metric).onFailure(::reportSummarySettingsFailure)
+        }
+    }
+
+    private fun onToggleSummaryField(fieldName: String) {
+        val ruleId = uiState.value.filter.ruleIds.singleOrNull()
+        val options = uiState.value.summaryFieldOptions
+        val selected = options.filter { it.selected }.map { it.name }.toSet()
+        val next = if (fieldName in selected) selected - fieldName else selected + fieldName
+        // The last selected field stays summarized, and only the rule's own fields can be toggled.
+        if (ruleId == null || next.isEmpty() || options.none { it.name == fieldName }) return
+        viewModelScope.launch {
+            userPreferencesRepository.setDataSummaryFields(ruleId, next).onFailure(::reportSummarySettingsFailure)
+        }
+    }
+
+    private fun reportSummarySettingsFailure(e: Throwable) {
+        Timber.e(e, "Failed to save data summary settings")
+        sendEffect(DataBrowserEffect.ShowError(UiText.StringResource(R.string.data_error_summary_settings)))
     }
 
     private fun onExportClick(format: ExportFormat) {
@@ -208,34 +354,34 @@ class DataBrowserViewModel @AssistedInject constructor(
         return result
     }
 
-    private fun onDeleteRowClick(valueId: String) {
+    private fun onDeleteRecordClick(executionId: String) {
         // A second swipe closes the previous Undo window: the first delete becomes final.
         pendingDeleteId?.let { commitPendingDelete(it) }
-        pendingDeleteId = valueId
-        hiddenValueIds.value += valueId
-        sendEffect(DataBrowserEffect.ShowUndoDelete(valueId))
+        pendingDeleteId = executionId
+        hiddenExecutionIds.value += executionId
+        sendEffect(DataBrowserEffect.ShowUndoDelete(executionId))
         undoTimerJob = viewModelScope.launch {
             delay(UNDO_WINDOW_MS)
-            commitPendingDelete(valueId)
+            commitPendingDelete(executionId)
         }
     }
 
-    private fun onUndoDelete(valueId: String) {
-        if (pendingDeleteId != valueId) return
+    private fun onUndoDelete(executionId: String) {
+        if (pendingDeleteId != executionId) return
         pendingDeleteId = null
         undoTimerJob?.cancel()
-        hiddenValueIds.value -= valueId
+        hiddenExecutionIds.value -= executionId
     }
 
-    /** Deletes [valueId] if it is still the pending one; stale commits (already committed/undone) are ignored. */
-    private fun commitPendingDelete(valueId: String) {
-        if (pendingDeleteId != valueId) return
+    /** Deletes [executionId] if it is still the pending one; stale commits (already committed/undone) are ignored. */
+    private fun commitPendingDelete(executionId: String) {
+        if (pendingDeleteId != executionId) return
         pendingDeleteId = null
         undoTimerJob?.cancel()
-        viewModelScope.launch { deleteAndReport(valueId) }
+        viewModelScope.launch { deleteAndReport(executionId) }
     }
 
-    /** Commits the pending delete (if any) and waits for it, so callers read a repository without the hidden row. */
+    /** Commits the pending delete (if any) and waits for it, so callers read a repository without the hidden record. */
     private suspend fun commitPendingNow() {
         val id = pendingDeleteId ?: return
         pendingDeleteId = null
@@ -243,11 +389,11 @@ class DataBrowserViewModel @AssistedInject constructor(
         deleteAndReport(id)
     }
 
-    private suspend fun deleteAndReport(valueId: String) {
-        dataBrowserRepository.deleteById(valueId)
+    private suspend fun deleteAndReport(executionId: String) {
+        dataBrowserRepository.deleteRecord(executionId)
             .onFailure { e ->
-                Timber.e(e, "Failed to delete extracted value $valueId")
-                hiddenValueIds.value -= valueId
+                Timber.e(e, "Failed to delete record $executionId")
+                hiddenExecutionIds.value -= executionId
                 sendEffect(DataBrowserEffect.ShowError(UiText.StringResource(R.string.data_error_delete)))
             }
     }
@@ -257,8 +403,8 @@ class DataBrowserViewModel @AssistedInject constructor(
         pendingDeleteId?.let { id ->
             pendingDeleteId = null
             CoroutineScope(SupervisorJob() + ioDispatcher).launch {
-                dataBrowserRepository.deleteById(id)
-                    .onFailure { e -> Timber.e(e, "Failed to delete extracted value $id on clear") }
+                dataBrowserRepository.deleteRecord(id)
+                    .onFailure { e -> Timber.e(e, "Failed to delete record $id on clear") }
             }
         }
         super.onCleared()
@@ -287,13 +433,13 @@ class DataBrowserViewModel @AssistedInject constructor(
         val ids = previewedDeleteIds
         viewModelScope.launch {
             setState { copy(pendingDeleteCount = null) }
-            dataBrowserRepository.deleteByIds(ids)
+            dataBrowserRepository.deleteRecords(ids)
                 .onSuccess { count ->
                     previewedDeleteIds = emptyList()
                     sendEffect(DataBrowserEffect.ShowBulkDeleted(count))
                 }
                 .onFailure { e ->
-                    Timber.e(e, "Failed to bulk delete data browser rows")
+                    Timber.e(e, "Failed to bulk delete data browser records")
                     sendEffect(DataBrowserEffect.ShowError(UiText.StringResource(R.string.data_error_delete_entries)))
                 }
         }
@@ -314,6 +460,13 @@ const val UNDO_WINDOW_MS = 5_000L
 // File-scoped so the constructor's super-call argument can reach them.
 private const val KEY_RULE_ID = "data_browser_rule_id"
 private const val KEY_SINCE = "data_browser_since"
+private const val KEY_VIEW_MODE = "data_browser_view_mode"
+private const val KEY_SUMMARY_EXPANDED = "data_browser_summary_expanded"
+
+/** The saved layout (survives process death); cards when nothing valid is saved. */
+private fun SavedStateHandle.resolveViewMode(): DataViewMode = get<String>(KEY_VIEW_MODE)
+    ?.let { saved -> DataViewMode.entries.firstOrNull { it.name == saved } }
+    ?: DataViewMode.CARDS
 
 /** Seeds the route's rule only on first creation; afterwards the saved value (possibly removed) wins. */
 private fun SavedStateHandle.resolveRuleId(initialRuleId: String?): String? {
