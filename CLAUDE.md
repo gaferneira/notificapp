@@ -35,10 +35,12 @@ Prefer these docs over inlining their content here. Read the relevant one **befo
 | Add a screen / repository / extraction method / action type / core/ui component | `docs/guides/common-patterns.md` |
 | Add or translate a user-facing string | `docs/guides/common-patterns.md` — "Adding/Translating a User-Facing String" (background: ADR 014) |
 | Wire a screen into navigation | `docs/guides/navigation-guide.md` (background: ADR 007) |
-| Follow the OpenSpec/SDD feature workflow | `docs/SDD-METHODOLOGY.md` |
-| See feature specifications & active proposals | `openspec/specs/[area]/`, `openspec/changes/[name]/` |
+| Understand the spec workflow (living specs + ODD) | `docs/specs/README.md` |
+| See behavior specifications | `docs/specs/[area]/spec.md` — **keep in sync** (see rule below) |
 | Check file-specific coding rules | `.firebender/rules/*.mdc` (local tooling, not committed — skip if absent) |
 | Run tests / format | `./gradlew test` · `./gradlew spotlessApply` |
+
+**`docs/specs/` sync rule:** a PR that changes behavior updates the affected `docs/specs/<area>/spec.md` in the same PR (no delta specs, no archive step). Task planning for larger changes uses ODD in `odd/tasks/` (gitignored).
 
 **`docs/capabilities.md` sync rule:** update it in the same PR whenever you touch `domain/model/RuleCondition.kt`, `RuleField.ExtractionMethod`, `RuleAction`/`ActionType`, or add/remove a screen under `features/*`.
 
@@ -48,7 +50,7 @@ Before making any code changes:
 
 - [ ] Read the `docs/ARCHITECTURE.md` section relevant to the layer being modified
 - [ ] Check `.firebender/rules/*.mdc` for file-specific guidelines (local tooling — skip if absent)
-- [ ] Check `openspec/specs/` and `openspec/changes/` for existing specs and active proposals
+- [ ] Check `docs/specs/` for the specs of the area being changed (and `odd/tasks/` for in-progress work)
 - [ ] Review relevant ADRs in `docs/adr/` for architectural constraints
 - [ ] Ensure changes follow the MVI pattern (unidirectional data flow)
 - [ ] Run `./gradlew spotlessApply` after changes
@@ -77,8 +79,8 @@ Notificapp/
 │   │   │   │                      # onboarding, ruleeditor, rules, settings
 │   │   └── util/
 │   └── src/test/                  # Unit tests (see Testing Standards)
-├── docs/                          # ARCHITECTURE.md, roadmap.md, adr/, SDD-METHODOLOGY.md, guides/, capabilities.md
-├── openspec/                      # specs/ (feature specs) + changes/ (active proposals)
+├── docs/                          # ARCHITECTURE.md, roadmap.md, adr/, specs/, guides/, capabilities.md
+├── odd/                           # tasks/ — local ODD task docs (gitignored)
 └── build.gradle.kts               # Root build script
 ```
 
@@ -165,8 +167,8 @@ Not every audit finding is a mechanical rule — regex recompilation on hot path
 | Product roadmap | `docs/roadmap.md` |
 | Common patterns (new screen/repo/extraction method/action) | `docs/guides/common-patterns.md` |
 | Navigation setup guide | `docs/guides/navigation-guide.md` |
-| Feature specs / proposals / designs / tasks | `openspec/specs/[area]/spec.md`, `openspec/changes/[name]/{proposal,design,tasks}.md` |
-| Archived changes | `openspec/changes/archive/YYYY-MM-DD-name/` |
+| Behavior specs | `docs/specs/[area]/spec.md` |
+| In-progress task plans (ODD, local) | `odd/tasks/[feature].md` |
 | Architecture Decisions | `docs/adr/00N-title.md` |
 | Domain models / repository interfaces | `.../domain/model/`, `.../domain/repository/` |
 | Repository implementations | `.../core/data/repository/` |

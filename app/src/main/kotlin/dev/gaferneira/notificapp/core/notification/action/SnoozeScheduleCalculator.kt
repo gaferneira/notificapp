@@ -8,7 +8,7 @@ import java.time.LocalDateTime
 /**
  * Pure computation of the next [SnoozeSchedule] checkpoint. Takes `now` explicitly (rather than
  * reading the clock itself) so it stays unit-testable, including day-rollover and window-edge
- * cases, without touching real time. See `openspec/specs/snooze-scheduling/spec.md`.
+ * cases, without touching real time. See `docs/specs/snooze-scheduling/spec.md`.
  */
 object SnoozeScheduleCalculator {
 

@@ -36,7 +36,7 @@ cd Notificapp
   - No DAO or entity access outside `core/data` — go through repositories (ADR 005)
   - No hardcoded dispatchers — inject them (ADR 008)
   - **No network access and no new permissions** without prior discussion (ADR 012 — this is the product's core promise)
-  - Features need agreed-upon behavior before code: open an issue describing what the feature should do. Behavior specs live in `openspec/specs/` as plain markdown (Gherkin scenarios) — maintainers use the [OpenSpec workflow](docs/SDD-METHODOLOGY.md) to produce them, and you're welcome to try it, but it is **not required**; a clear issue is enough, and a maintainer will formalize the spec
+  - Features need agreed-upon behavior before code: open an issue describing what the feature should do. Behavior specs live in [`docs/specs/`](docs/specs/README.md) as plain markdown (Given/When/Then scenarios). If your PR changes behavior, update the affected spec in the same PR; if you're unsure how, a clear issue is enough and a maintainer will formalize the spec
 
 ### Before you push
 
@@ -53,7 +53,6 @@ If your PR meaningfully touches a file with pre-existing Detekt baseline entries
 ### Commits and PRs
 
 - Branch from `main` (`feature/...` or `fix/...`)
-- If you use the OpenSpec workflow: active `openspec/changes/` stay on your feature branch and are archived before merge — `main` only carries `openspec/changes/archive/`
 - Conventional-style commit messages, as in the existing history: `feat: ...`, `fix: ...`, `refactor: ...`
 - Fill in the PR template; keep PRs focused — one concern per PR
 - If your change alters architecture, update the relevant doc/ADR in the same PR

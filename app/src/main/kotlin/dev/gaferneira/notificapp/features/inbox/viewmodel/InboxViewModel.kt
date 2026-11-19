@@ -53,8 +53,6 @@ import java.util.Locale
  * - Pager is recreated when filters change via flatMapLatest
  * - cachedIn(viewModelScope) preserves data across configuration changes
  * - Time headers are inserted via PagingData.insertSeparators() every 2 hours
- *
- * Spec: openspec/specs/inbox/001-inbox-screen.md
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = InboxViewModel.Factory::class)

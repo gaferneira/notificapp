@@ -54,11 +54,10 @@ Every user-facing string goes through `strings.xml`, never a literal in a Compos
 4. For a data class holding UI copy outside a Composable (e.g. `OnboardingHighlight`), store `@StringRes Int` fields, not `String`, and resolve them with `stringResource(...)` at the point they're rendered.
 5. Exceptions that stay as Kotlin literals, not resources: brand wordmarks/logos, and values meant to look like literal identifiers (e.g. an illustrative package name like `com.bank.app`).
 
-## Adding a New Screen (Complete OpenSpec + PR Workflow)
+## Adding a New Screen (Spec + PR Workflow)
 
-1. Create change: `openspec/changes/[change-name]/` with `proposal.md`, `design.md`, `tasks.md`
-2. Review and edit generated artifacts in `openspec/changes/[name]/`
-3. Implement each task in `tasks.md`, marking it complete as you go
-4. Validate: confirm all scenarios in `openspec/specs/[area]/spec.md` have tests and implementation
-5. Archive: merge delta specs into main specs, move the change to `openspec/changes/archive/`
-6. Create PR referencing the change and spec
+1. Write or update the behavior spec: `docs/specs/[area]/spec.md` (format in `docs/specs/README.md`)
+2. For multi-step work, plan it as an ODD task doc in `odd/tasks/[feature].md` (local, gitignored)
+3. Implement task by task, test-first where a deterministic test exists
+4. Validate: confirm every scenario in the spec has a test and an implementation
+5. Update `docs/capabilities.md` (new screen) and open a PR that includes the spec diff

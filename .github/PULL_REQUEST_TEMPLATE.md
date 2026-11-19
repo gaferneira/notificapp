@@ -17,6 +17,7 @@
 
 ## Docs
 
+- [ ] Updated the affected `docs/specs/<area>/spec.md` if this changes behavior
 - [ ] Updated `docs/capabilities.md` if this changes what the app can do (new actions, extraction methods, conditions, or screens)
 - [ ] Updated `docs/ARCHITECTURE.md` or added an ADR if this changes how things work under the hood
 

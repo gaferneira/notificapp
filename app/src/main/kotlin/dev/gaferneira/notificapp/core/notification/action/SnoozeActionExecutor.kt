@@ -23,7 +23,7 @@ import javax.inject.Inject
  * until the next checkpoint computed by [SnoozeScheduleCalculator], or passes the notification
  * through unsnoozed when outside a configured recurrence window. [SnoozeMode.THROTTLE] lets the
  * first match in a rolling window through and drops (cancels, never re-delivers) every further
- * match inside that window. See `openspec/specs/snooze-scheduling/spec.md`.
+ * match inside that window. See `docs/specs/snooze-scheduling/spec.md`.
  */
 class SnoozeActionExecutor @Inject constructor(
     private val controllerHolder: SystemNotificationControllerHolder,

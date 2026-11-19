@@ -1,8 +1,10 @@
-# Delta for rule-app-scope
+# rule-app-scope Specification
 
-No prior `openspec/specs/rule-app-scope/spec.md` exists — app targeting via `Rule.targetApps` was previously unspec'd. This delta introduces the capability's first formal requirements: the app-scope model (all / include-listed / exclude-listed), its enforcement in live matching and backtest, its effect on the Rules-list app filter, and its wire-format representation.
+## Purpose
 
-## ADDED Requirements
+Defines which apps a rule applies to: the app-scope model (all / include-listed / exclude-listed), its enforcement in live matching and backtest, its effect on the Rules-list app filter, and its wire-format representation.
+
+## Requirements
 
 ### Requirement: Include-mode app scope (unchanged behavior)
 WHEN a rule has a non-null `targetApps` list and `isIncludeMode = true`, the system SHALL fire the rule only for notifications from apps present in that list.

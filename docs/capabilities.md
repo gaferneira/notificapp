@@ -9,7 +9,7 @@ Notificapp lets users create automation rules that act on the notifications thei
 ### Rule Creation & Editing
 * **User Experience:** One editor with two presentations of the same sections (When, Do, Name, Settings), chosen once when it opens. **Creating from scratch** is a guided 3-step flow with a labeled step indicator (When, Do, Review; completed steps are tappable) and a sticky bottom bar with Next/Back and Save: step 1 picks apps, conditions, match logic and can test the draft against history; step 2 lists the actions (including Extract data); step 3 names the rule (optional description/category), shows a plain-language summary ("When a notification from X matches Y, then Z") and the settings: dry-run (off by default for new rules; when on, matches are only recorded and no actions run) and, only when the rule extracts data, "delete raw content after extraction". **Editing an existing rule, or creating one from a template or a captured notification** (content prefilled) is a single scrollable page with Name, When, Do and Settings cards, a sticky Save/Cancel bar, a "Needs attention" card that jumps to the section with the problem, a one-line hint on templates that still need apps chosen, a dismissible hint when a condition was pre-filled from the source notification (its title, or the first line of its text; the source app is preselected), and an overflow menu holding Delete. Back steps through the guided flow, then asks to discard unsaved changes. **Validation** (`RuleValidation`): saving requires a name and at least one enabled action, and a rule with no conditions that applies to all apps (or all apps except some) is blocked as too broad; in the guided flow Next is disabled with a short reason while the current step is invalid, and the review step lists earlier-step problems with a button to jump back. A rule with no conditions on specific included apps is allowed with a non-blocking warning.
 * **System Trigger:** User taps "New rule" on the Rules screen, which opens the Rule Templates screen (curated starter templates first, "Start from scratch" as a pinned secondary action); or taps "Create rule" from a notification's detail view (the single entry point: the button in the empty "No rules matched" state, or the floating button once rules matched; goes straight to a pre-filled blank editor).
-* **Technical Spec Reference:** `openspec/specs/rule-action-authoring/`, `openspec/specs/rule-storage/`
+* **Technical Spec Reference:** `docs/specs/rule-action-authoring/`, `docs/specs/rule-storage/`
 
 ### Rule Templates
 * **User Experience:** A full-screen gallery of curated starter rules with single-select category filter chips (All plus each category) and each template's full description. Tapping a template opens the rule editor pre-populated and unsaved (nothing persists until Save; templates start live, dry run off, while rules imported from a file or the clipboard always start in dry-run); "Start from scratch" is pinned at the bottom. The gallery is removed from the back stack on selection, so saving or backing out of the editor returns to the originating screen.
@@ -24,7 +24,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * **Time range** — matches when the current time falls within a start/end time, inclusive. A range where the end is earlier than the start wraps across midnight (e.g. 22:00–06:00); a range where start equals end matches only that exact instant.
   * **Group** (`RuleCondition.Group`) — a nested, recursively-structured set of conditions combined by its own ALL/ANY combinator, letting a rule express `(A AND B) OR C`-style trees. Not creatable or editable in this app version's editor — it exists so a rule imported from a shared file (or a future version's group editor) round-trips without silently losing conditions. The rule editor shows it as a read-only summary row ("Group: N conditions (ALL/ANY)") that can be removed like any other condition but not opened for editing. Nesting is capped at 5 levels deep on import (`RuleWireMapper.MAX_CONDITION_DEPTH`) to prevent a hand-crafted file from being a stack-overflow DoS.
 * **System Trigger:** User adds/edits a condition inside the Rule Editor's "Matching Logic" step.
-* **Technical Spec Reference:** `openspec/specs/rule-conditions/`
+* **Technical Spec Reference:** `docs/specs/rule-conditions/`
 
 ### Data Extraction
 * **User Experience:** As one of a rule's actions, the user can configure it to pull specific named pieces of information out of a notification and save them for later viewing. The editor offers a live preview against sample text and can auto-suggest fields from a sample notification.
@@ -43,7 +43,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * Each extracted field also has a data type: String, Number, Date, Currency, or Boolean, chosen in the Add/Edit field sheet with a chip picker beside the field name (preselected when editing). Until the user picks a type, choosing Smart amount suggests Currency and Smart date suggests Date. The Unit input appears only for Number and Currency; switching to any other type stores no unit.
   * Number and Currency fields can carry an optional default **unit** (e.g. `km`, `GB`, `%`, or an ISO currency code such as `SEK`). Each extracted value stores its own unit: for Currency an unambiguous symbol or code in the text wins (`€` becomes EUR, `R$` BRL, `SEK` stays SEK); an ambiguous `$` or `kr`, or no marker, falls back to the field's default unit; Number uses the default unit. Other types store none.
 * **System Trigger:** User adds an "Extract data" action while building or editing a rule; the extraction itself runs automatically in the background whenever a matching notification arrives.
-* **Technical Spec Reference:** `openspec/specs/rule-action-authoring/`
+* **Technical Spec Reference:** `docs/specs/rule-action-authoring/`
 
 ### Post-Extraction Privacy (Delete Raw Content)
 * **User Experience:** A per-rule "Delete raw content after extraction" toggle in the Rule Editor's options section. When enabled, once the rule matches and actually extracts data, the source notification's original text (raw content, main text, and title) is scrubbed - only the extracted fields remain. The notification row itself and its rule executions are kept, so history and extracted data stay intact; only the free-text OTP/message content is removed.
@@ -69,7 +69,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * **Send reply (BETA)** — replies to the source notification via its Android direct-reply (`RemoteInput`) action, with a user-authored text template using the same `{{token}}` placeholder syntax as Read Aloud/Send Webhook. Marked BETA and shown with a Beta badge in the UI because it only works on apps that expose a RemoteInput reply action on their notification (many don't); on any other app it silently does nothing rather than failing — a `SKIPPED` outcome visible in the notification detail's per-action outcomes. Exempt from the starter-template coverage guarantee (`domain/model/BETA_ACTION_TYPES`).
   * **Extract data** — see "Data Extraction" above.
 * **System Trigger:** Runs automatically in the background the moment a monitored notification matches an enabled (non dry-run) rule.
-* **Technical Spec Reference:** `openspec/specs/action-execution/`, `openspec/specs/snooze-scheduling/`, `openspec/specs/alarm-playback/`, `openspec/specs/alarm-fullscreen-ui/`
+* **Technical Spec Reference:** `docs/specs/action-execution/`, `docs/specs/snooze-scheduling/`, `docs/specs/alarm-playback/`, `docs/specs/alarm-fullscreen-ui/`
 
 ### Rule Testing & Safety
 * **User Experience:** Before trusting a new rule, the user has two safety nets:
@@ -113,7 +113,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   optimization hint (opens the system battery-optimization list) appears when access is on, past
   first run, and the app is not exempt from battery optimization.
 * **System Trigger:** User opens the app.
-* **Technical Spec Reference:** `openspec/changes/home-screen-nav-replacement/specs/home-dashboard/`
+* **Technical Spec Reference:** `docs/specs/home-dashboard/`
 
 ### Recurring Notification Suggestions
 * **User Experience:** When the same kind of notification arrives at least 4 times over 2 weeks on
@@ -121,7 +121,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   tapping "Skip similar" hides that pattern permanently.
 * **System Trigger:** User opens the app (Home dashboard); the suggestion is recomputed on each
   app launch/resume.
-* **Technical Spec Reference:** `openspec/changes/home-screen-nav-replacement/specs/recurring-notification-suggestions/`
+* **Technical Spec Reference:** `docs/specs/recurring-notification-suggestions/`
 
 ### Notification Inbox & Detail
 * **User Experience:** The user browses a time-grouped list of every captured notification, with:
@@ -158,7 +158,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * Include-list — rule fires only for the listed apps
   * Exclude-list — rule fires for every app except the listed ones
 * **System Trigger:** User navigates to the Rules tab.
-* **Technical Spec Reference:** `openspec/specs/rule-app-scope/`
+* **Technical Spec Reference:** `docs/specs/rule-app-scope/`
 
 ### Rule Details
 * **User Experience:** Tapping a rule in the Rules list opens a read-only details screen instead of the editor, so an accidental tap cannot start editing. It shows the rule's name, category, description and dry-run state, an enable/disable switch, a compact Statistics card (matches in the last 7 / 30 days and in total, when the rule last triggered, and the test-mode vs live split, emphasizing test-mode matches while in dry run; an empty state when it has never matched; a caption notes counts only cover notifications still stored, so retention auto-delete can lower them), and created/updated dates. A plain-language Summary card sits after the banner and statistics: one sentence ("When a notification from <apps> matches <conditions>, then <actions>", built by the same shared summary the rule editor's review step uses, but listing every action and marking disabled ones "(disabled)") plus the app scope as chips (All apps / Only these apps / All apps except, each app with its icon, up to 6 then a "+N more" chip); it replaces the former separate Apps card. Below it, the WHEN section (conditions with ALL/ANY logic and exact operators/values) and the DO section (actions with disabled ones marked and the extracted fields of "Extract data") remain as detail, each behind an accessible expandable header with a count: expanded by default, collapsed by default only for long rules (more than 3 conditions or more than 3 actions, disabled ones included), and the user's toggle survives rotation. While the rule is in dry-run (test) mode, a prominent banner explains that matches are logged but no actions run (with the number of test-mode matches so far) and offers a "Go live" button; it opens a confirmation dialog listing the rule's enabled actions (and noting raw-content deletion when enabled), and confirming saves the rule with dry run off and shows a confirmation message (turning dry run back on is done in the editor). The top bar offers "Edit" (opens the Rule Editor) and an overflow menu with "Share" (Android share sheet with the rule's JSON) and "Delete" (with a confirmation dialog). The screen observes the rule, so edits made in the editor appear on return, and it closes itself if the rule is deleted (from here or from the editor).
@@ -180,7 +180,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * **Browse extracted data** button opens the Extracted data browser
   * Global empty state ("No insights yet", "Go to rules") when no rule exists and the period has no data; full-screen error with Retry if loading fails; the screen updates live as data changes
 * **System Trigger:** User navigates to the Data tab (bottom navigation, between Home and Rules), or taps a Home/Insights shortcut.
-* **Technical Spec Reference:** `openspec/specs/insights-dashboard/spec.md`, `openspec/specs/data-statistics/spec.md`
+* **Technical Spec Reference:** `docs/specs/insights-dashboard/spec.md`, `docs/specs/data-statistics/spec.md`
 
 ### Extracted data browser (Data Browser)
 * **User Experience:** A pushed screen titled "Extracted data" (back arrow, no bottom nav), reached from Insights (Values extracted tile, totals row, Browse button) and optionally pre-filtered to one rule (removable chip). The user browses what their rules have extracted as one card per capture (one rule execution): a "rule · app · time" header, then every field as a label/value row, with the first Currency/Number field (else the first field) emphasized. The list is paginated and newest-first by default. CURRENCY values show the original text with its unit when available; the stored unit is included as a `Unit` column / `unit` key in CSV and JSON exports. Exports contain the same records as the list (whole captures, same filters, search and sort) and write the timestamp as ISO-8601 with offset (e.g. `2026-10-30T14:05:00+01:00`). With exactly one rule filtered the export is pivoted: one row (CSV) or object (JSON) per capture, with columns `Timestamp, App, <field>..., Capture ID, Notification ID` in the rule's field order (fields since deleted from the rule follow, in first-seen order); numeric fields are plain numbers and a `<field> unit` column follows any numeric field that has a unit; JSON objects are `{capturedAt, app, rule, captureId, notificationId, fields, units}`. With no rule or several rules the export stays long, one line per extracted value (CSV columns: Field Name, Field Type, Value, Unit, Source App, Rule Name, Timestamp, Capture ID, Notification ID; `executionId` / `notificationId` in JSON). They can:
@@ -199,7 +199,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * Dry-run rule executions are excluded from every view: browsing, search, export, and deletion
   * There is no stats header; statistics live on Insights
 * **System Trigger:** User taps a drill-down on Insights (Values extracted tile, an extracted-totals row, or Browse extracted data).
-* **Technical Spec Reference:** `openspec/specs/data-browsing/spec.md`, `data-statistics/spec.md`, `data-export/spec.md`, `data-deletion/spec.md`
+* **Technical Spec Reference:** `docs/specs/data-browsing/spec.md`, `data-statistics/spec.md`, `data-export/spec.md`, `data-deletion/spec.md`
 
 ---
 
@@ -217,7 +217,7 @@ Notificapp lets users create automation rules that act on the notifications thei
 ### Automatic Rule Evaluation & Execution
 * **User Experience:** The user experiences the outcome directly — a notification is dismissed, snoozed, or triggers an alarm/flash — without taking any action themselves, because a rule they set up matched it and ran automatically.
 * **System Trigger:** A new notification is captured from a monitored app; it is deduplicated, checked against every active rule, and each matching rule's enabled actions are executed and logged.
-* **Technical Spec Reference:** `openspec/specs/action-execution/`
+* **Technical Spec Reference:** `docs/specs/action-execution/`
 
 ### Local Secure Storage
 * **User Experience:** All captured notifications, rules, and extracted data remain on the user's device and are available offline; nothing is uploaded anywhere.
@@ -238,7 +238,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * **Connection Testing:** Send a test payload to validate the URL, auth, headers, and connectivity before using it in a rule
   * **Delivery Status Indicator:** At-a-glance status of the most recent delivery attempt (Never attempted, Delivered, Configuration error, or Unreachable)
 * **System Trigger:** User navigates to Settings → Webhooks, or clicks to add/edit a webhook while configuring a rule action.
-* **Technical Spec Reference:** `openspec/specs/webhook-management/`
+* **Technical Spec Reference:** `docs/specs/webhook-management/`
 
 ### Send Webhook Action
 * **User Experience:** As one of a rule's actions, the user can configure it to send a JSON payload to a pre-configured webhook whenever the rule matches. The author chooses one of two payload modes:
@@ -249,7 +249,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * **Delivery Tracking:** Each delivery is queued, retried on transient failures (network errors, 5xx responses), and logged with outcome (Success, Configuration error, Unreachable after retries). The webhook's "Delivery Status Indicator" surface shows the most recent result.
   * **Multi-Webhook Rule:** A single rule can include multiple "Send webhook" actions, targeting different endpoints.
 * **System Trigger:** Runs automatically in the background the moment a monitored notification matches an enabled (non dry-run) rule, for every enabled "Send webhook" action in that rule.
-* **Technical Spec Reference:** `openspec/specs/webhook-delivery/`, `openspec/specs/rule-action-authoring/`
+* **Technical Spec Reference:** `docs/specs/webhook-delivery/`, `docs/specs/rule-action-authoring/`
 
 ---
 
