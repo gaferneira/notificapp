@@ -6,6 +6,7 @@ import dev.gaferneira.notificapp.domain.model.ConditionCombinator
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleCondition
+import dev.gaferneira.notificapp.domain.model.ValueComparator
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -26,6 +27,9 @@ import java.time.LocalTime
  * make the whole top-level payload unreadable. A later save rewrites it as the placeholder.
  */
 internal object RuleConditionMapper {
+
+    private const val LEGACY_NOT_CONTAINS = "NOT_CONTAINS"
+    private const val LEGACY_RAW_CONTENT = "RAW_CONTENT"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -80,7 +84,16 @@ internal object RuleConditionMapper {
             id = id,
             condition = condition.name,
             operator = operator.name,
+            values = values,
+            ignoreCase = ignoreCase,
+            negate = negate,
+        )
+        is RuleCondition.ExtractedValueCondition -> ConditionDto.ExtractedValue(
+            id = id,
+            fieldId = fieldId,
+            comparator = comparator.name,
             value = value,
+            negate = negate,
         )
         is RuleCondition.DayOfWeekCondition -> ConditionDto.DayOfWeek(
             id = id,
@@ -99,11 +112,24 @@ internal object RuleConditionMapper {
     }
 
     private fun ConditionDto.toDomain(): RuleCondition = when (this) {
-        is ConditionDto.ContentMatch -> RuleCondition.ContentMatchCondition(
+        is ConditionDto.ContentMatch -> {
+            // Legacy payload: NOT_CONTAINS was an operator before `negate` existed.
+            val legacyNotContains = operator == LEGACY_NOT_CONTAINS
+            RuleCondition.ContentMatchCondition(
+                id = id,
+                condition = if (condition == LEGACY_RAW_CONTENT) MatchingCondition.TITLE_OR_CONTENT else MatchingCondition.valueOf(condition),
+                operator = if (legacyNotContains) MatchingOperator.CONTAINS else MatchingOperator.valueOf(operator),
+                values = values.ifEmpty { listOfNotNull(value) },
+                ignoreCase = ignoreCase,
+                negate = negate || legacyNotContains,
+            )
+        }
+        is ConditionDto.ExtractedValue -> RuleCondition.ExtractedValueCondition(
             id = id,
-            condition = MatchingCondition.valueOf(condition),
-            operator = MatchingOperator.valueOf(operator),
+            fieldId = fieldId,
+            comparator = ValueComparator.valueOf(comparator),
             value = value,
+            negate = negate,
         )
         is ConditionDto.DayOfWeek -> RuleCondition.DayOfWeekCondition(
             id = id,

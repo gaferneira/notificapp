@@ -21,6 +21,7 @@ This folder contains the Architecture Decision Records (ADRs) for Notificapp. An
 | [013](013-alarm-foreground-service-lifecycle.md) | Foreground Service Owns Alarm Lifecycle; Executor Delegates | Accepted |
 | [014](014-internationalization-strategy.md) | Internationalization Strategy: String Resources + In-App Locale Switch | Accepted |
 | [015](015-database-evolution-policy.md) | Database Evolution Policy | Accepted |
+| [016](016-user-regex-engine-re2.md) | User-Written Regex Runs on RE2/J (Linear Time) | Accepted |
 
 ## Statuses
 

@@ -61,7 +61,7 @@ class NotificationDetailViewModelTest {
         method = RuleField.ExtractionMethod.RegexPattern("(\\d+)"),
     )
 
-    private val notification = createTestNotification(id = "notif-1", title = "ICA Kvantum", rawContent = "ICA Kvantum 123", timestamp = 1_700_000_000_000L)
+    private val notification = createTestNotification(id = "notif-1", title = "ICA Kvantum", content = "ICA Kvantum 123", rawContent = "ICA Kvantum 123", timestamp = 1_700_000_000_000L)
 
     @Suppress("LongParameterList")
     private fun rule(
@@ -224,7 +224,7 @@ class NotificationDetailViewModelTest {
 
         @Test
         fun `switching notification id cancels the previous observation and resets state`() {
-            val other = createTestNotification(id = "notif-2", title = "Other", rawContent = "Other")
+            val other = createTestNotification(id = "notif-2", title = "Other", content = "Other", rawContent = "Other")
             createViewModel(notifications = listOf(notification, other), rules = listOf(rule()), executions = listOf(execution()))
             load()
             send(UiEvent.OnTestRulesClicked)

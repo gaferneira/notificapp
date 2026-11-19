@@ -74,6 +74,7 @@ fun WhenSection(
     onConditionClick: (String) -> Unit,
     onConditionLogicChanged: (ConditionCombinator) -> Unit,
     modifier: Modifier = Modifier,
+    fieldNames: Map<String, String> = emptyMap(),
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -99,6 +100,7 @@ fun WhenSection(
         conditions.forEach { condition ->
             ConditionCard(
                 condition = condition,
+                fieldNames = fieldNames,
                 onClick = { onConditionClick(condition.id) },
                 onRemove = { onRemoveCondition(condition.id) },
             )
@@ -296,11 +298,12 @@ private fun AppScopeModeToggle(
 @Composable
 private fun ConditionCard(
     condition: RuleCondition,
+    fieldNames: Map<String, String>,
     onClick: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val conditionText = condition.displayText()
+    val conditionText = condition.displayText(fieldNames)
     val editLabel = stringResource(R.string.rule_editor_a11y_edit_condition)
     val removeDescription = stringResource(R.string.rule_editor_a11y_remove_condition, conditionText)
     Card(
@@ -391,13 +394,13 @@ private fun WhenSectionPreview() {
                     id = "1",
                     condition = MatchingCondition.TEXT_CONTENT,
                     operator = MatchingOperator.CONTAINS,
-                    value = "purchase",
+                    values = listOf("purchase"),
                 ),
                 RuleCondition.ContentMatchCondition(
                     id = "2",
                     condition = MatchingCondition.TITLE,
                     operator = MatchingOperator.EQUALS,
-                    value = "Payment received",
+                    values = listOf("Payment received"),
                 ),
             ),
             conditionLogic = ConditionCombinator.ALL,
@@ -442,7 +445,7 @@ private fun WhenSectionAllAppsPreview() {
                     id = "1",
                     condition = MatchingCondition.TEXT_CONTENT,
                     operator = MatchingOperator.CONTAINS,
-                    value = "delivery",
+                    values = listOf("delivery"),
                 ),
             ),
             conditionLogic = ConditionCombinator.ALL,

@@ -25,8 +25,11 @@ Step-by-step checklists for recurring implementation tasks. Referenced from `CLA
 
 1. Add the method to `RuleField.ExtractionMethod` (domain model)
 2. Implement in `core/extraction/FieldExtractor` (pure Kotlin, no Android imports)
-3. Add tests in `app/src/test` (pure JVM, no emulator)
-4. Add a config composable in `features/ruleeditor/ui/fieldconfig/` and one `when` branch in `AddFieldBottomSheet.kt`'s `AddFieldBottomSheetContent` (per TD-13)
+3. Add tests in `app/src/test` (pure JVM, no emulator), including a realistic case in `RealNotificationExtractionTest`
+4. Persist + share it: add a variant to `ExtractionMethodDto` (`core/rulesharing/dto/FieldDto.kt`, snake_case `@SerialName`) and both `when`s in `RuleWireMapper.kt` (Room storage reuses the same DTO); extend `RuleFieldMapperTest`, the golden fixture and `rule-export-v1.json`, and the table in `docs/rule-format.md`
+5. Add a `MethodType` entry (with EN + ES strings) and state/events in `AddFieldContract`/`AddFieldViewModel`
+6. If users should be able to arrive at the method by tapping a value in the sample, teach `core/extraction/ExtractionProposer` to propose it (add a `Reason`, build candidate methods in `manualProposals`/`smartProposals`; every proposal is auto-verified through `FieldExtractor`, so add a case to `ExtractionProposerTest`), and add it to `MethodType.AUTOMATIC` or `MethodType.MANUAL` so it appears in the grouped dropdown (the `MethodType.of` mapping and `AddFieldViewModel.withMethod` must cover it)
+7. Add a config composable in `features/ruleeditor/ui/fieldconfig/` and one `when` branch in `AddFieldBottomSheet.kt`'s `AddFieldBottomSheetContent` (per TD-13)
 
 ## Adding a New Action Type
 

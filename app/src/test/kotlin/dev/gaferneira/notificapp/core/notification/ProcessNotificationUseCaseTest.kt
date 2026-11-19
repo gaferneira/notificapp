@@ -351,7 +351,7 @@ class ProcessNotificationUseCaseTest {
     fun `flagged rule with extracted data redacts the notification's raw content exactly once`() = runTest(testDispatcher) {
         // Given: a matching, non-dry-run rule with deleteRawContentAfterExtraction enabled and an
         // enabled SAVE_DATA action that actually extracts a field
-        val notification = createTestNotification(title = "ICA Kvantum", rawContent = "ICA Kvantum 123")
+        val notification = createTestNotification(title = "ICA Kvantum", content = "ICA Kvantum 123", rawContent = "ICA Kvantum 123")
         val condition = createTestCondition(condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = "ICA")
         val fields = listOf(createTestField(method = RuleField.ExtractionMethod.RegexPattern("\\d+")))
         val action = createTestAction(id = "action-1", type = ActionType.SAVE_DATA, isEnabled = true, fields = fields)
@@ -396,7 +396,7 @@ class ProcessNotificationUseCaseTest {
     @Test
     fun `flagged dry-run rule does not redact even though it would have extracted data`() = runTest(testDispatcher) {
         // Given: a matching dry-run rule with the flag enabled and fields that would extract data
-        val notification = createTestNotification(title = "ICA Kvantum", rawContent = "ICA Kvantum 123")
+        val notification = createTestNotification(title = "ICA Kvantum", content = "ICA Kvantum 123", rawContent = "ICA Kvantum 123")
         val condition = createTestCondition(condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = "ICA")
         val fields = listOf(createTestField(method = RuleField.ExtractionMethod.RegexPattern("\\d+")))
         val action = createTestAction(id = "action-1", type = ActionType.SAVE_DATA, isEnabled = true, fields = fields)
@@ -417,7 +417,7 @@ class ProcessNotificationUseCaseTest {
     @Test
     fun `flag off does not redact even with extracted data`() = runTest(testDispatcher) {
         // Given: a matching rule extracting data but with deleteRawContentAfterExtraction off (default)
-        val notification = createTestNotification(title = "ICA Kvantum", rawContent = "ICA Kvantum 123")
+        val notification = createTestNotification(title = "ICA Kvantum", content = "ICA Kvantum 123", rawContent = "ICA Kvantum 123")
         val condition = createTestCondition(condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = "ICA")
         val fields = listOf(createTestField(method = RuleField.ExtractionMethod.RegexPattern("\\d+")))
         val action = createTestAction(id = "action-1", type = ActionType.SAVE_DATA, isEnabled = true, fields = fields)
@@ -440,7 +440,7 @@ class ProcessNotificationUseCaseTest {
     fun `multiple matches with only one flagged and extracting redacts exactly once`() = runTest(testDispatcher) {
         // Given: two matching rules for the same notification - one flagged and extracting data,
         // the other unflagged
-        val notification = createTestNotification(title = "ICA Kvantum", rawContent = "ICA Kvantum 123")
+        val notification = createTestNotification(title = "ICA Kvantum", content = "ICA Kvantum 123", rawContent = "ICA Kvantum 123")
         val condition = createTestCondition(condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = "ICA")
         val fields = listOf(createTestField(method = RuleField.ExtractionMethod.RegexPattern("\\d+")))
         val flaggedAction = createTestAction(id = "action-1", type = ActionType.SAVE_DATA, isEnabled = true, fields = fields)

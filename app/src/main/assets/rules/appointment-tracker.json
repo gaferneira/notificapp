@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "rule": {
+    "id": "template-appointment-tracker",
+    "name": "Appointment tracker",
+    "description": "Saves the date and time of appointment, reservation and booking notifications, so your upcoming visits are in one list. Pick the apps that send them in the next step.",
+    "category": "Reminders",
+    "isActive": true,
+    "isDryRun": false,
+    "targetApps": null,
+    "isIncludeMode": true,
+    "conditionLogic": "ANY",
+    "conditions": [
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["appointment", "reservation", "booking", "booked"] }
+    ],
+    "actions": [
+      {
+        "id": "action-1",
+        "type": "save_data",
+        "isEnabled": true,
+        "config": {},
+        "fields": [
+          { "id": "field-1", "name": "Date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" }, "source": "title_and_content" },
+          { "id": "field-2", "name": "Time", "fieldType": "string", "isRequired": false, "method": { "type": "smart_time" }, "source": "title_and_content" }
+        ]
+      }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+}

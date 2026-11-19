@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DataObject
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,9 +18,11 @@ import dev.gaferneira.notificapp.features.ruleeditor.ui.components.literalKeyboa
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.rememberClearFocusKeyboardActions
 
 @Composable
-fun JsonPathConfig(
-    path: String,
-    onPathChange: (String) -> Unit,
+fun ContainsTextConfig(
+    terms: String,
+    ignoreCase: Boolean,
+    onTermsChange: (String) -> Unit,
+    onIgnoreCaseChange: (Boolean) -> Unit,
     error: UiText?,
     modifier: Modifier = Modifier,
 ) {
@@ -29,20 +31,21 @@ fun JsonPathConfig(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SectionHeader(
-            icon = Icons.Default.DataObject,
-            title = stringResource(R.string.field_config_json_section),
+            icon = Icons.Default.TextFields,
+            title = stringResource(R.string.field_config_contains_section),
         )
         OutlinedTextField(
-            value = path,
-            onValueChange = onPathChange,
-            label = { Text(stringResource(R.string.config_json_path)) },
-            placeholder = { Text(stringResource(R.string.config_json_path_hint)) },
+            value = terms,
+            onValueChange = onTermsChange,
+            label = { Text(stringResource(R.string.config_terms)) },
+            placeholder = { Text(stringResource(R.string.config_terms_hint)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             keyboardOptions = literalKeyboardOptions(ImeAction.Done),
             keyboardActions = rememberClearFocusKeyboardActions(),
             isError = error != null,
-            supportingText = error?.let { { Text(it.asString()) } },
+            supportingText = { Text((error?.asString()) ?: stringResource(R.string.config_terms_supporting)) },
         )
+        MatchCaseSwitch(ignoreCase = ignoreCase, onIgnoreCaseChange = onIgnoreCaseChange)
     }
 }

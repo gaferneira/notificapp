@@ -3,8 +3,10 @@ package dev.gaferneira.notificapp.core.extraction
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
+import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleMatch
+import dev.gaferneira.notificapp.domain.model.ValueComparator
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestField
@@ -157,5 +159,34 @@ class RuleEngineTest {
 
         // Then: only the matching rules produce a match, in the original order
         result.map { it.rule.id } shouldBe listOf("rule-1", "rule-3")
+    }
+
+    @Test
+    fun `matchesCondition checks a content condition on its own`() {
+        val notification = createTestNotification(title = "Order shipped", content = "Arriving today")
+
+        ruleEngine.matchesCondition(notification, createTestCondition(condition = MatchingCondition.TITLE, value = "shipped"), emptyList(), now) shouldBe true
+        ruleEngine.matchesCondition(notification, createTestCondition(condition = MatchingCondition.TITLE, value = "delayed"), emptyList(), now) shouldBe false
+    }
+
+    @Test
+    fun `matchesCondition extracts the referenced field before comparing an extracted value`() {
+        val notification = createTestNotification(content = "Totalt: 153,50 kr")
+        val field = createTestField(
+            id = "amount",
+            fieldType = RuleField.FieldType.NUMBER,
+            method = RuleField.ExtractionMethod.TextAfterKeyword(keyword = "Totalt: "),
+        )
+        fun above(value: String) = RuleCondition.ExtractedValueCondition("c", "amount", ValueComparator.GREATER_THAN, value)
+
+        ruleEngine.matchesCondition(notification, above("100"), listOf(field), now) shouldBe true
+        ruleEngine.matchesCondition(notification, above("200"), listOf(field), now) shouldBe false
+    }
+
+    @Test
+    fun `matchesCondition is false for an extracted value whose field is not among the fields`() {
+        val condition = RuleCondition.ExtractedValueCondition("c", "gone", ValueComparator.IS_PRESENT)
+
+        ruleEngine.matchesCondition(createTestNotification(), condition, emptyList(), now) shouldBe false
     }
 }

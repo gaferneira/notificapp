@@ -70,7 +70,7 @@ internal object SmartCodeDetector {
                 endIndex = chosen.range.last + 1,
             )
         } else {
-            ExtractionResult.Failure("No code detected")
+            ExtractionResult.Failure(ExtractionFailureReason.NoCode)
         }
     }
 

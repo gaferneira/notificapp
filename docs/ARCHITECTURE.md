@@ -409,6 +409,7 @@ data class ExtractedFieldValue(
 
 - `RuleMatcher`: Checks if a notification matches rule conditions (pure Kotlin)
 - `FieldExtractor`: Extracts specific fields using patterns (regex, templates) (pure Kotlin)
+- `UserRegex`: single entry point for user-written regexes (conditions and regex fields): runs on RE2/J (linear time, no lookarounds/backreferences; ADR 016), `validate()` separates unsupported from invalid syntax, `StackOverflowError` contained, callers fail closed (pure Kotlin)
 - `RuleEngine`: Pure `evaluate(notification, rules): List<RuleMatch>` — matches conditions and extracts fields with no persistence or I/O
 
 **Rules:**
@@ -484,7 +485,7 @@ data class ExtractedFieldValue(
 
 **Current Status:**
 
-- 229 passing tests in `app/src/test`: `RuleMatcherTest` (all 6 operators), `FieldExtractorTest` (all 10 extraction methods), `RuleEngineTest`, `ProcessNotificationUseCaseTest`, `ActionDispatcherTest`, per-executor tests, `NotificationNormalizerTest`, `RuleJsonCodecTest`/`RuleJsonCodecGoldenFileTest`, and four ViewModel test suites, with shared fixtures in `testutil/TestFixtures.kt`
+- 229 passing tests in `app/src/test`: `RuleMatcherTest` (all operators), `FieldExtractorTest` (all extraction methods), `RealNotificationExtractionTest` (realistic notifications through the normalizer), `RuleEngineTest`, `ProcessNotificationUseCaseTest`, `ActionDispatcherTest`, per-executor tests, `NotificationNormalizerTest`, `RuleJsonCodecTest`/`RuleJsonCodecGoldenFileTest`, and four ViewModel test suites, with shared fixtures in `testutil/TestFixtures.kt`
 - `useJUnitPlatform()` wired in `app/build.gradle.kts`; `./gradlew test` is a real, meaningful gate
 - ViewModel and repository tests are still pending
 

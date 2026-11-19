@@ -111,9 +111,9 @@ private fun DoStep(uiState: UiState, onEvent: (UiEvent) -> Unit) {
 @Composable
 private fun ReviewStep(uiState: UiState, onEvent: (UiEvent) -> Unit) {
     // Issues from earlier steps (e.g. the user jumped here) are explained with a way back to fix them.
-    if (uiState.earlierStepIssues.isNotEmpty()) {
+    if (uiState.attentionEarlierStepIssues.isNotEmpty()) {
         NeedsAttentionCard(
-            issues = uiState.earlierStepIssues,
+            issues = uiState.attentionEarlierStepIssues,
             onIssueClick = { onEvent(UiEvent.OnIssueClicked(it)) },
             showJumpButton = true,
         )

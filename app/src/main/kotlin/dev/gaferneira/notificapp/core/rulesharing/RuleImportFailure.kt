@@ -24,6 +24,18 @@ sealed class RuleImportFailure(
     /** A condition type, operator or field type this app version doesn't recognize. */
     class UnknownValue(val label: String, val value: String) : RuleImportFailure("Unknown $label: \"$value\". This rule may require a newer version of Notificapp.")
 
+    /** A content condition has a blank value, which would match everything (or nothing) by accident. */
+    class BlankConditionValue : RuleImportFailure("A condition of this rule has no value to match.")
+
+    /** A regex condition's pattern doesn't compile. */
+    class InvalidRegex(val pattern: String) : RuleImportFailure("A condition of this rule has an invalid regular expression: \"$pattern\".")
+
+    /** A regex condition uses syntax RE2 lacks (lookaround, backreference, possessive/atomic group). */
+    class UnsupportedRegex(val pattern: String) : RuleImportFailure("A condition of this rule uses regex syntax that is not supported (lookarounds or backreferences): \"$pattern\".")
+
+    /** A condition on an extracted value references a missing field, or uses a comparator/operand that does not fit it. */
+    class InvalidExtractedValueCondition(val reason: String) : RuleImportFailure("A condition on an extracted value is invalid ($reason).")
+
     /** Conditions are nested deeper than [maxDepth]. */
     class NestedTooDeeply(val maxDepth: Int) : RuleImportFailure("This rule's conditions are nested too deeply (max $maxDepth levels) and can't be imported.")
 }

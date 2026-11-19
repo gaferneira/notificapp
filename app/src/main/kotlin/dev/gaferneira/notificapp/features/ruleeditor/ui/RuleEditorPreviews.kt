@@ -33,7 +33,7 @@ private val previewRule = RuleUiModel(
             id = "1",
             condition = MatchingCondition.TEXT_CONTENT,
             operator = MatchingOperator.CONTAINS,
-            value = "purchase",
+            values = listOf("purchase", "payment"),
         ),
     ),
     fields = persistentListOf(
@@ -113,7 +113,7 @@ private fun SinglePageTemplatePreview() = Host(templateState)
 
 @Preview(showBackground = true, device = DEVICE)
 @Composable
-private fun SinglePageNeedsAttentionPreview() = Host(singlePageState.copy(rule = previewRule.copy(name = "")))
+private fun SinglePageNeedsAttentionPreview() = Host(singlePageState.copy(rule = previewRule.copy(name = ""), showAttentionCard = true))
 
 private val emptyRule = RuleUiModel()
 private val noConditionsRule = previewRule.copy(triggers = persistentListOf())
@@ -139,13 +139,13 @@ private fun GuidedDoNoActionPreview() = Host(
 @Preview(showBackground = true, device = DEVICE, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun GuidedReviewEarlierIssuesDarkPreview() = Host(
-    guidedState.copy(currentStep = EditorStep.REVIEW, rule = emptyRule),
+    guidedState.copy(currentStep = EditorStep.REVIEW, rule = emptyRule, showAttentionCard = true),
 )
 
 @Preview(showBackground = true, device = DEVICE)
 @Composable
 private fun GuidedReviewEarlierIssuesPreview() = Host(
-    guidedState.copy(currentStep = EditorStep.REVIEW, rule = emptyRule),
+    guidedState.copy(currentStep = EditorStep.REVIEW, rule = emptyRule, showAttentionCard = true),
 )
 
 @Preview(showBackground = true, device = DEVICE)
@@ -186,7 +186,7 @@ private val longTextRule = previewRule.copy(
             id = "1",
             condition = MatchingCondition.TEXT_CONTENT,
             operator = MatchingOperator.CONTAINS,
-            value = "your monthly statement is ready to be reviewed in the banking application",
+            values = listOf("your monthly statement is ready to be reviewed in the banking application"),
         ),
     ),
 )

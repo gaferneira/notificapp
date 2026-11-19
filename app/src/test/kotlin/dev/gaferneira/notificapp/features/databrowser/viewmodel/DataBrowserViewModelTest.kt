@@ -88,7 +88,7 @@ class DataBrowserViewModelTest {
         ioDispatcher = testDispatcher,
     )
 
-    private val extractField = createTestField(method = RuleField.ExtractionMethod.SmartAmountDetection)
+    private val extractField = createTestField(method = RuleField.ExtractionMethod.SmartAmountDetection())
 
     @Nested
     inner class PagingTests {
@@ -178,8 +178,8 @@ class DataBrowserViewModelTest {
     @Nested
     inner class TableModeTests {
 
-        private val amountField = createTestField(id = "f1", name = "Amount", method = RuleField.ExtractionMethod.SmartAmountDetection)
-        private val merchantField = createTestField(id = "f2", name = "Merchant", method = RuleField.ExtractionMethod.SmartAmountDetection)
+        private val amountField = createTestField(id = "f1", name = "Amount", method = RuleField.ExtractionMethod.SmartAmountDetection())
+        private val merchantField = createTestField(id = "f2", name = "Merchant", method = RuleField.ExtractionMethod.SmartAmountDetection())
         private val bank = createTestRule(
             id = "bank",
             name = "Bank",
@@ -325,9 +325,9 @@ class DataBrowserViewModelTest {
                 createTestAction(
                     type = ActionType.SAVE_DATA,
                     fields = listOf(
-                        createTestField(id = "f1", name = "Merchant", fieldType = RuleField.FieldType.STRING, method = RuleField.ExtractionMethod.SmartAmountDetection),
-                        createTestField(id = "f2", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = RuleField.ExtractionMethod.SmartAmountDetection),
-                        createTestField(id = "f3", name = "Date", fieldType = RuleField.FieldType.DATE, method = RuleField.ExtractionMethod.SmartAmountDetection),
+                        createTestField(id = "f1", name = "Merchant", fieldType = RuleField.FieldType.STRING, method = RuleField.ExtractionMethod.SmartAmountDetection()),
+                        createTestField(id = "f2", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = RuleField.ExtractionMethod.SmartAmountDetection()),
+                        createTestField(id = "f3", name = "Date", fieldType = RuleField.FieldType.DATE, method = RuleField.ExtractionMethod.SmartAmountDetection()),
                     ),
                 ),
             ),
@@ -456,8 +456,8 @@ class DataBrowserViewModelTest {
                     createTestAction(
                         type = ActionType.SAVE_DATA,
                         fields = listOf(
-                            createTestField(id = "f1", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = RuleField.ExtractionMethod.SmartAmountDetection),
-                            createTestField(id = "f2", name = "Distance", fieldType = RuleField.FieldType.NUMBER, method = RuleField.ExtractionMethod.SmartAmountDetection),
+                            createTestField(id = "f1", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = RuleField.ExtractionMethod.SmartAmountDetection()),
+                            createTestField(id = "f2", name = "Distance", fieldType = RuleField.FieldType.NUMBER, method = RuleField.ExtractionMethod.SmartAmountDetection()),
                         ),
                     ),
                 ),

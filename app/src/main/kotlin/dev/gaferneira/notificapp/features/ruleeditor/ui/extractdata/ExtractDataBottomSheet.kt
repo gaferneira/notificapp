@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,8 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
+import dev.gaferneira.notificapp.core.ui.text.summary
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.Notification
@@ -102,7 +105,8 @@ fun ExtractDataBottomSheet(
             UiEvent.Init(
                 initialFields = initialFields,
                 isEditingAction = isEditingAction,
-                sampleText = notification?.let { it.content ?: it.title ?: it.rawContent },
+                sampleText = notification?.content,
+                sampleTitle = notification?.title,
             ),
         )
     }
@@ -168,8 +172,6 @@ private fun DataExtractionSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        DataExtractionHeaderRow(effectiveNotification = effectiveNotification, targetPackages, onEvent = onEvent)
-
         PreviewOrHistorySlot(
             entryNotification = entryNotification,
             effectiveNotification = effectiveNotification,
@@ -186,56 +188,49 @@ private fun DataExtractionSection(
             )
         }
 
-        // Add field button (outlined style)
-        AddButton(
-            text = stringResource(R.string.extract_data_add_field),
-            onClick = { onEvent(UiEvent.OnAddFieldClicked) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        FieldActionsRow(effectiveNotification = effectiveNotification, targetPackages = targetPackages, onEvent = onEvent)
     }
 }
 
-/** Description text plus the mutually-exclusive auto-generate / browse-history shortcut. */
+/**
+ * Add-field button next to the secondary shortcut: a labeled "Suggest fields" button when there is a
+ * sample notification to analyse, otherwise the browse-history picker.
+ */
 @Composable
-private fun DataExtractionHeaderRow(
+private fun FieldActionsRow(
     effectiveNotification: Notification?,
-    targetPackages: List<String>? = null,
+    targetPackages: List<String>?,
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.extract_data_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AddButton(
+            text = stringResource(R.string.extract_data_add_field),
+            onClick = { onEvent(UiEvent.OnAddFieldClicked) },
             modifier = Modifier.weight(1f),
         )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
         if (effectiveNotification != null) {
-            // Auto-generate button
-            IconButton(
+            FilledTonalButton(
                 onClick = { onEvent(UiEvent.OnAutoGenerate) },
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.AutoFixHigh,
-                    contentDescription = stringResource(R.string.extract_data_auto_generate_cd),
-                    tint = MaterialTheme.colorScheme.primary,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = stringResource(R.string.extract_data_suggest_fields), style = MaterialTheme.typography.labelLarge)
             }
         } else {
-            BrowseHistoryIconButton(onClick = {
-                onEvent(UiEvent.OnBrowseHistoryOpened(targetPackages))
-            })
+            BrowseHistoryIconButton(onClick = { onEvent(UiEvent.OnBrowseHistoryOpened(targetPackages)) })
         }
     }
 }
@@ -473,7 +468,7 @@ private fun ExtractionFieldInfo(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = field.method.toString(),
+                text = field.summary(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -524,7 +519,7 @@ private fun DataExtractionSectionPreview() {
                 ),
                 previewResults = mapOf(
                     "1" to PreviewResult.Success(value = "ICA Kvantum"),
-                    "2" to PreviewResult.Failure("Pattern did not match"),
+                    "2" to PreviewResult.Failure(UiText.StringResource(R.string.extraction_failure_pattern_no_match)),
                 ),
             ),
             onEvent = {},

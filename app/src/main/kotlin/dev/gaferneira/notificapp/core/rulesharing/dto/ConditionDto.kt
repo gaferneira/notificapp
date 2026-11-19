@@ -1,5 +1,7 @@
 package dev.gaferneira.notificapp.core.rulesharing.dto
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -26,7 +28,28 @@ sealed class ConditionDto {
         @SerialName("id") override val id: String,
         @SerialName("condition") val condition: String,
         @SerialName("operator") val operator: String,
-        @SerialName("value") val value: String,
+        /** The texts to match (any of them). Absent in older files, which carry [value] instead. */
+        @SerialName("values") val values: List<String> = emptyList(),
+        /** Legacy single value (older files and stored payloads); never written, read as `values = [value]`. */
+        @OptIn(ExperimentalSerializationApi::class)
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        @SerialName("value") val value: String? = null,
+        /** Absent (older files) means case-insensitive. */
+        @SerialName("ignoreCase") val ignoreCase: Boolean = true,
+        /** Inverts the match ("does not contain"...). Absent means `false`. */
+        @SerialName("negate") val negate: Boolean = false,
+    ) : ConditionDto()
+
+    @Serializable
+    @SerialName("extracted_value")
+    data class ExtractedValue(
+        @SerialName("id") override val id: String,
+        /** Id of a field of the rule's `save_data` action. */
+        @SerialName("fieldId") val fieldId: String,
+        /** Wire: snake_case name of a `ValueComparator` (e.g. `greater_than`). */
+        @SerialName("comparator") val comparator: String,
+        @SerialName("value") val value: String = "",
+        @SerialName("negate") val negate: Boolean = false,
     ) : ConditionDto()
 
     @Serializable

@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.features.ruleeditor.viewmodel
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.UiText
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AddFieldContract.MethodType
@@ -26,6 +27,170 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddFieldViewModelTest {
+
+    @Nested
+    inner class OccurrenceCandidateCountTests {
+
+        private val count get() = viewModel.uiState.value.occurrenceCandidateCount
+
+        private fun init(content: String?) = viewModel.onEvent(UiEvent.Initialize(field = null, notification = content?.let { createTestNotification(content = it) }))
+
+        @Test
+        fun `a smart method counts the candidates found in the sample`() {
+            init("Paid 100 kr to A and 250 kr to B")
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
+
+            count shouldBe 2
+        }
+
+        @Test
+        fun `the count follows the method`() {
+            init("Paid 100 kr on 2024-01-15")
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_DATE))
+            count shouldBe 1
+
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_TIME))
+            count shouldBe 0
+        }
+
+        @Test
+        fun `there is no count without a sample`() {
+            init(null)
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
+
+            count shouldBe null
+        }
+
+        @Test
+        fun `there is no count for a method without an occurrence choice`() {
+            init("Paid 100 kr")
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.CONTAINS_TEXT))
+
+            count shouldBe null
+        }
+    }
+
+    @Nested
+    inner class TapToSelectTests {
+
+        private val revolut = "You spent €612.40 at MediaMarkt. Balance: €1,234.56"
+
+        private fun init(content: String = revolut, field: dev.gaferneira.notificapp.domain.model.RuleField? = null) {
+            viewModel.onEvent(UiEvent.Initialize(field = field, notification = createTestNotification(content = content)))
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+
+        private fun tap(text: String) {
+            val token = viewModel.uiState.value.sampleTokens.first { it.text == text }
+            viewModel.onEvent(UiEvent.OnSampleTokenSelected(token))
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+
+        @Test
+        fun `the sample is split into tappable tokens`() = runTest(testDispatcher) {
+            init()
+
+            val texts = viewModel.uiState.value.sampleTokens.map { it.text }
+            texts.contains("€612.40") shouldBe true
+            texts.contains("MediaMarkt") shouldBe true
+            viewModel.uiState.value.sampleTokens.first { it.text == "€612.40" }.isDetected shouldBe true
+            viewModel.uiState.value.sampleTokens.first { it.text == "MediaMarkt" }.isDetected shouldBe false
+        }
+
+        @Test
+        fun `tapping an amount selects smart amount, the currency type and previews the value`() = runTest(testDispatcher) {
+            init()
+
+            tap("€612.40")
+
+            val state = viewModel.uiState.value
+            state.selectedMethodType shouldBe MethodType.SMART_AMOUNT
+            state.occurrence shouldBe null
+            state.fieldType shouldBe RuleField.FieldType.CURRENCY
+            (state.previewResult as PreviewResult.Success).value shouldBe "€612.40"
+        }
+
+        @Test
+        fun `tapping the balance selects the second occurrence`() = runTest(testDispatcher) {
+            init()
+
+            tap("€1,234.56")
+
+            val state = viewModel.uiState.value
+            state.selectedMethodType shouldBe MethodType.SMART_AMOUNT
+            state.occurrence shouldBe 2
+            (state.previewResult as PreviewResult.Success).value shouldBe "€1,234.56"
+        }
+
+        @Test
+        fun `tapping a plain word configures anchors and keeps the text type`() = runTest(testDispatcher) {
+            init()
+
+            tap("MediaMarkt")
+
+            val state = viewModel.uiState.value
+            state.selectedMethodType shouldBe MethodType.TEXT_BETWEEN_ANCHORS
+            state.startAnchor shouldBe "at "
+            state.endAnchor shouldBe "."
+            state.fieldType shouldBe RuleField.FieldType.STRING
+            (state.previewResult as PreviewResult.Success).value shouldBe "MediaMarkt"
+        }
+
+        @Test
+        fun `a tap lists alternatives and choosing one switches the method`() = runTest(testDispatcher) {
+            init()
+            tap("MediaMarkt")
+            val alternatives = viewModel.uiState.value.proposals
+            val afterIndex = alternatives.indexOfFirst { it.method is ExtractionMethod.RegexPattern }
+            (alternatives.size > 1) shouldBe true
+
+            viewModel.onEvent(UiEvent.OnProposalSelected(afterIndex))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            state.selectedMethodType shouldBe MethodType.REGEX
+            state.regexPattern.startsWith("at (") shouldBe true
+            (state.previewResult as PreviewResult.Success).value shouldBe "MediaMarkt"
+        }
+
+        @Test
+        fun `a type the user picked is not overridden by a tap`() = runTest(testDispatcher) {
+            init()
+            viewModel.onEvent(UiEvent.OnFieldTypeChange(RuleField.FieldType.STRING))
+
+            tap("€612.40")
+
+            viewModel.uiState.value.selectedMethodType shouldBe MethodType.SMART_AMOUNT
+            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.STRING
+        }
+
+        @Test
+        fun `editing an existing field changes nothing until a tap`() = runTest(testDispatcher) {
+            val field = createTestField(method = ExtractionMethod.TextBetweenAnchors("spent ", " at"))
+
+            init(field = field)
+
+            val state = viewModel.uiState.value
+            state.selectedMethodType shouldBe MethodType.TEXT_BETWEEN_ANCHORS
+            state.startAnchor shouldBe "spent "
+            state.proposals shouldBe emptyList()
+            state.selectedToken shouldBe null
+        }
+
+        @Test
+        fun `changing the source recomputes the tokens and clears the selection`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.Initialize(field = null, notification = createTestNotification(title = "Revolut", content = revolut)))
+            testDispatcher.scheduler.advanceUntilIdle()
+            tap("MediaMarkt")
+
+            viewModel.onEvent(UiEvent.OnSourceChange(ExtractionSource.TITLE))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.sampleTokens.map { it.text } shouldBe listOf("Revolut")
+            viewModel.uiState.value.selectedToken shouldBe null
+            viewModel.uiState.value.proposals shouldBe emptyList()
+        }
+    }
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var viewModel: AddFieldViewModel
@@ -98,22 +263,6 @@ class AddFieldViewModelTest {
         }
 
         @Test
-        fun `initialize populates FixedPosition fields from an existing field`() = runTest(testDispatcher) {
-            // Given: an existing field using FixedPosition
-            val field = createTestField(method = ExtractionMethod.FixedPosition(startIndex = 2, endIndex = 8))
-
-            // When: initializing with the field
-            viewModel.onEvent(UiEvent.Initialize(field = field, notification = null))
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            // Then: the method type and fixed indices are populated
-            val state = viewModel.uiState.value
-            state.selectedMethodType shouldBe MethodType.FIXED_POSITION
-            state.fixedStartIndex shouldBe 2
-            state.fixedEndIndex shouldBe 8
-        }
-
-        @Test
         fun `initialize populates RegexPattern fields from an existing field`() = runTest(testDispatcher) {
             // Given: an existing field using RegexPattern
             val field = createTestField(method = ExtractionMethod.RegexPattern(pattern = "\\d+", captureGroup = 2))
@@ -127,21 +276,6 @@ class AddFieldViewModelTest {
             state.selectedMethodType shouldBe MethodType.REGEX
             state.regexPattern shouldBe "\\d+"
             state.captureGroup shouldBe 2
-        }
-
-        @Test
-        fun `initialize populates JsonPath fields from an existing field`() = runTest(testDispatcher) {
-            // Given: an existing field using JsonPath
-            val field = createTestField(method = ExtractionMethod.JsonPath(path = "data.amount"))
-
-            // When: initializing with the field
-            viewModel.onEvent(UiEvent.Initialize(field = field, notification = null))
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            // Then: the method type and json path are populated
-            val state = viewModel.uiState.value
-            state.selectedMethodType shouldBe MethodType.JSON_PATH
-            state.jsonPath shouldBe "data.amount"
         }
 
         @Test
@@ -163,7 +297,7 @@ class AddFieldViewModelTest {
         @Test
         fun `initialize populates smart amount and smart date method types with no extra parameters`() = runTest(testDispatcher) {
             // Given: an existing field using SmartAmountDetection
-            val field = createTestField(method = ExtractionMethod.SmartAmountDetection)
+            val field = createTestField(method = ExtractionMethod.SmartAmountDetection())
 
             // When: initializing with the field
             viewModel.onEvent(UiEvent.Initialize(field = field, notification = null))
@@ -210,42 +344,18 @@ class AddFieldViewModelTest {
 
         @Test
         fun `method type change updates state and re-runs preview`() = runTest(testDispatcher) {
-            // Given: sample text where a fixed position range is always previewable
+            // Given: sample text where line extraction is always previewable
             viewModel.onEvent(UiEvent.Initialize(field = null, notification = createTestNotification(content = "Hello World")))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            // When: switching to FIXED_POSITION and narrowing the range to the first word
-            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.FIXED_POSITION))
-            viewModel.onEvent(UiEvent.OnEndIndexChange(5))
+            // When: switching to LINE_EXTRACTION
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.LINE_EXTRACTION))
             testDispatcher.scheduler.advanceUntilIdle()
 
             // Then: the method type updates and a preview is computed
             val state = viewModel.uiState.value
-            state.selectedMethodType shouldBe MethodType.FIXED_POSITION
-            state.previewResult shouldBe PreviewResult.Success(value = "Hello", startIndex = 0, endIndex = 5)
-        }
-
-        @Test
-        fun `start index change coerces negative values to zero`() {
-            // Given: the default state
-
-            // When: setting a negative start index
-            viewModel.onEvent(UiEvent.OnStartIndexChange(-5))
-
-            // Then: the start index is coerced to zero
-            viewModel.uiState.value.fixedStartIndex shouldBe 0
-        }
-
-        @Test
-        fun `end index change coerces values below the start index up to the start index`() {
-            // Given: a start index of 10
-            viewModel.onEvent(UiEvent.OnStartIndexChange(10))
-
-            // When: setting an end index below the start index
-            viewModel.onEvent(UiEvent.OnEndIndexChange(3))
-
-            // Then: the end index is coerced up to the start index
-            viewModel.uiState.value.fixedEndIndex shouldBe 10
+            state.selectedMethodType shouldBe MethodType.LINE_EXTRACTION
+            state.previewResult shouldBe PreviewResult.Success(value = "Hello World", startIndex = 0, endIndex = 11)
         }
 
         @Test
@@ -354,22 +464,6 @@ class AddFieldViewModelTest {
             val result = viewModel.uiState.value.previewResult
             result.shouldBeInstanceOf<PreviewResult.Success>().value shouldBe "b"
         }
-
-        @Test
-        fun `json path change triggers a preview`() = runTest(testDispatcher) {
-            // Given: sample text as a JSON payload and JSON_PATH selected
-            viewModel.onEvent(UiEvent.Initialize(field = null, notification = createTestNotification(content = """{"amount":42}""")))
-            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.JSON_PATH))
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            // When: setting the json path
-            viewModel.onEvent(UiEvent.OnJsonPathChange("amount"))
-            testDispatcher.scheduler.advanceUntilIdle()
-
-            // Then: the preview extracts the value at the path
-            val result = viewModel.uiState.value.previewResult
-            result.shouldBeInstanceOf<PreviewResult.Success>().value shouldBe "42"
-        }
     }
 
     @Nested
@@ -401,7 +495,7 @@ class AddFieldViewModelTest {
 
             // Then: the preview reports a failure and stops testing
             val state = viewModel.uiState.value
-            state.previewResult.shouldBeInstanceOf<PreviewResult.Failure>().reason shouldBe UiText.DynamicString("Start anchor not found: START")
+            state.previewResult.shouldBeInstanceOf<PreviewResult.Failure>().reason shouldBe UiText.StringResource(R.string.extraction_failure_start_anchor_not_found, arrayOf("START"))
             state.isTesting shouldBe false
         }
     }
@@ -506,6 +600,120 @@ class AddFieldViewModelTest {
     }
 
     @Nested
+    inner class MatchCaseTests {
+
+        @Test
+        fun `match case switch applies to keyword and anchor methods`() {
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.TEXT_AFTER_KEYWORD))
+            viewModel.onEvent(UiEvent.OnAfterKeywordChange("Total"))
+            viewModel.uiState.value.extractionMethod shouldBe ExtractionMethod.TextAfterKeyword("Total", null, ignoreCase = true)
+
+            viewModel.onEvent(UiEvent.OnIgnoreCaseChange(false))
+            viewModel.uiState.value.extractionMethod shouldBe ExtractionMethod.TextAfterKeyword("Total", null, ignoreCase = false)
+
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.TEXT_BEFORE_KEYWORD))
+            viewModel.onEvent(UiEvent.OnBeforeKeywordChange("EUR"))
+            viewModel.uiState.value.extractionMethod shouldBe ExtractionMethod.TextBeforeKeyword("EUR", ignoreCase = false)
+
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.TEXT_BETWEEN_ANCHORS))
+            viewModel.onEvent(UiEvent.OnStartAnchorChange("a"))
+            viewModel.onEvent(UiEvent.OnEndAnchorChange("b"))
+            viewModel.uiState.value.extractionMethod shouldBe ExtractionMethod.TextBetweenAnchors("a", "b", ignoreCase = false)
+        }
+
+        @Test
+        fun `editing loads the stored case flag`() {
+            val field = createTestField(method = ExtractionMethod.TextBeforeKeyword("EUR", ignoreCase = false))
+
+            viewModel.onEvent(UiEvent.Initialize(field = field, notification = null))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.ignoreCase shouldBe false
+        }
+
+        @Test
+        fun `preview honours the switch`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.Initialize(field = null, notification = createTestNotification(content = "BALANCE: 99")))
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.TEXT_AFTER_KEYWORD))
+            viewModel.onEvent(UiEvent.OnAfterKeywordChange("balance:"))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.previewResult.shouldBeInstanceOf<PreviewResult.Success>().value shouldBe "99"
+
+            viewModel.onEvent(UiEvent.OnIgnoreCaseChange(false))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.previewResult.shouldBeInstanceOf<PreviewResult.Failure>()
+        }
+    }
+
+    @Nested
+    inner class ContainsTextTests {
+
+        @Test
+        fun `choosing contains text suggests Boolean until the type is touched`() {
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.CONTAINS_TEXT))
+            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.BOOLEAN
+
+            viewModel.onEvent(UiEvent.OnFieldTypeChange(RuleField.FieldType.STRING))
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_DATE))
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.CONTAINS_TEXT))
+            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.STRING
+        }
+
+        @Test
+        fun `comma-separated terms are trimmed and match case defaults off`() {
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.CONTAINS_TEXT))
+            viewModel.onEvent(UiEvent.OnContainsTermsChange(" declined ,rejected,, "))
+
+            viewModel.uiState.value.extractionMethod shouldBe
+                ExtractionMethod.ContainsText(listOf("declined", "rejected"), ignoreCase = true)
+
+            viewModel.onEvent(UiEvent.OnIgnoreCaseChange(false))
+            viewModel.uiState.value.extractionMethod shouldBe
+                ExtractionMethod.ContainsText(listOf("declined", "rejected"), ignoreCase = false)
+        }
+
+        @Test
+        fun `preview shows true or false`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.Initialize(field = null, notification = createTestNotification(content = "Payment declined")))
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.CONTAINS_TEXT))
+            viewModel.onEvent(UiEvent.OnContainsTermsChange("declined"))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.previewResult.shouldBeInstanceOf<PreviewResult.Success>().value shouldBe "true"
+
+            viewModel.onEvent(UiEvent.OnContainsTermsChange("approved"))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.previewResult.shouldBeInstanceOf<PreviewResult.Success>().value shouldBe "false"
+        }
+
+        @Test
+        fun `editing a contains text field loads its terms and case flag`() {
+            val field = createTestField(
+                fieldType = RuleField.FieldType.BOOLEAN,
+                method = ExtractionMethod.ContainsText(listOf("a", "b"), ignoreCase = false),
+            )
+
+            viewModel.onEvent(UiEvent.Initialize(field = field, notification = null))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            state.selectedMethodType shouldBe MethodType.CONTAINS_TEXT
+            state.containsTerms shouldBe "a, b"
+            state.ignoreCase shouldBe false
+        }
+
+        @Test
+        fun `saving without terms is a validation error`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.OnFieldNameChange("Declined"))
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.CONTAINS_TEXT))
+            viewModel.onEvent(UiEvent.OnSaveClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.validationErrors shouldBe
+                mapOf("containsTerms" to UiText.StringResource(R.string.error_terms_required))
+        }
+    }
+
+    @Nested
     inner class UnitTests {
 
         private fun edit(type: RuleField.FieldType, unit: String?) {
@@ -515,7 +723,7 @@ class AddFieldViewModelTest {
                         id = "f1",
                         name = "Amount",
                         fieldType = type,
-                        method = ExtractionMethod.SmartAmountDetection,
+                        method = ExtractionMethod.SmartAmountDetection(),
                         defaultUnit = unit,
                     ),
                     notification = null,
@@ -645,18 +853,49 @@ class AddFieldViewModelTest {
         }
 
         @Test
-        fun `editing preselects the field type and treats it as touched`() {
+        fun `editing preselects the stored type but does not pin it`() {
             viewModel.onEvent(
                 UiEvent.Initialize(
-                    field = createTestField(fieldType = RuleField.FieldType.BOOLEAN, method = ExtractionMethod.SmartDateDetection),
+                    field = createTestField(fieldType = RuleField.FieldType.STRING, method = ExtractionMethod.RegexPattern("x")),
+                    notification = null,
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.STRING
+            viewModel.uiState.value.typeTouched shouldBe false
+
+            // When: switching a field stuck on Text to Smart amount
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
+
+            // Then: the type follows the method
+            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.CURRENCY
+        }
+
+        @Test
+        fun `a type picked explicitly in this session survives later method changes`() {
+            viewModel.onEvent(
+                UiEvent.Initialize(
+                    field = createTestField(fieldType = RuleField.FieldType.STRING, method = ExtractionMethod.RegexPattern("x")),
                     notification = null,
                 ),
             )
             testDispatcher.scheduler.advanceUntilIdle()
 
-            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.BOOLEAN
+            viewModel.onEvent(UiEvent.OnFieldTypeChange(RuleField.FieldType.BOOLEAN))
             viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
+
             viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.BOOLEAN
+        }
+
+        @Test
+        fun `time code and manual methods leave the type unchanged`() {
+            initNew()
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
+
+            listOf(MethodType.SMART_TIME, MethodType.SMART_CODE, MethodType.REGEX, MethodType.LINE_EXTRACTION).forEach {
+                viewModel.onEvent(UiEvent.OnMethodTypeChange(it))
+                viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.CURRENCY
+            }
         }
 
         @Test
@@ -669,8 +908,61 @@ class AddFieldViewModelTest {
             viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_DATE))
             viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.DATE
 
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_NUMBER))
+            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.NUMBER
+
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.CONTAINS_TEXT))
+            viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.BOOLEAN
+        }
+
+        @Test
+        fun `initialize maps smart number detection to SMART_NUMBER`() {
+            viewModel.onEvent(
+                UiEvent.Initialize(
+                    field = createTestField(fieldType = RuleField.FieldType.NUMBER, method = ExtractionMethod.SmartNumberDetection()),
+                    notification = null,
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.selectedMethodType shouldBe MethodType.SMART_NUMBER
+        }
+
+        @Test
+        fun `saving a lookahead regex shows the unsupported message and does not save`() {
+            initNew()
+            viewModel.onEvent(UiEvent.OnFieldNameChange("Code"))
             viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.REGEX))
+            viewModel.onEvent(UiEvent.OnRegexPatternChange("foo(?=bar)"))
+
+            viewModel.onEvent(UiEvent.OnSaveClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.validationErrors["regexPattern"] shouldBe UiText.StringResource(R.string.regex_error_unsupported)
+        }
+
+        @Test
+        fun `smart time keeps the suggested type as STRING`() {
+            initNew()
+
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_TIME))
+
             viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.STRING
+            viewModel.uiState.value.extractionField.method shouldBe ExtractionMethod.SmartTimeDetection()
+        }
+
+        @Test
+        fun `initialize maps smart time detection to SMART_TIME and restores its occurrence`() {
+            viewModel.onEvent(
+                UiEvent.Initialize(
+                    field = createTestField(method = ExtractionMethod.SmartTimeDetection(occurrence = -1)),
+                    notification = null,
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.selectedMethodType shouldBe MethodType.SMART_TIME
+            viewModel.uiState.value.occurrence shouldBe -1
         }
 
         @Test
@@ -681,6 +973,67 @@ class AddFieldViewModelTest {
             viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
 
             viewModel.uiState.value.fieldType shouldBe RuleField.FieldType.NUMBER
+        }
+    }
+
+    @Nested
+    inner class OccurrenceTests {
+
+        private fun init(text: String, method: ExtractionMethod = ExtractionMethod.SmartAmountDetection()) {
+            viewModel.onEvent(
+                UiEvent.Initialize(field = createTestField(method = method), notification = createTestNotification(content = text)),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+
+        @Test
+        fun `occurrence change rebuilds the method and updates the preview`() {
+            init("Paid $45.00, cashback $2.25")
+            viewModel.uiState.value.previewResult shouldBe PreviewResult.Success(value = "$45.00", startIndex = 5, endIndex = 11)
+
+            viewModel.onEvent(UiEvent.OnOccurrenceChange(2))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.extractionField.method shouldBe ExtractionMethod.SmartAmountDetection(occurrence = 2)
+            viewModel.uiState.value.previewResult shouldBe PreviewResult.Success(value = "$2.25", startIndex = 22, endIndex = 27)
+        }
+
+        @Test
+        fun `occurrence applies to smart date and smart number as well`() {
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_DATE))
+            viewModel.onEvent(UiEvent.OnOccurrenceChange(-1))
+            viewModel.uiState.value.extractionField.method shouldBe ExtractionMethod.SmartDateDetection(occurrence = -1)
+
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_NUMBER))
+            viewModel.uiState.value.extractionField.method shouldBe ExtractionMethod.SmartNumberDetection(occurrence = -1)
+
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_TIME))
+            viewModel.uiState.value.extractionField.method shouldBe ExtractionMethod.SmartTimeDetection(occurrence = -1)
+        }
+
+        @Test
+        fun `editing a field restores its occurrence`() {
+            init("x", ExtractionMethod.SmartDateDetection(occurrence = 3))
+
+            viewModel.uiState.value.occurrence shouldBe 3
+        }
+
+        @Test
+        fun `an out-of-range occurrence shows a failed preview`() {
+            init("Paid $45.00")
+
+            viewModel.onEvent(UiEvent.OnOccurrenceChange(3))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.previewResult.shouldBeInstanceOf<PreviewResult.Failure>()
+        }
+
+        @Test
+        fun `smart code ignores the occurrence`() {
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_CODE))
+            viewModel.onEvent(UiEvent.OnOccurrenceChange(2))
+
+            viewModel.uiState.value.extractionField.method shouldBe ExtractionMethod.SmartCodeDetection
         }
     }
 
@@ -708,6 +1061,61 @@ class AddFieldViewModelTest {
 
             // Then: the error stays null
             viewModel.uiState.value.error shouldBe null
+        }
+    }
+
+    @Nested
+    inner class SourceTests {
+
+        private val notification = createTestNotification(title = "Paid 50 USD", content = "Paid 70 USD")
+
+        @Test
+        fun `a new field defaults to the content source`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.Initialize(field = null, notification = notification))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.source shouldBe ExtractionSource.CONTENT
+            viewModel.uiState.value.sampleText shouldBe "Paid 70 USD"
+        }
+
+        @Test
+        fun `editing a field preselects its source and samples that text`() = runTest(testDispatcher) {
+            val field = createTestField(method = ExtractionMethod.SmartAmountDetection(), source = ExtractionSource.TITLE)
+
+            viewModel.onEvent(UiEvent.Initialize(field = field, notification = notification))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.source shouldBe ExtractionSource.TITLE
+            viewModel.uiState.value.sampleText shouldBe "Paid 50 USD"
+        }
+
+        @Test
+        fun `changing the source recomputes the sample text and re-runs the preview`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.Initialize(field = null, notification = notification))
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
+            testDispatcher.scheduler.advanceUntilIdle()
+            (viewModel.uiState.value.previewResult as PreviewResult.Success).value shouldBe "70 USD"
+
+            viewModel.onEvent(UiEvent.OnSourceChange(ExtractionSource.TITLE))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.sampleText shouldBe "Paid 50 USD"
+            (viewModel.uiState.value.previewResult as PreviewResult.Success).value shouldBe "50 USD"
+
+            viewModel.onEvent(UiEvent.OnSourceChange(ExtractionSource.TITLE_AND_CONTENT))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.sampleText shouldBe "Paid 50 USD\nPaid 70 USD"
+        }
+
+        @Test
+        fun `the saved field carries the chosen source`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.Initialize(field = null, notification = notification))
+            viewModel.onEvent(UiEvent.OnFieldNameChange("Amount"))
+            viewModel.onEvent(UiEvent.OnMethodTypeChange(MethodType.SMART_AMOUNT))
+            viewModel.onEvent(UiEvent.OnSourceChange(ExtractionSource.TITLE_AND_CONTENT))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.extractionField.source shouldBe ExtractionSource.TITLE_AND_CONTENT
         }
     }
 }

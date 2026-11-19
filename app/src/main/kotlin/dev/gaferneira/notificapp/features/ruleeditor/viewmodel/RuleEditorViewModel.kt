@@ -700,6 +700,7 @@ class RuleEditorViewModel @Inject constructor(
 
         val issues = currentState.blockingIssues
         if (issues.isNotEmpty()) {
+            setState { copy(showAttentionCard = true) }
             if (EditorIssue.NAME_REQUIRED in issues) {
                 setState { copy(validationErrors = mapOf("name" to UiText.StringResource(R.string.rule_editor_error_name_required))) }
                 sendEffect(UiEffect.ShowError(UiText.StringResource(R.string.rule_editor_error_enter_name)))

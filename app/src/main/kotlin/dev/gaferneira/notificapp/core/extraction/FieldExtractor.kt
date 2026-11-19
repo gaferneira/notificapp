@@ -1,8 +1,8 @@
 package dev.gaferneira.notificapp.core.extraction
 
+import com.google.re2j.Matcher
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
-import java.util.regex.PatternSyntaxException
 
 /**
  * Pure Kotlin extraction engine for extracting fields from notification text.
@@ -10,25 +10,46 @@ import java.util.regex.PatternSyntaxException
  */
 object FieldExtractor {
 
-    internal const val CURRENCY_CODES = "USD|EUR|GBP|JPY|SEK|NOK|DKK|CHF|CAD|AUD|MXN|BRL|CLP|COP|ARS|PEN|INR|CNY"
+    internal const val CURRENCY_CODES = "USD|EUR|GBP|JPY|SEK|NOK|DKK|CHF|CAD|AUD|MXN|BRL|CLP|COP|ARS|PEN|INR|CNY|" +
+        "PLN|CZK|HUF|RON|TRY|ZAR|NZD|SGD|HKD|KRW|RUB|ILS|PHP|THB|IDR|MYR|AED|SAR|UYU|PYG|BOB|NGN|KES|EGP|VND|TWD"
 
     /** Currency symbol, or an ISO code / "kr" that is not embedded in a longer word. */
     internal const val CURRENCY_MARKER =
-        """(?:R\$|[\$€£¥₹₩₽₺₪₱฿]|(?<!\p{L})(?:$CURRENCY_CODES|kr)(?!\p{L}))"""
+        """(?:R\$|(?<!\p{L})S/|[\$€£¥₹₩₽₺₪₱฿]|(?<!\p{L})(?:$CURRENCY_CODES|kr|zł|Kč|Rs\.?)(?!\p{L}))"""
 
     /** A number that starts and ends with a digit, with optional thousands separators and decimals. */
     private const val AMOUNT_NUMBER =
-        """\d{1,3}(?:[.,   ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"""
+        """\d{1,3}(?:[.,'\u2019 \u00A0\u202F]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"""
 
     /** Group 1 is the prefix currency marker, group 2 the suffix marker (both optional). */
     private val SMART_AMOUNT_REGEX: Regex = (
-        """(?:(?<![\p{L}\d])-)?(?:($CURRENCY_MARKER)[  ]*-?)?(?:$AMOUNT_NUMBER)(?!\d)""" +
-            """(?:[  ]*($CURRENCY_MARKER))?"""
+        """(?:(?<![\p{L}\d])[-\u2212])?(?:($CURRENCY_MARKER)[ \u00A0]*[-\u2212]?)?(?:$AMOUNT_NUMBER)(?!\d)""" +
+            """(?:[ \u00A0]*($CURRENCY_MARKER))?"""
         ).toRegex()
 
-    private const val MONTH_NAMES = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
+    private const val BALANCE_LOOKBEHIND = 25
+
+    /** Words that mark an amount as an account balance or limit rather than a transaction. */
+    private val BALANCE_KEYWORD = (
+        """(?<!\p{L})(?:balance|available|avail\.?\s+bal\.?|limit|saldo|disponible|l[i\u00ED]mite)(?!\p{L})"""
+        ).toRegex(RegexOption.IGNORE_CASE)
+
+    private const val MONTH_WORDS =
+        "january|february|march|april|june|july|august|september|october|november|december|" +
+            "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|" +
+            "jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec|ene|abr|ago|dic"
+
+    /** Month names with `may` accepted only in its explicit full form (the English verb "may" is common). */
+    private const val MONTH_NAMES = "(?:$MONTH_WORDS|may)(?!\\p{L})"
+
+    /** Same, but the English "may" must be capitalized; used where no year disambiguates the match. */
+    private const val STRICT_MONTH_NAMES = "(?:$MONTH_WORDS|(?-i:May|MAY))(?!\\p{L})"
     private const val YEAR = """(\d{4}|\d{2})(?!\d)"""
     private const val ORDINAL = "(?:st|nd|rd|th)?"
+    private const val DE = """(?:\s+de)?"""
+
+    /** Day not glued to a longer number, time, percentage or currency. */
+    private const val YEARLESS_DAY_END = """(?![\d:%]|[.,]\d|\s*\p{Sc}|\p{L})"""
 
     private class DatePattern(val regex: Regex, val isValid: (MatchResult) -> Boolean)
 
@@ -41,33 +62,42 @@ object FieldExtractor {
         DatePattern("""(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d|\.\d)""".toRegex(), ::isPlausibleDayMonth),
         // YYYY-MM-DD
         DatePattern("""(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)""".toRegex()) { isMonthDay(it, monthGroup = 2, dayGroup = 3) },
-        // 12 Jan 2024, 12th January 2024
+        // 12 Jan 2024, 12th January 2024, 12 de marzo de 2025
         DatePattern(
-            """(?<!\d)(\d{1,2})$ORDINAL\s+(?:$MONTH_NAMES)[a-z]*\.?\s+(\d{4})(?!\d)""".toRegex(RegexOption.IGNORE_CASE),
+            """(?<!\d)(\d{1,2})$ORDINAL$DE\s+$MONTH_NAMES\.?$DE\s+(\d{4})(?!\d)""".toRegex(RegexOption.IGNORE_CASE),
         ) { isDay(it.groupValues[1]) },
-        // Jan 12, 2024, January 12th 2024
+        // Jan 12, 2024, January 12th 2024, marzo 12, 2025
         DatePattern(
-            """\b(?:$MONTH_NAMES)[a-z]*\.?\s+(\d{1,2})$ORDINAL,?\s+(\d{4})(?!\d)""".toRegex(RegexOption.IGNORE_CASE),
+            """(?<!\p{L})$MONTH_NAMES\.?\s+(\d{1,2})$ORDINAL,?\s+(\d{4})(?!\d)""".toRegex(RegexOption.IGNORE_CASE),
+        ) { isDay(it.groupValues[1]) },
+        // Yearless: 18 Nov, 12 de marzo
+        DatePattern(
+            """(?<![\d.,:/-])(\d{1,2})$ORDINAL$DE\s+$STRICT_MONTH_NAMES(?!\.?\d)""".toRegex(RegexOption.IGNORE_CASE),
+        ) { isDay(it.groupValues[1]) },
+        // Yearless: Nov 18, Mar 14th
+        DatePattern(
+            """(?<!\p{L})$STRICT_MONTH_NAMES\.?\s+(\d{1,2})$ORDINAL$YEARLESS_DAY_END""".toRegex(RegexOption.IGNORE_CASE),
         ) { isDay(it.groupValues[1]) },
     )
+
+    private const val WEEKDAY_WORDS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday|" +
+        "lunes|martes|mi[e\u00E9]rcoles|jueves|viernes|s[a\u00E1]bado|domingo"
+
+    /**
+     * Relative day words. "mañana" is skipped right after "la"/"esta" (the noun "morning", as in
+     * "a las 9 de la mañana").
+     */
+    private val RELATIVE_DATE_REGEX = (
+        """(?<!\p{L})(?:pasado\s+ma[\u00F1n]ana|today|tonight|tomorrow|yesterday|hoy|ayer|""" +
+            """(?<!\bla\s)(?<!\besta\s)ma[\u00F1n]ana|$WEEKDAY_WORDS)(?!\p{L})(?!['\u2019]s(?!\p{L}))"""
+        ).toRegex(RegexOption.IGNORE_CASE)
 
     private val NUMERIC_FIELD_TYPES = setOf(RuleField.FieldType.NUMBER, RuleField.FieldType.CURRENCY)
 
-    private val JSON_SIMPLE_ESCAPES = mapOf(
-        '"' to '"',
-        '\\' to '\\',
-        '/' to '/',
-        'n' to '\n',
-        't' to '\t',
-        'r' to '\r',
-        'b' to '\b',
-        'f' to '\u000C',
-    )
-
     private val MASK_SEPARATORS = setOf('/', ':', '*')
 
-    private const val UNICODE_ESCAPE_LENGTH = 4
-    private const val HEX_RADIX = 16
+    /** A card-number mask ("****", "\u2022\u2022\u2022\u2022", "xxxx") followed by an optional space right before a number. */
+    private val MASK_BEFORE = Regex("""(?:[*\u2022]+|[xX]{2,})[  ]?\z""")
 
     /**
      * Extract a field value from the given text using the field's extraction method.
@@ -81,28 +111,29 @@ object FieldExtractor {
     fun extract(text: String, field: RuleField): ExtractionResult = try {
         validate(dispatch(text, field.method), field)
     } catch (e: Exception) {
-        ExtractionResult.Failure("Extraction error: ${e.message}")
+        ExtractionResult.Failure(ExtractionFailureReason.Unexpected(e.message))
     }
 
     private fun dispatch(text: String, method: ExtractionMethod): ExtractionResult = when (method) {
-        is ExtractionMethod.FixedPosition -> extractFixedPosition(text, method)
         is ExtractionMethod.TextBetweenAnchors -> extractTextBetweenAnchors(text, method)
         is ExtractionMethod.RegexPattern -> extractWithRegex(text, method)
         is ExtractionMethod.TextAfterKeyword -> extractTextAfterKeyword(text, method)
         is ExtractionMethod.TextBeforeKeyword -> extractTextBeforeKeyword(text, method)
         is ExtractionMethod.LineExtraction -> extractLine(text, method)
         is ExtractionMethod.SplitByDelimiter -> extractSplitByDelimiter(text, method)
-        is ExtractionMethod.JsonPath -> extractJsonPath(text, method)
-        is ExtractionMethod.SmartAmountDetection -> extractSmartAmount(text)
-        is ExtractionMethod.SmartDateDetection -> extractSmartDate(text)
+        is ExtractionMethod.ContainsText -> extractContainsText(text, method)
+        is ExtractionMethod.SmartAmountDetection -> extractSmartAmount(text, method.occurrence)
+        is ExtractionMethod.SmartDateDetection -> extractSmartDate(text, method.occurrence)
+        is ExtractionMethod.SmartNumberDetection -> SmartNumberDetector.detect(text, method.occurrence)
+        is ExtractionMethod.SmartTimeDetection -> SmartTimeDetector.detect(text, method.occurrence)
         is ExtractionMethod.SmartCodeDetection -> extractSmartCode(text)
     }
 
     private fun validate(result: ExtractionResult, field: RuleField): ExtractionResult = when {
         result !is ExtractionResult.Success -> result
-        result.value.isBlank() -> ExtractionResult.Failure("Extracted value is empty")
+        result.value.isBlank() -> ExtractionResult.Failure(ExtractionFailureReason.EmptyValue)
         field.fieldType in NUMERIC_FIELD_TYPES && result.value.none { it.isDigit() } ->
-            ExtractionResult.Failure("Extracted value is not a number: ${result.value}")
+            ExtractionResult.Failure(ExtractionFailureReason.NotANumber(result.value))
         else -> result
     }
 
@@ -114,38 +145,42 @@ object FieldExtractor {
         return ExtractionResult.Success(value = trimmed, startIndex = start, endIndex = start + trimmed.length)
     }
 
-    private fun extractFixedPosition(text: String, method: ExtractionMethod.FixedPosition): ExtractionResult = when {
-        method.startIndex < 0 -> ExtractionResult.Failure("Start index must not be negative")
-        method.endIndex <= method.startIndex -> ExtractionResult.Failure("End index must be greater than start index")
-        method.startIndex >= text.length -> ExtractionResult.Failure("Start index beyond text length")
-        else -> {
-            val end = method.endIndex.coerceAtMost(text.length)
-            ExtractionResult.Success(
-                value = text.substring(method.startIndex, end),
-                startIndex = method.startIndex,
-                endIndex = end,
-            )
-        }
-    }
-
     private fun extractTextBetweenAnchors(text: String, method: ExtractionMethod.TextBetweenAnchors): ExtractionResult {
-        val startIndex = text.indexOf(method.startAnchor)
+        val startIndex = text.indexOf(method.startAnchor, ignoreCase = method.ignoreCase)
         val afterStart = startIndex + method.startAnchor.length
-        val endIndex = if (startIndex == -1) -1 else text.indexOf(method.endAnchor, afterStart)
+        val endIndex = if (startIndex == -1) -1 else text.indexOf(method.endAnchor, afterStart, ignoreCase = method.ignoreCase)
 
         return when {
-            method.startAnchor.isEmpty() -> ExtractionResult.Failure("Start anchor must not be empty")
-            method.endAnchor.isEmpty() -> ExtractionResult.Failure("End anchor must not be empty")
-            startIndex == -1 -> ExtractionResult.Failure("Start anchor not found: ${method.startAnchor}")
-            endIndex == -1 -> ExtractionResult.Failure("End anchor not found: ${method.endAnchor}")
+            method.startAnchor.isEmpty() -> ExtractionResult.Failure(ExtractionFailureReason.StartAnchorEmpty)
+            method.endAnchor.isEmpty() -> ExtractionResult.Failure(ExtractionFailureReason.EndAnchorEmpty)
+            startIndex == -1 -> ExtractionResult.Failure(ExtractionFailureReason.StartAnchorNotFound(method.startAnchor))
+            endIndex == -1 -> ExtractionResult.Failure(ExtractionFailureReason.EndAnchorNotFound(method.endAnchor))
             else -> trimmedSuccess(text, afterStart, endIndex)
         }
     }
 
-    private fun extractWithRegex(text: String, method: ExtractionMethod.RegexPattern): ExtractionResult = try {
-        matchRegex(RegexCache.compiled(method.pattern), text, method.captureGroup)
-    } catch (e: PatternSyntaxException) {
-        ExtractionResult.Failure("Invalid regex: ${e.description}")
+    private fun extractContainsText(text: String, method: ExtractionMethod.ContainsText): ExtractionResult {
+        val terms = method.terms.filter { it.isNotBlank() }
+        val firstHit = terms
+            .mapNotNull { term -> text.indexOf(term, ignoreCase = method.ignoreCase).takeIf { it >= 0 }?.let { it to term } }
+            .minByOrNull { it.first }
+
+        return when {
+            terms.isEmpty() -> ExtractionResult.Failure(ExtractionFailureReason.TermsEmpty)
+            firstHit == null -> ExtractionResult.Success(value = "false")
+            else -> ExtractionResult.Success(value = "true", startIndex = firstHit.first, endIndex = firstHit.first + firstHit.second.length)
+        }
+    }
+
+    private fun extractWithRegex(text: String, method: ExtractionMethod.RegexPattern): ExtractionResult = when (
+        val outcome = UserRegex.evaluate(method.pattern, ignoreCase = false) { pattern ->
+            matchRegex(pattern.matcher(text), pattern.groupCount(), method.captureGroup)
+        }
+    ) {
+        is UserRegex.Outcome.Value -> outcome.value
+        is UserRegex.Outcome.InvalidPattern -> ExtractionResult.Failure(ExtractionFailureReason.InvalidRegex(outcome.description))
+        UserRegex.Outcome.Unsupported -> ExtractionResult.Failure(ExtractionFailureReason.UnsupportedRegex)
+        UserRegex.Outcome.TooComplex -> ExtractionResult.Failure(ExtractionFailureReason.PatternTooComplex)
     }
 
     /**
@@ -153,29 +188,27 @@ object FieldExtractor {
      * `captureGroup = 1` works for plain patterns like `\d+`. A pattern that does have groups
      * must reference an existing one — never silently fall back to a different group.
      */
-    private fun matchRegex(regex: Regex, text: String, requestedGroup: Int): ExtractionResult {
-        val groupCount = regex.toPattern().matcher("").groupCount()
+    private fun matchRegex(matcher: Matcher, groupCount: Int, requestedGroup: Int): ExtractionResult {
         val captureGroup = if (groupCount == 0) 0 else requestedGroup
-        val match = if (captureGroup in 0..groupCount) regex.find(text) else null
+        val found = captureGroup in 0..groupCount && matcher.find()
 
         return when {
             captureGroup !in 0..groupCount ->
-                ExtractionResult.Failure("Capture group $captureGroup does not exist in pattern")
-            match == null -> ExtractionResult.Failure("Pattern did not match")
-            else -> match.groups[captureGroup]
-                ?.let { ExtractionResult.Success(it.value, it.range.first, it.range.last + 1) }
-                ?: ExtractionResult.Failure("Capture group $captureGroup not found")
+                ExtractionResult.Failure(ExtractionFailureReason.CaptureGroupMissing(captureGroup))
+            !found -> ExtractionResult.Failure(ExtractionFailureReason.PatternNoMatch)
+            matcher.start(captureGroup) < 0 -> ExtractionResult.Failure(ExtractionFailureReason.CaptureGroupEmpty(captureGroup))
+            else -> ExtractionResult.Success(matcher.group(captureGroup), matcher.start(captureGroup), matcher.end(captureGroup))
         }
     }
 
     private fun extractTextAfterKeyword(text: String, method: ExtractionMethod.TextAfterKeyword): ExtractionResult {
-        val index = text.indexOf(method.keyword)
+        val index = text.indexOf(method.keyword, ignoreCase = method.ignoreCase)
         val maxLength = method.maxLength
 
         return when {
-            method.keyword.isEmpty() -> ExtractionResult.Failure("Keyword must not be empty")
-            maxLength != null && maxLength <= 0 -> ExtractionResult.Failure("Max length must be greater than zero")
-            index == -1 -> ExtractionResult.Failure("Keyword not found: ${method.keyword}")
+            method.keyword.isEmpty() -> ExtractionResult.Failure(ExtractionFailureReason.KeywordEmpty)
+            maxLength != null && maxLength <= 0 -> ExtractionResult.Failure(ExtractionFailureReason.MaxLengthInvalid)
+            index == -1 -> ExtractionResult.Failure(ExtractionFailureReason.KeywordNotFound(method.keyword))
             else -> {
                 val afterKeyword = index + method.keyword.length
                 val end = if (maxLength != null) (afterKeyword + maxLength).coerceAtMost(text.length) else text.length
@@ -185,11 +218,11 @@ object FieldExtractor {
     }
 
     private fun extractTextBeforeKeyword(text: String, method: ExtractionMethod.TextBeforeKeyword): ExtractionResult {
-        val index = text.indexOf(method.keyword)
+        val index = text.indexOf(method.keyword, ignoreCase = method.ignoreCase)
 
         return when {
-            method.keyword.isEmpty() -> ExtractionResult.Failure("Keyword must not be empty")
-            index == -1 -> ExtractionResult.Failure("Keyword not found: ${method.keyword}")
+            method.keyword.isEmpty() -> ExtractionResult.Failure(ExtractionFailureReason.KeywordEmpty)
+            index == -1 -> ExtractionResult.Failure(ExtractionFailureReason.KeywordNotFound(method.keyword))
             else -> trimmedSuccess(text, 0, index)
         }
     }
@@ -217,8 +250,8 @@ object FieldExtractor {
         val lineNumber = method.lineNumber
 
         return when {
-            lineNumber < 1 -> ExtractionResult.Failure("Line number must be at least 1")
-            lineNumber > bounds.size -> ExtractionResult.Failure("Line $lineNumber not found (text has ${bounds.size} lines)")
+            lineNumber < 1 -> ExtractionResult.Failure(ExtractionFailureReason.LineNumberInvalid)
+            lineNumber > bounds.size -> ExtractionResult.Failure(ExtractionFailureReason.LineNotFound(lineNumber, bounds.size))
             else -> trimmedSuccess(text, bounds[lineNumber - 1].first, bounds[lineNumber - 1].second)
         }
     }
@@ -228,9 +261,9 @@ object FieldExtractor {
         val index = method.takeIndex
 
         return when {
-            method.delimiter.isEmpty() -> ExtractionResult.Failure("Delimiter must not be empty")
+            method.delimiter.isEmpty() -> ExtractionResult.Failure(ExtractionFailureReason.DelimiterEmpty)
             index !in parts.indices ->
-                ExtractionResult.Failure("Part index $index out of range (text has ${parts.size} parts)")
+                ExtractionResult.Failure(ExtractionFailureReason.PartOutOfRange(index, parts.size))
             else -> {
                 val partStart = parts.take(index).sumOf { it.length + method.delimiter.length }
                 trimmedSuccess(text, partStart, partStart + parts[index].length)
@@ -238,216 +271,68 @@ object FieldExtractor {
         }
     }
 
-    private class PathSegment(val key: String, val allowsIndex: Boolean)
-
     /**
-     * Resolves a JSON path (dot notation `data.amount` / `items.0.name`, bracket notation
-     * `items[0].name` / `$.items[0]`, quoted keys `['key']` / `["key"]`) by scanning only the
-     * segments the path touches, never materializing sibling keys/values into a full tree. Since
-     * each segment is a linear scan (no recursion into unrelated branches), an attacker-controlled
-     * notification with a deeply/widely nested JSON payload can't trigger a StackOverflowError.
+     * How many candidates the smart detector of [method] finds in [text]: the choices its "Which
+     * one" (occurrence) picker can address. Null for a method without an occurrence choice.
      */
-    private fun extractJsonPath(text: String, method: ExtractionMethod.JsonPath): ExtractionResult {
-        val segments = parseJsonPath(method.path)
-            ?: return ExtractionResult.Failure("Invalid JSON path: ${method.path}")
-
-        val resolved = segments.fold<PathSegment, String?>(text.trim()) { current, segment ->
-            current?.let { resolveSegment(it, segment) }
+    fun candidateCount(text: String, method: ExtractionMethod): Int? = when (method) {
+        is ExtractionMethod.SmartAmountDetection -> {
+            val matches = SMART_AMOUNT_REGEX.findAll(text).toList()
+            amountCandidates(text, matches, matches.filter { it.groups[1] != null || it.groups[2] != null }).size
         }
-
-        return resolved?.let { unwrapJsonScalar(it) }
-            ?.let { ExtractionResult.Success(it) }
-            ?: ExtractionResult.Failure("Path not found: ${method.path}")
-    }
-
-    private fun resolveSegment(current: String, segment: PathSegment): String? = when {
-        current.startsWith("{") -> findObjectValue(current, segment.key)
-        current.startsWith("[") && segment.allowsIndex -> segment.key.toIntOrNull()?.let { findArrayValue(current, it) }
+        is ExtractionMethod.SmartDateDetection -> dateCandidates(text).size
+        is ExtractionMethod.SmartNumberDetection -> SmartNumberDetector.candidates(text).size
+        is ExtractionMethod.SmartTimeDetection -> SmartTimeDetector.candidates(text).size
         else -> null
     }
 
-    /** Returns the parsed segments, or `null` when the path is malformed (e.g. an unterminated bracket). */
-    private fun parseJsonPath(path: String): List<PathSegment>? {
-        val segments = mutableListOf<PathSegment>()
-        var i = if (path.startsWith("$")) 1 else 0
-        while (i < path.length) {
-            val (segment, next) = when (path[i]) {
-                '[' -> readBracketSegment(path, i)
-                '.' -> readNameSegment(path, i + 1)
-                else -> readNameSegment(path, i)
-            } ?: return null
-            if (segment.key.isNotEmpty()) segments.add(segment)
-            i = next
-        }
-        return segments
-    }
-
-    private fun readNameSegment(path: String, start: Int): Pair<PathSegment, Int> {
-        var end = start
-        while (end < path.length && path[end] != '.' && path[end] != '[') end++
-        return PathSegment(path.substring(start, end), allowsIndex = true) to end
-    }
-
-    /** Reads `[0]`, `['key']` or `["key"]` starting at the opening bracket. */
-    private fun readBracketSegment(path: String, open: Int): Pair<PathSegment, Int>? {
-        val inner = open + 1
-        val quote = path.getOrNull(inner)?.takeIf { it == '\'' || it == '"' }
-        return if (quote != null) {
-            val close = path.indexOf(quote, inner + 1)
-            if (close == -1 || path.getOrNull(close + 1) != ']') {
-                null
-            } else {
-                PathSegment(path.substring(inner + 1, close), allowsIndex = false) to close + 2
-            }
-        } else {
-            val close = path.indexOf(']', inner)
-            if (close == -1) null else PathSegment(path.substring(inner, close).trim(), allowsIndex = true) to close + 1
-        }
-    }
-
-    /**
-     * Walks [content] tracking brace/bracket nesting and string state, invoking [onDelimiter] for
-     * each top-level `:` or `,`. Stops early once [onDelimiter] returns `true`.
-     */
-    private fun scanTopLevel(content: String, onDelimiter: (index: Int, char: Char) -> Boolean) {
-        var depth = 0
-        var inString = false
-        var escapeNext = false
-
-        for (i in content.indices) {
-            val char = content[i]
-            when {
-                escapeNext -> escapeNext = false
-                char == '\\' -> escapeNext = true
-                char == '"' -> inString = !inString
-                inString -> Unit
-                char == '{' || char == '[' -> depth++
-                char == '}' || char == ']' -> depth--
-                depth == 0 && (char == ':' || char == ',') -> if (onDelimiter(i, char)) return
-            }
-        }
-    }
-
-    /** Scans a `{...}` span for [key] at its top level, returning the raw unparsed value text. */
-    private fun findObjectValue(json: String, key: String): String? {
-        val content = json.removeSurrounding("{", "}").trim()
-        if (content.isEmpty()) return null
-
-        var segmentStart = 0
-        var currentKey: String? = null
-        var result: String? = null
-
-        scanTopLevel(content) { i, char ->
-            if (char == ':' && currentKey == null) {
-                currentKey = unescapeJsonString(content.substring(segmentStart, i).trim().removeSurrounding("\""))
-                segmentStart = i + 1
-                false
-            } else if (char == ',') {
-                if (currentKey == key) {
-                    result = content.substring(segmentStart, i).trim()
-                    true
-                } else {
-                    currentKey = null
-                    segmentStart = i + 1
-                    false
-                }
-            } else {
-                false
-            }
-        }
-
-        return result ?: if (currentKey == key) content.substring(segmentStart).trim() else null
-    }
-
-    /** Scans a `[...]` span for the element at [index], returning the raw unparsed value text. */
-    private fun findArrayValue(json: String, index: Int): String? {
-        val content = json.removeSurrounding("[", "]").trim()
-        if (index < 0 || content.isEmpty()) return null
-
-        var segmentStart = 0
-        var currentIndex = 0
-        var result: String? = null
-
-        scanTopLevel(content) { i, char ->
-            if (char == ',') {
-                if (currentIndex == index) {
-                    result = content.substring(segmentStart, i).trim()
-                    true
-                } else {
-                    currentIndex++
-                    segmentStart = i + 1
-                    false
-                }
-            } else {
-                false
-            }
-        }
-
-        return result ?: if (currentIndex == index) content.substring(segmentStart).trim() else null
-    }
-
-    /** Unwraps a raw JSON scalar span (string/number/bool/null) into its text form; `null` maps to Kotlin `null`. */
-    private fun unwrapJsonScalar(value: String): String? {
-        val trimmed = value.trim()
-        return when {
-            trimmed == "null" -> null
-            trimmed.length >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"") ->
-                unescapeJsonString(trimmed.substring(1, trimmed.length - 1))
-            else -> trimmed
-        }
-    }
-
-    /** Decodes JSON string escapes (`\"`, `\\`, `\/`, `\n`, `\t`, `\r`, `\b`, `\f`, `\uXXXX`). */
-    private fun unescapeJsonString(raw: String): String {
-        if (!raw.contains('\\')) return raw
-
-        val out = StringBuilder(raw.length)
-        var i = 0
-        while (i < raw.length) {
-            val char = raw[i]
-            val next = raw.getOrNull(i + 1)
-            val simple = if (char == '\\' && next != null) JSON_SIMPLE_ESCAPES[next] else null
-            val unicode = if (char == '\\' && next == 'u') parseUnicodeEscape(raw, i + 2) else null
-            out.append(simple ?: unicode ?: char)
-            i += when {
-                simple != null -> 2
-                unicode != null -> 2 + UNICODE_ESCAPE_LENGTH
-                else -> 1
-            }
-        }
-        return out.toString()
-    }
-
-    private fun parseUnicodeEscape(raw: String, start: Int): Char? = raw
-        .takeIf { start + UNICODE_ESCAPE_LENGTH <= it.length }
-        ?.substring(start, start + UNICODE_ESCAPE_LENGTH)
-        ?.toIntOrNull(HEX_RADIX)
-        ?.toChar()
-
-    private fun extractSmartAmount(text: String): ExtractionResult {
+    private fun extractSmartAmount(text: String, occurrence: Int?): ExtractionResult {
         val matches = SMART_AMOUNT_REGEX.findAll(text).toList()
-        val chosen = matches.firstOrNull { it.groups[1] != null || it.groups[2] != null }
+        val withCurrency = matches.filter { it.groups[1] != null || it.groups[2] != null }
+        if (occurrence != null) {
+            return Occurrence.select(amountCandidates(text, matches, withCurrency), occurrence, ::amountSuccess)
+        }
+        val chosen = preferTransactions(text, matches, withCurrency).firstOrNull()
             ?: matches.firstOrNull { !isDateTimeOrMaskFragment(text, it.range) }
 
-        return if (chosen != null) {
-            ExtractionResult.Success(
-                value = chosen.value,
-                startIndex = chosen.range.first,
-                endIndex = chosen.range.last + 1,
-                unit = chosen.groups[1]?.value ?: chosen.groups[2]?.value,
-            )
-        } else {
-            ExtractionResult.Failure("No amount detected")
+        return if (chosen != null) amountSuccess(chosen) else ExtractionResult.Failure(ExtractionFailureReason.NoAmount)
+    }
+
+    /** Every currency amount in text order, or every bare number that is not a date, time or mask fragment. */
+    private fun amountCandidates(text: String, all: List<MatchResult>, withCurrency: List<MatchResult>): List<MatchResult> {
+        if (withCurrency.isNotEmpty()) return withCurrency
+        val dateRanges = smartDateRanges(text)
+        return all.filter { match ->
+            !isDateTimeOrMaskFragment(text, match.range) && dateRanges.none { it.overlaps(match.range) }
         }
+    }
+
+    private fun amountSuccess(match: MatchResult) = ExtractionResult.Success(
+        value = match.value,
+        startIndex = match.range.first,
+        endIndex = match.range.last + 1,
+        unit = match.groups[1]?.value ?: match.groups[2]?.value,
+    )
+
+    /** Currency amounts, minus balance-like ones when at least one other currency amount remains. */
+    private fun preferTransactions(text: String, all: List<MatchResult>, withCurrency: List<MatchResult>): List<MatchResult> {
+        if (withCurrency.size < 2) return withCurrency
+        val transactions = withCurrency.filterNot { match ->
+            val previousEnd = all.lastOrNull { it.range.last < match.range.first }?.range?.last?.plus(1) ?: 0
+            val from = maxOf(previousEnd, match.range.first - BALANCE_LOOKBEHIND)
+            BALANCE_KEYWORD.containsMatchIn(text.substring(from, match.range.first))
+        }
+        return transactions.ifEmpty { withCurrency }
     }
 
     /** True when a bare number is really part of a time, date or masked card number. */
-    private fun isDateTimeOrMaskFragment(text: String, range: IntRange): Boolean {
+    internal fun isDateTimeOrMaskFragment(text: String, range: IntRange): Boolean {
         val before = text.getOrNull(range.first - 1)
         val after = text.getOrNull(range.last + 1)
         val touchesSeparator = before in MASK_SEPARATORS || after in MASK_SEPARATORS
-        val afterMask = before == 'x' || before == 'X'
-        return touchesSeparator || afterMask ||
+        val afterMask = before == 'x' || before == 'X' || MASK_BEFORE.containsMatchIn(text.substring(0, range.first))
+        return touchesSeparator ||
+            afterMask ||
             isDashedOrDottedDate(text, range.first - 1, before, -1) ||
             isDashedOrDottedDate(text, range.last + 1, after, 1)
     }
@@ -455,10 +340,16 @@ object FieldExtractor {
     /** True when the separator at [index] is `-` or `.` joined to another digit (e.g. 2024-01-15, 25.12.2024). */
     private fun isDashedOrDottedDate(text: String, index: Int, separator: Char?, direction: Int): Boolean = (separator == '-' || separator == '.') && text.getOrNull(index + direction)?.isDigit() == true
 
-    private fun extractSmartDate(text: String): ExtractionResult {
+    private fun extractSmartDate(text: String, occurrence: Int?): ExtractionResult {
+        if (occurrence != null) {
+            return Occurrence.select(dateCandidates(text), occurrence) { range ->
+                ExtractionResult.Success(text.substring(range.first, range.last + 1), range.first, range.last + 1)
+            }
+        }
         val best = SMART_DATE_PATTERNS
             .mapNotNull { pattern -> pattern.regex.findAll(text).firstOrNull(pattern.isValid) }
             .minWithOrNull(compareBy<MatchResult> { it.range.first }.thenByDescending { it.value.length })
+            ?: RELATIVE_DATE_REGEX.find(text)
 
         return if (best != null) {
             ExtractionResult.Success(
@@ -467,8 +358,17 @@ object FieldExtractor {
                 endIndex = best.range.last + 1,
             )
         } else {
-            ExtractionResult.Failure("No date detected")
+            ExtractionResult.Failure(ExtractionFailureReason.NoDate)
         }
+    }
+
+    /** Valid dates in text order; overlapping matches from different patterns count once (the longest wins). */
+    private fun dateCandidates(text: String): List<IntRange> {
+        val kept = mutableListOf<IntRange>()
+        smartDateRanges(text)
+            .sortedWith(compareByDescending<IntRange> { it.last - it.first }.thenBy { it.first })
+            .forEach { range -> if (kept.none { it.overlaps(range) }) kept.add(range) }
+        return kept.sortedBy { it.first }
     }
 
     private fun extractSmartCode(text: String): ExtractionResult = SmartCodeDetector.detect(text)
@@ -476,7 +376,9 @@ object FieldExtractor {
     /** Ranges of every plausible date in [text]; lets other smart detectors skip date fragments. */
     internal fun smartDateRanges(text: String): List<IntRange> = SMART_DATE_PATTERNS.flatMap { pattern ->
         pattern.regex.findAll(text).filter(pattern.isValid).map { it.range }.toList()
-    }
+    } + RELATIVE_DATE_REGEX.findAll(text).map { it.range }
+
+    private fun IntRange.overlaps(other: IntRange): Boolean = first <= other.last && other.first <= last
 
     private fun isDay(value: String): Boolean = value.toIntOrNull() in 1..31
 
@@ -515,5 +417,8 @@ sealed class ExtractionResult {
     /**
      * Failed extraction with the reason for failure.
      */
-    data class Failure(val reason: String) : ExtractionResult()
+    data class Failure(val reason: ExtractionFailureReason) : ExtractionResult() {
+        /** English description of [reason], for logs and debugging only (the UI localizes [reason]). */
+        val message: String get() = reason.message
+    }
 }

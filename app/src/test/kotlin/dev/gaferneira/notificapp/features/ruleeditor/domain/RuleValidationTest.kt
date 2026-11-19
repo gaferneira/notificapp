@@ -2,7 +2,10 @@ package dev.gaferneira.notificapp.features.ruleeditor.domain
 
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
+import dev.gaferneira.notificapp.domain.model.ConditionCombinator
+import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
+import dev.gaferneira.notificapp.domain.model.ValueComparator
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestField
@@ -55,6 +58,28 @@ class RuleValidationTest {
         }
 
         @Test
+        fun `a condition on an extracted field that no longer exists blocks and jumps to the When step`() {
+            val onGoneField = RuleCondition.ExtractedValueCondition("ev", "gone", ValueComparator.IS_PRESENT)
+            val draft = rule().copy(triggers = persistentListOf(onGoneField))
+
+            val result = RuleValidation.evaluate(draft)
+
+            result.blocking shouldBe listOf(EditorIssue.CONDITION_FIELD_MISSING)
+            EditorIssue.CONDITION_FIELD_MISSING.step shouldBe EditorStep.WHEN
+        }
+
+        @Test
+        fun `a condition on an existing extracted field is valid, also inside a group`() {
+            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())
+            val onField = RuleCondition.ExtractedValueCondition("ev", "f1", ValueComparator.IS_PRESENT)
+            val grouped = RuleCondition.Group("g", ConditionCombinator.ANY, persistentListOf(onField))
+            val draft = rule().copy(triggers = persistentListOf(grouped), fields = persistentListOf(field))
+
+            RuleValidation.evaluate(draft).blocking shouldBe emptyList()
+            RuleValidation.evaluate(draft.copy(fields = persistentListOf())).blocking shouldBe listOf(EditorIssue.CONDITION_FIELD_MISSING)
+        }
+
+        @Test
         fun `one enabled action among disabled ones is enough`() {
             val actions = listOf(enabledAction.copy(id = "off", isEnabled = false), enabledAction)
 
@@ -64,7 +89,7 @@ class RuleValidationTest {
         @Test
         fun `draft fields without an extract action count as an enabled action`() {
             val withFields = rule(actions = emptyList()).copy(
-                fields = persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection)),
+                fields = persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection())),
             )
 
             RuleValidation.evaluate(withFields).blocking shouldBe emptyList()
@@ -74,7 +99,7 @@ class RuleValidationTest {
         fun `fields next to a disabled extract action do not count`() {
             val disabledExtract = createTestAction(type = ActionType.SAVE_DATA, isEnabled = false)
             val withFields = rule(actions = listOf(disabledExtract)).copy(
-                fields = persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection)),
+                fields = persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection())),
             )
 
             RuleValidation.evaluate(withFields).blocking shouldBe listOf(EditorIssue.ACTION_REQUIRED)

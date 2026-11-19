@@ -161,6 +161,8 @@ private fun ConditionAndAppSheets(
     if (uiState.isMatchingLogicSheetVisible) {
         MatchingLogicBottomSheet(
             initialCondition = uiState.editingCondition,
+            availableFields = uiState.rule.fields,
+            sampleNotification = uiState.sampleNotification,
             onConditionSaved = { condition ->
                 onEvent(UiEvent.OnConditionSaved(condition))
             },

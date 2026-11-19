@@ -129,7 +129,7 @@ class RuleMatcherTest {
         ) shouldBe true
 
         // And: ALL fails as soon as one condition fails
-        val failingContent = contentCondition.copy(value = "Nope")
+        val failingContent = contentCondition.copy(values = listOf("Nope"))
         RuleMatcher.matches(
             notification,
             listOf(titleCondition, failingContent, appCondition),
@@ -436,13 +436,14 @@ class RuleMatcherTest {
     }
 
     @Test
-    fun `NOT_CONTAINS matches when value is absent`() {
+    fun `negated CONTAINS matches when value is absent`() {
         // Given: a notification whose content does not contain the target substring
         val notification = createTestNotification(content = "Totalt: 153,50 kr")
         val condition = createTestCondition(
             condition = MatchingCondition.TEXT_CONTENT,
-            operator = MatchingOperator.NOT_CONTAINS,
+            operator = MatchingOperator.CONTAINS,
             value = "Missing",
+            negate = true,
         )
 
         // When: matching the notification
@@ -453,13 +454,14 @@ class RuleMatcherTest {
     }
 
     @Test
-    fun `NOT_CONTAINS does not match when value is present`() {
+    fun `negated CONTAINS does not match when value is present`() {
         // Given: a notification whose content contains the target substring
         val notification = createTestNotification(content = "Totalt: 153,50 kr")
         val condition = createTestCondition(
             condition = MatchingCondition.TEXT_CONTENT,
-            operator = MatchingOperator.NOT_CONTAINS,
+            operator = MatchingOperator.CONTAINS,
             value = "Totalt",
+            negate = true,
         )
 
         // When: matching the notification
@@ -538,23 +540,6 @@ class RuleMatcherTest {
         val result = RuleMatcher.matches(notification, listOf(condition), FIXED_NOW)
 
         // Then: the rule matches against the packageName field
-        result shouldBe true
-    }
-
-    @Test
-    fun `RAW_CONTENT condition resolves against notification rawContent`() {
-        // Given: a notification with distinct raw content
-        val notification = createTestNotification(rawContent = "unique-raw-marker")
-        val condition = createTestCondition(
-            condition = MatchingCondition.RAW_CONTENT,
-            operator = MatchingOperator.EQUALS,
-            value = "unique-raw-marker",
-        )
-
-        // When: matching the notification
-        val result = RuleMatcher.matches(notification, listOf(condition), FIXED_NOW)
-
-        // Then: the rule matches against the rawContent field
         result shouldBe true
     }
 
@@ -787,7 +772,7 @@ class RuleMatcherTest {
         RuleMatcher.matches(notification, listOf(group), FIXED_NOW) shouldBe true
 
         // And: the group fails to match as soon as one child fails
-        val failingContent = matchingContent.copy(value = "Nope")
+        val failingContent = matchingContent.copy(values = listOf("Nope"))
         val failingGroup = group.copy(children = persistentListOf(matchingTitle, failingContent))
         RuleMatcher.matches(notification, listOf(failingGroup), FIXED_NOW) shouldBe false
     }

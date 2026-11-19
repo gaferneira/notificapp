@@ -13,12 +13,16 @@ internal object RegexCache {
 
     private const val CACHE_MAX = 64
 
-    private val cache: MutableMap<String, Regex> =
+    private data class Key(val pattern: String, val ignoreCase: Boolean)
+
+    private val cache: MutableMap<Key, Regex> =
         Collections.synchronizedMap(
-            object : LinkedHashMap<String, Regex>(16, 0.75f, true) {
-                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Regex>) = size > CACHE_MAX
+            object : LinkedHashMap<Key, Regex>(16, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, Regex>) = size > CACHE_MAX
             },
         )
 
-    fun compiled(pattern: String): Regex = cache.getOrPut(pattern) { pattern.toRegex() }
+    fun compiled(pattern: String, ignoreCase: Boolean = false): Regex = cache.getOrPut(Key(pattern, ignoreCase)) {
+        if (ignoreCase) pattern.toRegex(RegexOption.IGNORE_CASE) else pattern.toRegex()
+    }
 }

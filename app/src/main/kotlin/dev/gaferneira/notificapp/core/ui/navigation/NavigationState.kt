@@ -2,7 +2,11 @@ package dev.gaferneira.notificapp.core.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -20,9 +24,16 @@ fun rememberNavigationState(
 ): NavigationState {
     val backStack: NavBackStack<NavKey> = rememberNavBackStack(startRoute)
 
+    // Survives Activity recreation together with the restored back stack: a config change (e.g. a
+    // per-app language switch) re-runs this composable with the same startRoute, and must keep the
+    // restored stack instead of collapsing it back to the start route.
+    var appliedStartKey by rememberSaveable { mutableStateOf<String?>(null) }
+
     LaunchedEffect(startRoute) {
-        backStack.add(startRoute)
-        backStack.removeIf { it != startRoute }
+        if (needsBackStackReset(appliedStartKey, startRoute)) {
+            resetBackStack(backStack, startRoute)
+            appliedStartKey = startRoute.toString()
+        }
     }
     return remember(startRoute) {
         NavigationState(
@@ -44,3 +55,15 @@ class NavigationState(
     val startRoute: NavKey,
     val backStack: NavBackStack<NavKey>,
 )
+
+/**
+ * Whether the back stack must be collapsed to [startRoute]: only when the start route actually
+ * changed since it was last applied (e.g. onboarding -> app selection), never on re-composition
+ * after Activity recreation.
+ */
+internal fun needsBackStackReset(appliedStartKey: String?, startRoute: NavKey): Boolean = appliedStartKey != startRoute.toString()
+
+internal fun resetBackStack(backStack: MutableList<NavKey>, startRoute: NavKey) {
+    backStack.clear()
+    backStack.add(startRoute)
+}

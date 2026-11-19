@@ -72,6 +72,7 @@ class ExtractionPreviewer @Inject constructor(
                         executionId = execution.id,
                         fields = fields,
                         extractedData = match.extractedData,
+                        referenceMillis = notification.timestamp,
                     )
                 } else {
                     null

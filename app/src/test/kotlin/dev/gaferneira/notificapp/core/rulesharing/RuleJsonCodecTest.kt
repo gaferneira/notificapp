@@ -6,11 +6,15 @@ import dev.gaferneira.notificapp.core.rulesharing.dto.RuleExportDto
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ConditionCombinator
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
+import dev.gaferneira.notificapp.domain.model.READ_ALOUD_TEMPLATE_KEY
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_SELECTED_FIELDS_KEY
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_TEMPLATE_KEY
 import dev.gaferneira.notificapp.domain.model.saveDataFields
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
@@ -21,6 +25,7 @@ import dev.gaferneira.notificapp.testutil.createTestTimeRangeCondition
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.encodeToString
@@ -99,8 +104,8 @@ class RuleJsonCodecTest {
                     id = "a1",
                     type = ActionType.SAVE_DATA,
                     fields = listOf(
-                        createTestField(id = "f1", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = ExtractionMethod.SmartAmountDetection, defaultUnit = "SEK"),
-                        createTestField(id = "f2", name = "Distance", fieldType = RuleField.FieldType.NUMBER, method = ExtractionMethod.SmartAmountDetection, defaultUnit = "km"),
+                        createTestField(id = "f1", name = "Amount", fieldType = RuleField.FieldType.CURRENCY, method = ExtractionMethod.SmartAmountDetection(), defaultUnit = "SEK"),
+                        createTestField(id = "f2", name = "Distance", fieldType = RuleField.FieldType.NUMBER, method = ExtractionMethod.SmartAmountDetection(), defaultUnit = "km"),
                     ),
                 ),
             ),
@@ -113,6 +118,116 @@ class RuleJsonCodecTest {
 
         val lowercased = RuleJsonCodec.decode(encoded.replace(Regex(""""unit"(\s*):(\s*)"SEK""""), """"unit"$1:$2" sek """")).getOrThrow().rule
         lowercased.saveDataFields().first().defaultUnit shouldBe "SEK"
+    }
+
+    @Test
+    fun `field extraction source round-trips as a lowercase wire value`() {
+        val sourceRule = rule.copy(
+            actions = persistentListOf(
+                createTestAction(
+                    id = "a1",
+                    type = ActionType.SAVE_DATA,
+                    fields = ExtractionSource.entries.map {
+                        createTestField(id = "f-${it.name}", method = ExtractionMethod.LineExtraction(1), source = it)
+                    },
+                ),
+            ),
+        )
+
+        val encoded = RuleJsonCodec.encode(sourceRule)
+        encoded shouldContain "\"source\": \"title_and_content\""
+
+        RuleJsonCodec.decode(encoded).getOrThrow().rule.saveDataFields().map { it.source } shouldBe ExtractionSource.entries
+    }
+
+    @Test
+    fun `absent or unknown field source decodes as CONTENT`() {
+        val sourceRule = rule.copy(
+            actions = persistentListOf(
+                createTestAction(id = "a1", type = ActionType.SAVE_DATA, fields = listOf(createTestField(id = "f1", method = ExtractionMethod.LineExtraction(1), source = ExtractionSource.TITLE))),
+            ),
+        )
+        val encoded = RuleJsonCodec.encode(sourceRule)
+
+        val absent = encoded.replace(Regex(""",\s*"source"\s*:\s*"title""""), "")
+        RuleJsonCodec.decode(absent).getOrThrow().rule.saveDataFields().single().source shouldBe ExtractionSource.CONTENT
+
+        val unknown = encoded.replace("\"title\"", "\"banana\"")
+        RuleJsonCodec.decode(unknown).getOrThrow().rule.saveDataFields().single().source shouldBe ExtractionSource.CONTENT
+    }
+
+    @Test
+    fun `smart occurrence round-trips on the wire and an absent value decodes as Auto`() {
+        val methods = listOf(
+            ExtractionMethod.SmartAmountDetection(occurrence = 2),
+            ExtractionMethod.SmartDateDetection(occurrence = -1),
+            ExtractionMethod.SmartNumberDetection(occurrence = 3),
+            ExtractionMethod.SmartTimeDetection(occurrence = 2),
+        )
+        val smartRule = rule.copy(
+            actions = persistentListOf(
+                createTestAction(id = "a1", type = ActionType.SAVE_DATA, fields = methods.mapIndexed { i, m -> createTestField(id = "f$i", method = m) }),
+            ),
+        )
+        val encoded = RuleJsonCodec.encode(smartRule)
+        Regex(""""occurrence"\s*:\s*2""").containsMatchIn(encoded) shouldBe true
+
+        RuleJsonCodec.decode(encoded).getOrThrow().rule.saveDataFields().map { it.method } shouldBe methods
+
+        val legacy = """{"schemaVersion":1,"rule":{"id":"r","name":"R","description":"","category":"","isActive":true,"isDryRun":false,"targetApps":[],"conditions":[],"actions":[{"id":"a","type":"save_data","isEnabled":true,"config":{},"fields":[{"id":"f1","name":"A","fieldType":"currency","isRequired":false,"method":{"type":"smart_amount"}},{"id":"f2","name":"D","fieldType":"date","isRequired":false,"method":{"type":"smart_date"}}]}],"createdAt":0,"updatedAt":0}}"""
+        RuleJsonCodec.decode(legacy).getOrThrow().rule.saveDataFields().map { it.method } shouldBe
+            listOf(ExtractionMethod.SmartAmountDetection(), ExtractionMethod.SmartDateDetection())
+    }
+
+    @Test
+    fun `ignoreCase round-trips on the wire and an absent value decodes as true`() {
+        val methods = listOf(
+            ExtractionMethod.TextAfterKeyword("Total:", ignoreCase = false),
+            ExtractionMethod.TextBeforeKeyword("EUR", ignoreCase = false),
+            ExtractionMethod.TextBetweenAnchors("a", "b", ignoreCase = false),
+        )
+        val caseRule = rule.copy(
+            actions = persistentListOf(
+                createTestAction(id = "a1", type = ActionType.SAVE_DATA, fields = methods.mapIndexed { i, m -> createTestField(id = "f$i", method = m) }),
+            ),
+        )
+        val encoded = RuleJsonCodec.encode(caseRule)
+        encoded shouldContain "\"ignoreCase\": false"
+
+        RuleJsonCodec.decode(encoded).getOrThrow().rule.saveDataFields().map { it.method } shouldBe methods
+
+        val absent = encoded.replace(Regex(""",\s*"ignoreCase"\s*:\s*false"""), "")
+        RuleJsonCodec.decode(absent).getOrThrow().rule.saveDataFields().map { it.method } shouldBe
+            listOf(
+                ExtractionMethod.TextAfterKeyword("Total:"),
+                ExtractionMethod.TextBeforeKeyword("EUR"),
+                ExtractionMethod.TextBetweenAnchors("a", "b"),
+            )
+    }
+
+    @Test
+    fun `importing a rule with a removed or unknown extraction method drops only that field`() {
+        val twoFields = rule.copy(
+            actions = persistentListOf(
+                createTestAction(
+                    id = "a1",
+                    type = ActionType.SAVE_DATA,
+                    fields = listOf(
+                        createTestField(id = "keep", method = ExtractionMethod.SmartAmountDetection()),
+                        createTestField(id = "old-fixed", method = ExtractionMethod.LineExtraction(1)),
+                        createTestField(id = "old-json", method = ExtractionMethod.LineExtraction(2)),
+                    ),
+                ),
+            ),
+        )
+        val encoded = RuleJsonCodec.encode(twoFields)
+            .replace(Regex(""""type": "line_extraction",\s*"lineNumber": 1"""), """"type": "fixed_position", "startIndex": 0, "endIndex": 5""")
+            .replace(Regex(""""type": "line_extraction",\s*"lineNumber": 2"""), """"type": "json_path", "path": "amount"""")
+
+        val result = RuleJsonCodec.decode(encoded)
+
+        result.isSuccess shouldBe true
+        result.getOrThrow().rule.saveDataFields().map { it.id } shouldBe listOf("keep")
     }
 
     @Test
@@ -273,6 +388,139 @@ class RuleJsonCodecTest {
     }
 
     @Test
+    fun `condition ignoreCase round-trips on the wire and an absent value decodes as true`() {
+        val caseRule = rule.copy(
+            conditions = persistentListOf(createTestCondition(id = "c1", value = "Paid", ignoreCase = false)),
+        )
+        val encoded = RuleJsonCodec.encode(caseRule)
+        encoded shouldContain "\"ignoreCase\": false"
+
+        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe caseRule.conditions
+
+        val absent = encoded.replace(Regex(""",\s*"ignoreCase"\s*:\s*false"""), "")
+        RuleJsonCodec.decode(absent).getOrThrow().rule.conditions shouldBe
+            listOf(createTestCondition(id = "c1", value = "Paid", ignoreCase = true))
+    }
+
+    @Test
+    fun `condition negate round-trips on the wire and legacy not_contains imports as negated contains`() {
+        val negated = rule.copy(conditions = persistentListOf(createTestCondition(id = "c1", value = "spam", negate = true)))
+        val encoded = RuleJsonCodec.encode(negated)
+        encoded shouldContain "\"negate\": true"
+        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe negated.conditions
+
+        val legacy = RuleJsonCodec.encode(negated.copy(conditions = persistentListOf(createTestCondition(id = "c1", value = "spam"))))
+            .replace("\"contains\"", "\"not_contains\"")
+        RuleJsonCodec.decode(legacy).getOrThrow().rule.conditions shouldBe negated.conditions
+    }
+
+    @Test
+    fun `title_or_content round-trips and legacy raw_content imports as title_or_content`() {
+        val combined = rule.copy(
+            conditions = persistentListOf(createTestCondition(id = "c1", condition = MatchingCondition.TITLE_OR_CONTENT, value = "otp")),
+        )
+        val encoded = RuleJsonCodec.encode(combined)
+        encoded shouldContain "\"title_or_content\""
+        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe combined.conditions
+
+        RuleJsonCodec.decode(encoded.replace("title_or_content", "raw_content")).getOrThrow().rule.conditions shouldBe combined.conditions
+    }
+
+    private fun encodeWithConditionValue(value: String, operator: MatchingOperator = MatchingOperator.CONTAINS): String = RuleJsonCodec.encode(rule.copy(conditions = persistentListOf(createTestCondition(id = "c1", operator = operator, value = value))))
+
+    @Test
+    fun `decode rejects a content condition with a blank value`() {
+        RuleJsonCodec.decode(encodeWithConditionValue("   ")).exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.BlankConditionValue>()
+        RuleJsonCodec.decode(encodeWithConditionValue("")).exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.BlankConditionValue>()
+    }
+
+    private fun withContentValues(valuesJson: String): String {
+        val encoded = encodeWithConditionValue("placeholder")
+        return encoded.replace(Regex("""\"values\":\s*\[[^\]]*\]"""), "\"values\": $valuesJson")
+    }
+
+    @Test
+    fun `several values encode as a values array and round-trip`() {
+        val several = rule.copy(
+            conditions = persistentListOf(createTestCondition(id = "c1", values = listOf("shipped", "out for delivery"))),
+        )
+
+        val encoded = RuleJsonCodec.encode(several)
+
+        encoded shouldContain "\"values\""
+        encoded shouldNotContain "\"value\":"
+        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe several.conditions
+    }
+
+    @Test
+    fun `a legacy single value decodes to a one-element list`() {
+        val legacy = withContentValues("[]").replace("\"values\": []", "\"value\": \"otp\"")
+
+        (RuleJsonCodec.decode(legacy).getOrThrow().rule.conditions.single() as RuleCondition.ContentMatchCondition).values shouldBe listOf("otp")
+    }
+
+    @Test
+    fun `decode rejects an empty values list`() {
+        RuleJsonCodec.decode(withContentValues("[]")).exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.BlankConditionValue>()
+    }
+
+    @Test
+    fun `decode rejects a blank entry among several values`() {
+        RuleJsonCodec.decode(withContentValues("""["ok", "  "]""")).exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.BlankConditionValue>()
+    }
+
+    @Test
+    fun `decode rejects an invalid regex among several values`() {
+        val encoded = RuleJsonCodec.encode(
+            rule.copy(
+                conditions = persistentListOf(
+                    createTestCondition(id = "c1", operator = MatchingOperator.REGEX_MATCH, values = listOf("\\d+", "(unclosed")),
+                ),
+            ),
+        )
+
+        val failure = RuleJsonCodec.decode(encoded).exceptionOrNull()
+
+        failure.shouldBeInstanceOf<RuleImportFailure.InvalidRegex>().pattern shouldBe "(unclosed"
+    }
+
+    @Test
+    fun `decode rejects a blank value inside a nested group`() {
+        val nested = rule.copy(
+            conditions = persistentListOf(
+                RuleCondition.Group(
+                    id = "g",
+                    combinator = ConditionCombinator.ANY,
+                    children = persistentListOf(createTestCondition(id = "c1", value = " ")),
+                ),
+            ),
+        )
+
+        RuleJsonCodec.decode(RuleJsonCodec.encode(nested)).exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.BlankConditionValue>()
+    }
+
+    @Test
+    fun `decode rejects a lookahead regex as unsupported`() {
+        val failure = RuleJsonCodec.decode(encodeWithConditionValue("foo(?=bar)", MatchingOperator.REGEX_MATCH)).exceptionOrNull()
+
+        failure.shouldBeInstanceOf<RuleImportFailure.UnsupportedRegex>().pattern shouldBe "foo(?=bar)"
+    }
+
+    @Test
+    fun `decode rejects a regex condition whose pattern does not compile`() {
+        val failure = RuleJsonCodec.decode(encodeWithConditionValue("(unclosed", MatchingOperator.REGEX_MATCH)).exceptionOrNull()
+
+        failure.shouldBeInstanceOf<RuleImportFailure.InvalidRegex>()
+        failure.pattern shouldBe "(unclosed"
+    }
+
+    @Test
+    fun `decode accepts a valid regex condition and a regex-looking value on a non-regex operator`() {
+        RuleJsonCodec.decode(encodeWithConditionValue("\\d{4}", MatchingOperator.REGEX_MATCH)).isSuccess shouldBe true
+        RuleJsonCodec.decode(encodeWithConditionValue("(unclosed", MatchingOperator.CONTAINS)).isSuccess shouldBe true
+    }
+
+    @Test
     fun `decode fails on an unrecognized condition operator`() {
         // Given: a rule whose JSON has an operator this app version doesn't recognize
         val encoded = RuleJsonCodec.encode(rule)
@@ -376,8 +624,34 @@ class RuleJsonCodecTest {
         imported.isDryRun shouldBe true
         // Content is otherwise preserved
         imported.name shouldBe decodedRule.name
-        (imported.conditions.single() as RuleCondition.ContentMatchCondition).value shouldBe
-            (decodedRule.conditions.single() as RuleCondition.ContentMatchCondition).value
+        (imported.conditions.single() as RuleCondition.ContentMatchCondition).values shouldBe
+            (decodedRule.conditions.single() as RuleCondition.ContentMatchCondition).values
+    }
+
+    @Test
+    fun `withFreshIdentityForImport repoints field references in action configs to the new field ids`() {
+        // Given: a rule whose read-aloud and webhook actions reference its extracted field by id
+        val field = createTestField(id = "field-1", method = ExtractionMethod.SmartAmountDetection())
+        val decodedRule = createTestRule(
+            actions = listOf(
+                createTestAction(id = "a1", fields = listOf(field)),
+                createTestAction(id = "a2", type = ActionType.READ_ALOUD, config = mapOf(READ_ALOUD_TEMPLATE_KEY to "Paid {{field.field-1}} at {{title}}")),
+                createTestAction(
+                    id = "a3",
+                    type = ActionType.SEND_WEBHOOK,
+                    config = mapOf(WEBHOOK_SELECTED_FIELDS_KEY to "title,field.field-1", WEBHOOK_TEMPLATE_KEY to """{"amount":"{{field.field-1}}"}"""),
+                ),
+            ),
+        )
+
+        // When: preparing it for import
+        val imported = decodedRule.withFreshIdentityForImport()
+
+        // Then: every reference follows the field to its new id; built-in tokens are untouched
+        val newId = imported.saveDataFields().single().id
+        imported.actions[1].config[READ_ALOUD_TEMPLATE_KEY] shouldBe "Paid {{field.$newId}} at {{title}}"
+        imported.actions[2].config[WEBHOOK_SELECTED_FIELDS_KEY] shouldBe "title,field.$newId"
+        imported.actions[2].config[WEBHOOK_TEMPLATE_KEY] shouldBe """{"amount":"{{field.$newId}}"}"""
     }
 
     @Test

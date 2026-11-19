@@ -216,9 +216,10 @@ private fun RuleWhenCard(rule: Rule, defaultCollapsed: Boolean) {
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
+            val fieldNames = rule.toSummary().fieldNames
             rule.conditions.forEach { condition ->
                 Text(
-                    text = condition.displayText(),
+                    text = condition.displayText(fieldNames),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
@@ -353,7 +354,7 @@ internal fun previewRule(): Rule = Rule(
             id = "c1",
             condition = MatchingCondition.TEXT_CONTENT,
             operator = MatchingOperator.CONTAINS,
-            value = "payment",
+            values = listOf("payment"),
         ),
     ),
     actions = persistentListOf(
@@ -363,7 +364,7 @@ internal fun previewRule(): Rule = Rule(
                 RuleField(
                     id = "f1",
                     name = "Amount",
-                    method = RuleField.ExtractionMethod.SmartAmountDetection,
+                    method = RuleField.ExtractionMethod.SmartAmountDetection(),
                     isRequired = true,
                 ),
             ),

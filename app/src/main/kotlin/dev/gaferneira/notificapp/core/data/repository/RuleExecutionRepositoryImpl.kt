@@ -66,6 +66,7 @@ internal class RuleExecutionRepositoryImpl @Inject constructor(
                     executionId = execution.id,
                     extractedData = extractedData,
                     fields = fields,
+                    referenceMillis = execution.createdAt,
                 )
                 if (fieldValues.isNotEmpty()) {
                     extractedFieldValueDao.insertAll(fieldValues)
@@ -116,6 +117,7 @@ internal class RuleExecutionRepositoryImpl @Inject constructor(
                         executionId = update.executionId,
                         extractedData = update.extractedData,
                         fields = update.fields,
+                        referenceMillis = update.referenceMillis,
                     )
                     if (values.isNotEmpty()) {
                         extractedFieldValueDao.insertAll(values)

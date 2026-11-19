@@ -2,7 +2,10 @@ package dev.gaferneira.notificapp.core.rulesharing
 
 import dev.gaferneira.notificapp.core.rulesharing.dto.RULE_EXPORT_SCHEMA_VERSION
 import dev.gaferneira.notificapp.core.rulesharing.dto.RuleExportDto
+import dev.gaferneira.notificapp.core.rulesharing.dto.extractionMethodFallbackModule
 import dev.gaferneira.notificapp.domain.model.Rule
+import dev.gaferneira.notificapp.domain.model.remapFieldIds
+import dev.gaferneira.notificapp.domain.model.remapFieldReferences
 import dev.gaferneira.notificapp.domain.model.withId
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.SerializationException
@@ -22,6 +25,7 @@ object RuleJsonCodec {
         ignoreUnknownKeys = true
         encodeDefaults = true
         prettyPrint = true
+        serializersModule = extractionMethodFallbackModule
     }
 
     /**
@@ -59,15 +63,17 @@ object RuleJsonCodec {
      */
     fun Rule.withFreshIdentityForImport(): Rule {
         val now = System.currentTimeMillis()
+        val fieldIds = actions.flatMap { it.fields }.associate { it.id to UUID.randomUUID().toString() }
         return copy(
             id = UUID.randomUUID().toString(),
             isActive = true,
             isDryRun = true,
-            conditions = conditions.map { it.withId(UUID.randomUUID().toString()) }.toImmutableList(),
+            // Fields are re-id'd too, so conditions on extracted values and field tokens in action configs follow them
+            conditions = conditions.map { it.remapFieldIds(fieldIds).withId(UUID.randomUUID().toString()) }.toImmutableList(),
             actions = actions.map { action ->
-                action.copy(
+                action.remapFieldReferences(fieldIds).copy(
                     id = UUID.randomUUID().toString(),
-                    fields = action.fields.map { it.copy(id = UUID.randomUUID().toString()) }.toImmutableList(),
+                    fields = action.fields.map { it.copy(id = fieldIds.getValue(it.id)) }.toImmutableList(),
                 )
             }.toImmutableList(),
             createdAt = now,

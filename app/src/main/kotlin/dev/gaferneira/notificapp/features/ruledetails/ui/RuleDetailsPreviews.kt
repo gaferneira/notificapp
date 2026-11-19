@@ -30,7 +30,7 @@ private fun condition(id: String, value: String) = RuleCondition.ContentMatchCon
     id = id,
     condition = MatchingCondition.TEXT_CONTENT,
     operator = MatchingOperator.CONTAINS,
-    value = value,
+    values = listOf(value),
 )
 
 private fun shortRule() = Rule(

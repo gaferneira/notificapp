@@ -21,7 +21,7 @@ object ExtractDataContract {
      */
     sealed class PreviewResult {
         data class Success(val value: String) : PreviewResult()
-        data class Failure(val reason: String) : PreviewResult()
+        data class Failure(val reason: UiText) : PreviewResult()
     }
 
     /**
@@ -71,7 +71,10 @@ object ExtractDataContract {
         data class Init(
             val initialFields: ImmutableList<RuleField>,
             val isEditingAction: Boolean,
+            /** Entry sample notification content; null when opened to edit a rule */
             val sampleText: String?,
+            /** Entry sample notification title (only used when there is a sample) */
+            val sampleTitle: String? = null,
         ) : UiEvent()
 
         /** Auto-generate extraction fields from the sample notification text */

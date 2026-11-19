@@ -39,11 +39,24 @@ Every exported file is a single JSON object:
 ## `conditions[]` — `RuleCondition`
 
 ```json
-{ "type": "content_match", "id": "...", "condition": "text_content", "operator": "contains", "value": "Total" }
+{ "type": "content_match", "id": "...", "condition": "text_content", "operator": "contains", "values": ["Total"] }
 ```
 
-`condition` is one of: `text_content`, `title`, `app_name`, `package_name`, `raw_content`.
-`operator` is one of: `contains`, `starts_with`, `ends_with`, `equals`, `regex_match`, `not_contains`.
+`condition` is one of: `text_content`, `title`, `app_name`, `package_name`, `title_or_content`. `title_or_content` is satisfied when the operator holds for the title or for the content (each evaluated on its own, so a phrase split across them never matches; with `negate` it means "neither title nor content"). The retired `raw_content` value still imports as `title_or_content`.
+`operator` is one of: `contains`, `contains_word`, `starts_with`, `ends_with`, `equals`, `regex_match`. `contains_word` is a whole-word match: the value (matched literally) may not be glued to a letter, digit or combining mark on either side, so `pin` matches "Your PIN is 1234" but not "pinned"; multi-word values such as `verification code` work.
+`negate` (optional, default `false`) inverts the result ("does not contain", "does not equal", ...). A missing title/content counts as empty text, so a negated condition on it matches. The retired `not_contains` operator still imports: it becomes `contains` with `negate: true`.
+`values` is a non-empty array of texts: the condition holds when ANY of them satisfies the operator (with `negate`: when NONE does), for every operator including `regex_match`. The older single `"value": "x"` form still imports as `"values": ["x"]` (and is never written). A `content_match` with no values or a blank entry, or a `regex_match` with an entry that is not a valid regular expression (or that uses lookarounds/backreferences, see below), fails the import (the whole rule is rejected with a clear message), including inside nested groups.
+**Regex dialect.** Every user regex (`regex_match` values and the `regex` extraction method) is [RE2 syntax](https://github.com/google/re2/wiki/Syntax), run on RE2/J in time linear in the text (ADR 016). Lookarounds (`(?=`, `(?!`, `(?<=`, `(?<!`), backreferences (`\\1`) and possessive/atomic groups are not supported and are rejected on import with a dedicated message; capture groups, non-capturing groups, `(?i)`, `\\p{L}` and lazy quantifiers work.
+
+`ignoreCase` (optional, default `true`) makes the comparison case-insensitive for every operator, including `regex_match`; `false` is exact-case. Before matching, both the notification text and non-regex values are normalized (Unicode NFC; NBSP and narrow NBSP become a plain space) and each value is trimmed; the stored `values` are never rewritten.
+
+### `extracted_value` — conditions on extracted values
+
+```json
+{ "type": "extracted_value", "id": "...", "fieldId": "<id of a save_data field>", "comparator": "greater_than", "value": "500", "negate": false }
+```
+
+Compares a value this same rule extracts (its `save_data` fields). `comparator` is one of `greater_than`, `greater_or_equal`, `less_than`, `less_or_equal`, `equals` (NUMBER/CURRENCY: plain number with `.` as decimal point), `is_today`, `before`, `after`, `on` (DATE: `value` is an ISO `yyyy-MM-dd` date; `is_today` takes none), `contains`, `equals` (STRING, ignoring case), `is_true`, `is_false` (BOOLEAN) and `is_present` (any type: the extraction succeeded). A field whose extraction failed makes the condition false, `negate` included. Import rejects (typed failure) a `fieldId` that is not a field of the rule's `save_data` action, a comparator that does not fit the field's type, or a `value` that does not parse; `fieldId`s follow the field ids that import regenerates.
 
 ### `group` — nested condition groups
 
@@ -53,7 +66,7 @@ Every exported file is a single JSON object:
   "id": "...",
   "combinator": "ANY",
   "children": [
-    { "type": "content_match", "id": "...", "condition": "text_content", "operator": "contains", "value": "Total" },
+    { "type": "content_match", "id": "...", "condition": "text_content", "operator": "contains", "values": ["Total"] },
     { "type": "day_of_week", "id": "...", "days": ["SATURDAY", "SUNDAY"] }
   ]
 }
@@ -88,7 +101,8 @@ A `group` condition nests its own `children` array (any mix of `content_match`, 
   "fieldType": "currency",
   "isRequired": false,
   "method": { "type": "text_after_keyword", "keyword": "Total: ", "maxLength": null },
-  "unit": "SEK"
+  "unit": "SEK",
+  "source": "content"
 }
 ```
 
@@ -96,21 +110,32 @@ A `group` condition nests its own `children` array (any mix of `content_match`, 
 
 `unit` (optional, default `null`) is the field's default unit: an ISO 4217 code for `currency` (uppercased on import), free-form text for `number` (e.g. `km`, `GB`, `%`). It is used when the extracted text carries no unambiguous unit (an unambiguous currency symbol such as `€` always wins; `$` and `kr` are ambiguous). Other field types ignore it. Added without a `schemaVersion` bump while the app is pre-release.
 
+`source` (optional, default `"content"`) selects the text the `method` runs on: `title` (the notification title), `content` (the body) or `title_and_content` (title on line 1, body below, blank parts omitted). Unknown or absent values import as `content`. Also added without a `schemaVersion` bump while pre-release.
+
 `method` is a tagged union on its `type` field — one of:
 
 | `type`                 | Extra fields               |
 |------------------------|----------------------------|
-| `fixed_position`       | `startIndex`, `endIndex`   |
-| `text_between_anchors` | `startAnchor`, `endAnchor` |
+| `text_between_anchors` | `startAnchor`, `endAnchor`, `ignoreCase?` |
 | `regex`                | `pattern`, `captureGroup`  |
-| `text_after_keyword`   | `keyword`, `maxLength?`    |
-| `text_before_keyword`  | `keyword`                  |
+| `text_after_keyword`   | `keyword`, `maxLength?`, `ignoreCase?` |
+| `text_before_keyword`  | `keyword`, `ignoreCase?`   |
 | `line_extraction`      | `lineNumber`               |
 | `split_by_delimiter`   | `delimiter`, `takeIndex`   |
-| `json_path`            | `path`                     |
-| `smart_amount`         | (none)                     |
-| `smart_date`           | (none)                     |
+| `contains_text`        | `terms`, `ignoreCase?`     |
+| `smart_amount`         | `occurrence?`              |
+| `smart_date`           | `occurrence?`              |
+| `smart_number`         | `occurrence?`              |
+| `smart_time`           | `occurrence?`              |
 | `smart_code`           | (none)                     |
+
+**Occurrence.** `smart_amount`, `smart_date`, `smart_number` and `smart_time` take an optional integer `occurrence`: absent or `null` is Auto (the default heuristic), `N >= 1` the Nth candidate in text order, `-1` the last. Files exported before the option existed decode as Auto. An out-of-range value extracts nothing.
+
+**Unsupported methods.** The `fixed_position` and `json_path` methods were removed (they could not be made to behave the same in the editor preview and at runtime, and `json_path` never matched real notification text). Any `method.type` this version does not recognize - those two, or a type from a newer app - makes the importer drop *that field only* (logged, not fatal); the rest of the rule imports normally. The same applies to rows already stored in the database: a field whose stored method cannot be decoded is skipped when the rule loads. Re-add such a field with another method (e.g. Text between anchors or Regex) after importing.
+
+`ignoreCase` (optional, default `true`) on `text_between_anchors`, `text_after_keyword` and `text_before_keyword` makes anchor/keyword matching case-insensitive; `false` matches exactly. Positions are always reported against the original text.
+
+`contains_text` yields `"true"` when any non-blank entry of `terms` occurs in the text and `"false"` otherwise (meant for `boolean` fields). `ignoreCase` is optional and defaults to `true`.
 
 ## Full example
 
@@ -133,7 +158,7 @@ A rule that extracts a payment amount from bank notifications and saves it, expo
       { "packageName": "com.bank.example", "name": "Example Bank" }
     ],
     "conditions": [
-      { "id": "c1", "condition": "text_content", "operator": "contains", "value": "Payment received" }
+      { "id": "c1", "condition": "text_content", "operator": "contains", "values": ["Payment received"] }
     ],
     "actions": [
       {

@@ -319,7 +319,7 @@ class RuleEditorViewModelTest {
             state.sampleNotification shouldBe notification
             state.rule.targetApps shouldBe listOf(notification.app)
             state.rule.isIncludeMode shouldBe true
-            state.rule.triggers.single().shouldBeInstanceOf<RuleCondition.ContentMatchCondition>().value shouldBe "Test Title"
+            state.rule.triggers.single().shouldBeInstanceOf<RuleCondition.ContentMatchCondition>().values shouldBe listOf("Test Title")
             state.hasUnsavedChanges shouldBe false
         }
 
@@ -790,7 +790,7 @@ class RuleEditorViewModelTest {
             viewModel.initialize()
             viewModel.uiState.value.showDeleteRawContentToggle shouldBe false
 
-            viewModel.onEvent(UiEvent.OnExtractDataCommitted(persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection))))
+            viewModel.onEvent(UiEvent.OnExtractDataCommitted(persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection()))))
             viewModel.uiState.value.showDeleteRawContentToggle shouldBe true
 
             val actionId = viewModel.uiState.value.rule.actions.first { it.type == ActionType.SAVE_DATA }.id
@@ -1128,7 +1128,7 @@ class RuleEditorViewModelTest {
         @Test
         fun `editing an Extract data action opens the extract sheet in edit mode`() {
             // Given: an existing SAVE_DATA action
-            viewModel.onEvent(UiEvent.OnExtractDataCommitted(persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection))))
+            viewModel.onEvent(UiEvent.OnExtractDataCommitted(persistentListOf(createTestField(method = ExtractionMethod.SmartAmountDetection()))))
             val saveId = viewModel.uiState.value.rule.actions.single { it.type == ActionType.SAVE_DATA }.id
 
             // When: editing it
@@ -1294,8 +1294,8 @@ class RuleEditorViewModelTest {
         fun `committing extract data adds a SAVE_DATA action and sets the fields`() {
             // Given: a rule with no actions
             val fields = persistentListOf(
-                createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection),
-                createTestField(id = "f2", method = ExtractionMethod.SmartDateDetection),
+                createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection()),
+                createTestField(id = "f2", method = ExtractionMethod.SmartDateDetection()),
             )
 
             // When: committing the extract-data draft
@@ -1313,11 +1313,11 @@ class RuleEditorViewModelTest {
         @Test
         fun `committing extract data again replaces the fields without duplicating the action`() {
             // Given: an already-committed extract-data action
-            viewModel.onEvent(UiEvent.OnExtractDataCommitted(persistentListOf(createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection))))
+            viewModel.onEvent(UiEvent.OnExtractDataCommitted(persistentListOf(createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection()))))
             val saveId = viewModel.uiState.value.rule.actions.single().id
 
             // When: committing a different set of fields (edit flow)
-            val updated = persistentListOf(createTestField(id = "f2", method = ExtractionMethod.SmartDateDetection))
+            val updated = persistentListOf(createTestField(id = "f2", method = ExtractionMethod.SmartDateDetection()))
             viewModel.onEvent(UiEvent.OnExtractDataCommitted(updated))
 
             // Then: the same single SAVE_DATA action remains and the fields are replaced
@@ -1372,7 +1372,7 @@ class RuleEditorViewModelTest {
         @Test
         fun `test against history filters candidates to the rule's target apps`() = runTest(testDispatcher) {
             // Given: a draft rule that always matches, scoped to a single target app
-            viewModel.onEvent(UiEvent.OnConditionSaved(createTestCondition()))
+            viewModel.onEvent(UiEvent.OnConditionSaved(createTestCondition(value = "Test")))
             viewModel.onEvent(UiEvent.OnAppsSelected(persistentListOf(AppInfo("com.a", "App A"))))
 
             val fromTargetApp = createTestNotification(id = "n1", packageName = "com.a")
@@ -1393,7 +1393,7 @@ class RuleEditorViewModelTest {
         @Test
         fun `test against history passes exclude mode to the repository`() = runTest(testDispatcher) {
             // Given: a draft rule in exclude mode with one excluded app
-            viewModel.onEvent(UiEvent.OnConditionSaved(createTestCondition()))
+            viewModel.onEvent(UiEvent.OnConditionSaved(createTestCondition(value = "Test")))
             viewModel.onEvent(UiEvent.OnAppsSelected(persistentListOf(AppInfo("com.a", "App A"))))
             viewModel.onEvent(UiEvent.OnAppScopeModeChanged(false))
 
@@ -1489,6 +1489,28 @@ class RuleEditorViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
             coVerify(exactly = 0) { ruleRepository.saveRule(any()) }
+        }
+
+        @Test
+        fun `a brand-new rule hides the needs attention card until a save attempt is blocked`() = runTest(testDispatcher) {
+            // Given: a blank draft that has blocking issues
+            viewModel.uiState.value.blockingIssues.isNotEmpty() shouldBe true
+
+            // Then: nothing is listed in the card yet (inline hints are separate)
+            viewModel.uiState.value.showAttentionCard shouldBe false
+            viewModel.uiState.value.attentionIssues shouldBe emptyList()
+            viewModel.uiState.value.attentionEarlierStepIssues shouldBe emptyList()
+
+            // When: the user taps Save and it is blocked
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnSaveClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            // Then: the card now lists the blocking issues
+            viewModel.uiState.value.showAttentionCard shouldBe true
+            viewModel.uiState.value.attentionIssues shouldBe viewModel.uiState.value.blockingIssues
         }
 
         @Test
@@ -1840,7 +1862,7 @@ class RuleEditorViewModelTest {
             state.rule.isIncludeMode shouldBe true
             val condition = state.rule.triggers.single().shouldBeInstanceOf<RuleCondition.ContentMatchCondition>()
             condition.condition shouldBe MatchingCondition.TITLE
-            condition.value shouldBe "Order shipped"
+            condition.values shouldBe listOf("Order shipped")
             state.showPrefillHint shouldBe true
             state.sampleNotification shouldBe notification
         }
@@ -1853,8 +1875,8 @@ class RuleEditorViewModelTest {
             viewModel.initialize(notificationId = notification.id)
 
             val condition = viewModel.uiState.value.rule.triggers.single().shouldBeInstanceOf<RuleCondition.ContentMatchCondition>()
-            condition.condition shouldBe MatchingCondition.TEXT_CONTENT
-            condition.value shouldBe "First line"
+            condition.condition shouldBe MatchingCondition.TITLE_OR_CONTENT
+            condition.values shouldBe listOf("First line")
         }
 
         @Test

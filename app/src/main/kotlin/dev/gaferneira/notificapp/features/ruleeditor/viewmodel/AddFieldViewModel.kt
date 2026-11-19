@@ -5,9 +5,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
+import dev.gaferneira.notificapp.core.extraction.ExtractionProposer
 import dev.gaferneira.notificapp.core.extraction.FieldExtractor
+import dev.gaferneira.notificapp.core.extraction.UserRegex
+import dev.gaferneira.notificapp.core.extraction.extractionText
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
+import dev.gaferneira.notificapp.core.ui.text.toUiText
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
@@ -40,10 +45,11 @@ class AddFieldViewModel @Inject constructor(
                 setState { copy(fieldType = event.type, typeTouched = true) }
                 previewExtraction()
             }
+            is UiEvent.OnSourceChange -> updateSource(event.source)
             is UiEvent.OnUnitChange -> setState { copy(unit = event.unit) }
             is UiEvent.OnMethodTypeChange -> updateMethodType(event.type)
-            is UiEvent.OnStartIndexChange -> updateStartIndex(event.index)
-            is UiEvent.OnEndIndexChange -> updateEndIndex(event.index)
+            is UiEvent.OnSampleTokenSelected -> selectToken(event.token)
+            is UiEvent.OnProposalSelected -> uiState.value.proposals.getOrNull(event.index)?.let(::applyProposal)
             is UiEvent.OnStartAnchorChange -> updateStartAnchor(event.anchor)
             is UiEvent.OnEndAnchorChange -> updateEndAnchor(event.anchor)
             is UiEvent.OnRegexPatternChange -> updateRegexPattern(event.pattern)
@@ -51,10 +57,21 @@ class AddFieldViewModel @Inject constructor(
             is UiEvent.OnAfterKeywordChange -> updateAfterKeyword(event.keyword)
             is UiEvent.OnAfterKeywordMaxLengthChange -> updateAfterKeywordMaxLength(event.maxLength)
             is UiEvent.OnBeforeKeywordChange -> updateBeforeKeyword(event.keyword)
+            is UiEvent.OnContainsTermsChange -> {
+                setState { copy(containsTerms = event.terms, validationErrors = validationErrors - "containsTerms") }
+                previewExtraction()
+            }
+            is UiEvent.OnIgnoreCaseChange -> {
+                setState { copy(ignoreCase = event.ignoreCase) }
+                previewExtraction()
+            }
+            is UiEvent.OnOccurrenceChange -> {
+                setState { copy(occurrence = event.occurrence) }
+                previewExtraction()
+            }
             is UiEvent.OnLineNumberChange -> updateLineNumber(event.line)
             is UiEvent.OnDelimiterChange -> updateDelimiter(event.delimiter)
             is UiEvent.OnTakeIndexChange -> updateTakeIndex(event.index)
-            is UiEvent.OnJsonPathChange -> updateJsonPath(event.path)
             is UiEvent.OnPreviewClicked -> previewExtraction()
             is UiEvent.OnSaveClicked -> saveField()
             is UiEvent.OnCancelClicked -> {
@@ -62,10 +79,26 @@ class AddFieldViewModel @Inject constructor(
             }
             is UiEvent.OnDismissError -> dismissError()
         }
+        refreshCandidateCount()
+    }
+
+    /** Re-counts the smart detector's candidates in the sample, so the "Which one" chips can be limited to what exists. */
+    private fun refreshCandidateCount() {
+        val state = uiState.value
+        val count = if (state.supportsOccurrence && state.sampleText.isNotEmpty()) {
+            FieldExtractor.candidateCount(state.sampleText, state.extractionMethod)
+        } else {
+            null
+        }
+        if (count != state.occurrenceCandidateCount) setState { copy(occurrenceCandidateCount = count) }
     }
 
     private fun initialize(field: RuleField?, notification: Notification?) {
-        val sampleText = notification?.content ?: ""
+        val source = field?.source ?: ExtractionSource.CONTENT
+        val sampleTitle = notification?.title
+        val sampleContent = notification?.content
+        // Same function the runtime uses, so the preview sees exactly what a real run sees.
+        val sampleText = extractionText(sampleTitle, sampleContent, source)
 
         if (field != null) {
             // Populate from existing field
@@ -75,19 +108,19 @@ class AddFieldViewModel @Inject constructor(
                     fieldId = field.id,
                     fieldName = field.name,
                     fieldType = field.fieldType,
-                    typeTouched = true,
+                    // "Touched" is per sheet session: editing alone must not pin the type, or a
+                    // field stuck on Text could never follow a newly chosen smart method.
+                    typeTouched = false,
+                    source = source,
+                    sampleTitle = sampleTitle,
+                    sampleContent = sampleContent,
                     unit = field.defaultUnit.orEmpty(),
                     selectedMethodType = methodType,
                     sampleText = sampleText,
+                    sampleTokens = sampleTokens(sampleText),
+                    selectedToken = null,
+                    proposals = emptyList(),
                     // Populate method-specific fields based on type
-                    fixedStartIndex = when (val m = field.method) {
-                        is ExtractionMethod.FixedPosition -> m.startIndex
-                        else -> 0
-                    },
-                    fixedEndIndex = when (val m = field.method) {
-                        is ExtractionMethod.FixedPosition -> m.endIndex
-                        else -> sampleText.length.coerceAtMost(50)
-                    },
                     startAnchor = when (val m = field.method) {
                         is ExtractionMethod.TextBetweenAnchors -> m.startAnchor
                         else -> ""
@@ -116,6 +149,21 @@ class AddFieldViewModel @Inject constructor(
                         is ExtractionMethod.TextBeforeKeyword -> m.keyword
                         else -> ""
                     },
+                    containsTerms = (field.method as? ExtractionMethod.ContainsText)?.terms?.joinToString(", ").orEmpty(),
+                    ignoreCase = when (val m = field.method) {
+                        is ExtractionMethod.ContainsText -> m.ignoreCase
+                        is ExtractionMethod.TextBetweenAnchors -> m.ignoreCase
+                        is ExtractionMethod.TextAfterKeyword -> m.ignoreCase
+                        is ExtractionMethod.TextBeforeKeyword -> m.ignoreCase
+                        else -> true
+                    },
+                    occurrence = when (val m = field.method) {
+                        is ExtractionMethod.SmartAmountDetection -> m.occurrence
+                        is ExtractionMethod.SmartDateDetection -> m.occurrence
+                        is ExtractionMethod.SmartNumberDetection -> m.occurrence
+                        is ExtractionMethod.SmartTimeDetection -> m.occurrence
+                        else -> null
+                    },
                     lineNumber = when (val m = field.method) {
                         is ExtractionMethod.LineExtraction -> m.lineNumber
                         else -> 1
@@ -127,10 +175,6 @@ class AddFieldViewModel @Inject constructor(
                     takeIndex = when (val m = field.method) {
                         is ExtractionMethod.SplitByDelimiter -> m.takeIndex
                         else -> 0
-                    },
-                    jsonPath = when (val m = field.method) {
-                        is ExtractionMethod.JsonPath -> m.path
-                        else -> ""
                     },
                     // Clear any previous errors and preview
                     validationErrors = emptyMap(),
@@ -145,11 +189,15 @@ class AddFieldViewModel @Inject constructor(
                     fieldName = "",
                     fieldType = RuleField.FieldType.STRING,
                     typeTouched = false,
+                    source = source,
+                    sampleTitle = sampleTitle,
+                    sampleContent = sampleContent,
                     unit = "",
                     selectedMethodType = AddFieldContract.MethodType.TEXT_BETWEEN_ANCHORS,
                     sampleText = sampleText,
-                    fixedStartIndex = 0,
-                    fixedEndIndex = sampleText.length.coerceAtMost(50),
+                    sampleTokens = sampleTokens(sampleText),
+                    selectedToken = null,
+                    proposals = emptyList(),
                     startAnchor = "",
                     endAnchor = "",
                     regexPattern = "",
@@ -157,10 +205,12 @@ class AddFieldViewModel @Inject constructor(
                     afterKeyword = "",
                     afterKeywordMaxLength = null,
                     beforeKeyword = "",
+                    containsTerms = "",
+                    ignoreCase = true,
+                    occurrence = null,
                     lineNumber = 1,
                     delimiter = ",",
                     takeIndex = 0,
-                    jsonPath = "",
                     validationErrors = emptyMap(),
                     error = null,
                     previewResult = AddFieldContract.PreviewResult.None,
@@ -174,18 +224,20 @@ class AddFieldViewModel @Inject constructor(
         }
     }
 
-    private fun mapMethodToType(method: ExtractionMethod): AddFieldContract.MethodType = when (method) {
-        is ExtractionMethod.FixedPosition -> AddFieldContract.MethodType.FIXED_POSITION
-        is ExtractionMethod.TextBetweenAnchors -> AddFieldContract.MethodType.TEXT_BETWEEN_ANCHORS
-        is ExtractionMethod.RegexPattern -> AddFieldContract.MethodType.REGEX
-        is ExtractionMethod.TextAfterKeyword -> AddFieldContract.MethodType.TEXT_AFTER_KEYWORD
-        is ExtractionMethod.TextBeforeKeyword -> AddFieldContract.MethodType.TEXT_BEFORE_KEYWORD
-        is ExtractionMethod.LineExtraction -> AddFieldContract.MethodType.LINE_EXTRACTION
-        is ExtractionMethod.SplitByDelimiter -> AddFieldContract.MethodType.SPLIT_BY_DELIMITER
-        is ExtractionMethod.JsonPath -> AddFieldContract.MethodType.JSON_PATH
-        is ExtractionMethod.SmartAmountDetection -> AddFieldContract.MethodType.SMART_AMOUNT
-        is ExtractionMethod.SmartDateDetection -> AddFieldContract.MethodType.SMART_DATE
-        is ExtractionMethod.SmartCodeDetection -> AddFieldContract.MethodType.SMART_CODE
+    private fun mapMethodToType(method: ExtractionMethod): AddFieldContract.MethodType = AddFieldContract.MethodType.of(method)
+
+    private fun updateSource(source: ExtractionSource) {
+        setState {
+            val text = extractionText(sampleTitle, sampleContent, source)
+            copy(
+                source = source,
+                sampleText = text,
+                sampleTokens = sampleTokens(text),
+                selectedToken = null,
+                proposals = emptyList(),
+            )
+        }
+        previewExtraction()
     }
 
     private fun updateFieldName(name: String) {
@@ -201,30 +253,83 @@ class AddFieldViewModel @Inject constructor(
         setState {
             copy(
                 selectedMethodType = type,
-                // Until the user picks a type, follow the method: smart amount -> CURRENCY, smart date -> DATE
-                fieldType = if (typeTouched) fieldType else suggestedFieldType(type),
+                selectedToken = null,
+                proposals = emptyList(),
+                // Until the user picks a type in this session, follow the method (amount -> CURRENCY, date -> DATE, number -> NUMBER, contains -> BOOLEAN)
+                fieldType = if (typeTouched) fieldType else suggestedFieldType(type) ?: fieldType,
             )
         }
         // Auto-preview with new method
         previewExtraction()
     }
 
-    private fun suggestedFieldType(type: AddFieldContract.MethodType): RuleField.FieldType = when (type) {
-        AddFieldContract.MethodType.SMART_AMOUNT -> RuleField.FieldType.CURRENCY
-        AddFieldContract.MethodType.SMART_DATE -> RuleField.FieldType.DATE
-        else -> RuleField.FieldType.STRING
+    private fun sampleTokens(text: String): List<AddFieldContract.SampleToken> = ExtractionProposer.tokens(text).map {
+        AddFieldContract.SampleToken(
+            start = it.range.first,
+            end = it.range.last + 1,
+            text = it.text,
+            isDetected = it.kind != ExtractionProposer.TokenKind.WORD,
+        )
     }
 
-    private fun updateStartIndex(index: Int) {
-        setState { copy(fixedStartIndex = index.coerceAtLeast(0)) }
-        previewExtraction()
+    /** Tap-to-select: lists verified ways to extract [token] and applies the best one. */
+    private fun selectToken(token: AddFieldContract.SampleToken) {
+        val proposals = ExtractionProposer.propose(uiState.value.sampleText, token.start until token.end)
+            .map { AddFieldContract.MethodProposal(it.method, it.fieldType) }
+        setState { copy(selectedToken = token, proposals = proposals) }
+        proposals.firstOrNull()?.let(::applyProposal)
     }
 
-    private fun updateEndIndex(index: Int) {
+    private fun applyProposal(proposal: AddFieldContract.MethodProposal) {
         setState {
-            copy(fixedEndIndex = index.coerceAtLeast(fixedStartIndex))
+            withMethod(proposal.method).copy(
+                // The type follows the proposal until the user picks one in this session
+                fieldType = if (typeTouched) fieldType else proposal.fieldType,
+            )
         }
         previewExtraction()
+    }
+
+    /** Loads [method] into the method-specific parameters, resetting the others to their defaults. */
+    private fun UiState.withMethod(method: ExtractionMethod): UiState {
+        val base = copy(
+            selectedMethodType = mapMethodToType(method),
+            startAnchor = "",
+            endAnchor = "",
+            regexPattern = "",
+            captureGroup = 1,
+            afterKeyword = "",
+            afterKeywordMaxLength = null,
+            beforeKeyword = "",
+            containsTerms = "",
+            ignoreCase = true,
+            occurrence = null,
+            lineNumber = 1,
+            delimiter = ",",
+            takeIndex = 0,
+        )
+        return when (method) {
+            is ExtractionMethod.TextBetweenAnchors -> base.copy(startAnchor = method.startAnchor, endAnchor = method.endAnchor, ignoreCase = method.ignoreCase)
+            is ExtractionMethod.RegexPattern -> base.copy(regexPattern = method.pattern, captureGroup = method.captureGroup)
+            is ExtractionMethod.TextAfterKeyword -> base.copy(afterKeyword = method.keyword, afterKeywordMaxLength = method.maxLength, ignoreCase = method.ignoreCase)
+            is ExtractionMethod.TextBeforeKeyword -> base.copy(beforeKeyword = method.keyword, ignoreCase = method.ignoreCase)
+            is ExtractionMethod.LineExtraction -> base.copy(lineNumber = method.lineNumber)
+            is ExtractionMethod.SplitByDelimiter -> base.copy(delimiter = method.delimiter, takeIndex = method.takeIndex)
+            is ExtractionMethod.ContainsText -> base.copy(containsTerms = method.terms.joinToString(", "), ignoreCase = method.ignoreCase)
+            is ExtractionMethod.SmartAmountDetection -> base.copy(occurrence = method.occurrence)
+            is ExtractionMethod.SmartDateDetection -> base.copy(occurrence = method.occurrence)
+            is ExtractionMethod.SmartNumberDetection -> base.copy(occurrence = method.occurrence)
+            is ExtractionMethod.SmartTimeDetection -> base.copy(occurrence = method.occurrence)
+            is ExtractionMethod.SmartCodeDetection -> base
+        }
+    }
+
+    private fun suggestedFieldType(type: AddFieldContract.MethodType): RuleField.FieldType? = when (type) {
+        AddFieldContract.MethodType.SMART_AMOUNT -> RuleField.FieldType.CURRENCY
+        AddFieldContract.MethodType.SMART_DATE -> RuleField.FieldType.DATE
+        AddFieldContract.MethodType.SMART_NUMBER -> RuleField.FieldType.NUMBER
+        AddFieldContract.MethodType.CONTAINS_TEXT -> RuleField.FieldType.BOOLEAN
+        else -> null // time, code and manual methods leave the type as it is
     }
 
     private fun updateStartAnchor(anchor: String) {
@@ -277,11 +382,6 @@ class AddFieldViewModel @Inject constructor(
         previewExtraction()
     }
 
-    private fun updateJsonPath(path: String) {
-        setState { copy(jsonPath = path) }
-        previewExtraction()
-    }
-
     private fun previewExtraction() {
         val currentState = uiState.value
         if (currentState.sampleText.isEmpty() || !currentState.canPreview) {
@@ -304,7 +404,7 @@ class AddFieldViewModel @Inject constructor(
                             endIndex = result.endIndex,
                         )
                     is dev.gaferneira.notificapp.core.extraction.ExtractionResult.Failure ->
-                        AddFieldContract.PreviewResult.Failure(UiText.DynamicString(result.reason))
+                        AddFieldContract.PreviewResult.Failure(result.reason.toUiText())
                 }
 
                 setState {
@@ -349,6 +449,12 @@ class AddFieldViewModel @Inject constructor(
             AddFieldContract.MethodType.REGEX -> {
                 if (currentState.regexPattern.isBlank()) {
                     errors["regexPattern"] = UiText.StringResource(R.string.error_regex_pattern_required)
+                } else {
+                    when (UserRegex.validate(currentState.regexPattern)) {
+                        UserRegex.ValidationResult.Valid -> Unit
+                        UserRegex.ValidationResult.Unsupported -> errors["regexPattern"] = UiText.StringResource(R.string.regex_error_unsupported)
+                        is UserRegex.ValidationResult.Invalid -> errors["regexPattern"] = UiText.StringResource(R.string.matching_logic_error_regex_invalid)
+                    }
                 }
             }
             AddFieldContract.MethodType.TEXT_AFTER_KEYWORD -> {
@@ -361,9 +467,9 @@ class AddFieldViewModel @Inject constructor(
                     errors["beforeKeyword"] = UiText.StringResource(R.string.error_keyword_required)
                 }
             }
-            AddFieldContract.MethodType.JSON_PATH -> {
-                if (currentState.jsonPath.isBlank()) {
-                    errors["jsonPath"] = UiText.StringResource(R.string.error_json_path_required)
+            AddFieldContract.MethodType.CONTAINS_TEXT -> {
+                if (currentState.parsedTerms.isEmpty()) {
+                    errors["containsTerms"] = UiText.StringResource(R.string.error_terms_required)
                 }
             }
             else -> { /* No additional validation needed */ }
@@ -385,7 +491,7 @@ class AddFieldViewModel @Inject constructor(
         viewModelScope.launch {
             val testResult = withContext(defaultDispatcher) { FieldExtractor.extract(currentState.sampleText, field) }
             if (testResult is dev.gaferneira.notificapp.core.extraction.ExtractionResult.Failure) {
-                Timber.w("Field extraction test failed: ${testResult.reason}")
+                Timber.w("Field extraction test failed: ${testResult.message}")
             }
         }
     }

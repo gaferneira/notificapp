@@ -20,6 +20,7 @@ import androidx.room.PrimaryKey
  * @property methodConfig JSON `ExtractionMethodDto` payload (its `type` property discriminates the method)
  * @property isRequired Whether this field is required for a match
  * @property defaultUnit Default unit (ISO 4217 code for CURRENCY, free-form for NUMBER), `NULL` when unset
+ * @property source `ExtractionSource` name (TITLE, CONTENT, TITLE_AND_CONTENT) the field extracts from
  */
 @Entity(
     tableName = "rule_fields",
@@ -57,4 +58,7 @@ internal data class RuleFieldEntity(
 
     @ColumnInfo(name = "default_unit")
     val defaultUnit: String? = null,
+
+    @ColumnInfo(name = "source", defaultValue = "CONTENT")
+    val source: String = "CONTENT",
 )

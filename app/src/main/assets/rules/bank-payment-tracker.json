@@ -11,7 +11,7 @@
     "isIncludeMode": true,
     "conditionLogic": "ALL",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "text_content", "operator": "contains", "value": "paid" }
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["paid", "payment", "purchase"] }
     ],
     "actions": [
       {
@@ -20,15 +20,15 @@
         "isEnabled": true,
         "config": {},
         "fields": [
-          { "id": "field-1", "name": "Amount", "fieldType": "currency", "isRequired": false, "method": { "type": "smart_amount" } },
-          { "id": "field-2", "name": "Date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" } }
+          { "id": "field-1", "name": "Amount", "fieldType": "currency", "isRequired": false, "method": { "type": "smart_amount" }, "source": "title_and_content" },
+          { "id": "field-2", "name": "Date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" }, "source": "title_and_content" }
         ]
       },
       {
         "id": "action-2",
         "type": "read_aloud",
         "isEnabled": true,
-        "config": { "read_aloud_template": "Payment received: {{field.field-1}}" },
+        "config": { "read_aloud_template": "Payment: {{field.field-1}}" },
         "fields": []
       }
     ],

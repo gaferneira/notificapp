@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "rule": {
+    "id": "template-bill-due-today",
+    "name": "Bills due today",
+    "description": "Reads out bill reminders whose due date is today, and keeps the amount and due date of every bill reminder. Pick your billing apps in the next step.",
+    "category": "Reminders",
+    "isActive": true,
+    "isDryRun": false,
+    "targetApps": null,
+    "isIncludeMode": true,
+    "conditionLogic": "ALL",
+    "conditions": [
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["bill", "invoice", "payment"] },
+      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["due"] },
+      { "type": "extracted_value", "id": "cond-3", "fieldId": "field-2", "comparator": "is_today" }
+    ],
+    "actions": [
+      {
+        "id": "action-1",
+        "type": "save_data",
+        "isEnabled": true,
+        "config": {},
+        "fields": [
+          { "id": "field-1", "name": "Amount", "fieldType": "currency", "isRequired": false, "method": { "type": "smart_amount" }, "source": "title_and_content" },
+          { "id": "field-2", "name": "Due date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" }, "source": "title_and_content" }
+        ]
+      },
+      {
+        "id": "action-2",
+        "type": "read_aloud",
+        "isEnabled": true,
+        "config": { "read_aloud_template": "Bill due today: {{field.field-1}}" },
+        "fields": []
+      }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+}

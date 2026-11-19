@@ -13,6 +13,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import dagger.hilt.android.HiltAndroidApp
 import dev.gaferneira.notificapp.core.notification.action.WebhookRetrySweepWorker
+import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
@@ -41,6 +42,8 @@ class MyApplication :
 
     override fun onCreate() {
         super.onCreate()
+
+        if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
 
         setStrictModePolicy()
 

@@ -24,7 +24,7 @@ class ExtractedFieldValueMapperTest {
         id = fieldId,
         name = "Amount",
         fieldType = RuleField.FieldType.CURRENCY,
-        method = RuleField.ExtractionMethod.SmartAmountDetection,
+        method = RuleField.ExtractionMethod.SmartAmountDetection(),
     )
 
     private fun parseCurrency(raw: String): Double? = ExtractedFieldValueMapper
@@ -45,6 +45,23 @@ class ExtractedFieldValueMapperTest {
         entity.ruleFieldId shouldBe fieldId
         entity.fieldName shouldBe "Amount"
         entity.fieldType shouldBe "CURRENCY"
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "'1 234,56 €', 1234.56",
+        "'1\u00A0234,56 €', 1234.56",
+        "'1\u202F234,56 €', 1234.56",
+        "'12 345 678', 12345678.0",
+        "'CHF 1''250.50', 1250.5",
+        "'CHF 1\u2019250.50', 1250.5",
+        "'\u2212£3.20', -3.2",
+        "'Rs. 1,500.00', 1500.0",
+        "'2 items 45,00', 2.0",
+        "'12 3456', 12.0",
+    )
+    fun `CURRENCY parses space and apostrophe thousands and unicode minus`(raw: String, expected: Double) {
+        parseCurrency(raw) shouldBe expected
     }
 
     @ParameterizedTest
@@ -102,7 +119,7 @@ class ExtractedFieldValueMapperTest {
         id = fieldId,
         name = "Qty",
         fieldType = RuleField.FieldType.NUMBER,
-        method = RuleField.ExtractionMethod.SmartAmountDetection,
+        method = RuleField.ExtractionMethod.SmartAmountDetection(),
     )
 
     private fun parseNumber(raw: String): Double? = map(numberField, raw).valueNumber
@@ -119,9 +136,32 @@ class ExtractedFieldValueMapperTest {
         "'12,5', 12.5",
         "'-12.50', -12.5",
         "'temp -3', -3.0",
+        "'1,250 steps', 1250.0",
+        "'3,2 km', 3.2",
+        "'-4 \u00B0C', -4.0",
+        "'72%', 72.0",
     )
     fun `NUMBER parses locale-tolerant values embedded in text`(raw: String, expected: Double) {
         parseNumber(raw) shouldBe expected
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "'12.345 km', 12.345",
+        "'1.250 kg', 1.25",
+        "'1.5 L', 1.5",
+        "'8,432 steps', 8432.0",
+        "'1.250 steps', 1250.0",
+        "'1,250 steps', 1250.0",
+        "'3,2 km', 3.2",
+    )
+    fun `NUMBER with a measurement unit reads a single dot as decimal, counts as thousands`(raw: String, expected: Double) {
+        parseNumber(raw) shouldBe expected
+    }
+
+    @Test
+    fun `CURRENCY keeps the thousands heuristic for a single dot`() {
+        parseCurrency("EUR 1.234") shouldBe 1234.0
     }
 
     @Test
@@ -139,7 +179,7 @@ class ExtractedFieldValueMapperTest {
         id = fieldId,
         name = "When",
         fieldType = RuleField.FieldType.DATE,
-        method = RuleField.ExtractionMethod.SmartDateDetection,
+        method = RuleField.ExtractionMethod.SmartDateDetection(),
     )
 
     private fun epochDay(year: Int, month: Int, day: Int): Long = LocalDate.of(year, month, day).toEpochDay()
@@ -162,6 +202,84 @@ class ExtractedFieldValueMapperTest {
     )
     fun `DATE parses detected formats to an epoch day`(raw: String) {
         parseDate(raw) shouldBe epochDay(2024, 1, 15)
+    }
+
+    private fun dateWithReference(raw: String, reference: LocalDate): Long? = ExtractedFieldValueMapper
+        .fromExtractedData(
+            "exec-1",
+            mapOf(fieldId to raw),
+            listOf(dateField),
+            utc,
+            referenceMillis = reference.atStartOfDay(utc).toInstant().toEpochMilli(),
+        )
+        .single().valueEpochDay
+
+    @Test
+    fun `DATE parses Spanish month names`() {
+        val ref = LocalDate.of(2025, 1, 1)
+        dateWithReference("12 de marzo de 2025", ref) shouldBe epochDay(2025, 3, 12)
+        dateWithReference("12 mar 2025", ref) shouldBe epochDay(2025, 3, 12)
+        dateWithReference("marzo 12, 2025", ref) shouldBe epochDay(2025, 3, 12)
+        dateWithReference("5 de septiembre de 2024", ref) shouldBe epochDay(2024, 9, 5)
+        dateWithReference("5 sept 2024", ref) shouldBe epochDay(2024, 9, 5)
+        dateWithReference("1 de enero de 2024", ref) shouldBe epochDay(2024, 1, 1)
+    }
+
+    @Test
+    fun `DATE yearless picks the year closest to the reference date`() {
+        dateWithReference("Jan 3", LocalDate.of(2026, 12, 28)) shouldBe epochDay(2027, 1, 3)
+        dateWithReference("Nov 18", LocalDate.of(2026, 11, 19)) shouldBe epochDay(2026, 11, 18)
+        dateWithReference("Dec 30", LocalDate.of(2027, 1, 2)) shouldBe epochDay(2026, 12, 30)
+        dateWithReference("18 Nov", LocalDate.of(2026, 11, 19)) shouldBe epochDay(2026, 11, 18)
+        dateWithReference("12 de marzo", LocalDate.of(2026, 2, 20)) shouldBe epochDay(2026, 3, 12)
+    }
+
+    @Test
+    fun `DATE resolves relative day words from the reference date`() {
+        val ref = LocalDate.of(2026, 11, 19) // Thursday
+        dateWithReference("today", ref) shouldBe epochDay(2026, 11, 19)
+        dateWithReference("Tonight", ref) shouldBe epochDay(2026, 11, 19)
+        dateWithReference("hoy", ref) shouldBe epochDay(2026, 11, 19)
+        dateWithReference("tomorrow", ref) shouldBe epochDay(2026, 11, 20)
+        dateWithReference("mañana", ref) shouldBe epochDay(2026, 11, 20)
+        dateWithReference("manana", ref) shouldBe epochDay(2026, 11, 20)
+        dateWithReference("yesterday", ref) shouldBe epochDay(2026, 11, 18)
+        dateWithReference("ayer", ref) shouldBe epochDay(2026, 11, 18)
+        dateWithReference("pasado mañana", ref) shouldBe epochDay(2026, 11, 21)
+    }
+
+    @Test
+    fun `DATE relative words cross month and year boundaries`() {
+        dateWithReference("tomorrow", LocalDate.of(2026, 12, 31)) shouldBe epochDay(2027, 1, 1)
+        dateWithReference("yesterday", LocalDate.of(2026, 3, 1)) shouldBe epochDay(2026, 2, 28)
+    }
+
+    @Test
+    fun `DATE weekday resolves to the next occurrence on or after the reference day`() {
+        val thursday = LocalDate.of(2026, 11, 19)
+        dateWithReference("Thursday", thursday) shouldBe epochDay(2026, 11, 19)
+        dateWithReference("Friday", thursday) shouldBe epochDay(2026, 11, 20)
+        dateWithReference("Monday", thursday) shouldBe epochDay(2026, 11, 23)
+        dateWithReference("viernes", thursday) shouldBe epochDay(2026, 11, 20)
+        dateWithReference("miércoles", thursday) shouldBe epochDay(2026, 11, 25)
+        dateWithReference("sabado", thursday) shouldBe epochDay(2026, 11, 21)
+        dateWithReference("domingo", LocalDate.of(2026, 12, 29)) shouldBe epochDay(2027, 1, 3)
+    }
+
+    @Test
+    fun `DATE relative word keeps the text as written`() {
+        map(dateField, "Tomorrow").valueText shouldBe "Tomorrow"
+    }
+
+    @Test
+    fun `DATE yearless Feb 29 resolves only to a leap year`() {
+        dateWithReference("Feb 29", LocalDate.of(2027, 12, 1)) shouldBe epochDay(2028, 2, 29)
+        dateWithReference("Feb 29", LocalDate.of(2026, 6, 1)) shouldBe null
+    }
+
+    @Test
+    fun `DATE with a year and an impossible day does not crash`() {
+        dateWithReference("Feb 30, 2024", LocalDate.of(2024, 1, 1)) shouldBe null
     }
 
     @Test
@@ -211,7 +329,7 @@ class ExtractedFieldValueMapperTest {
         .fromExtractedData(
             executionId = "exec-1",
             extractedData = mapOf(fieldId to raw),
-            fields = listOf(createTestField(id = fieldId, fieldType = type, method = RuleField.ExtractionMethod.SmartAmountDetection, defaultUnit = default)),
+            fields = listOf(createTestField(id = fieldId, fieldType = type, method = RuleField.ExtractionMethod.SmartAmountDetection(), defaultUnit = default)),
         )
         .single()
         .valueUnit
@@ -237,5 +355,11 @@ class ExtractedFieldValueMapperTest {
     fun `stored unit - NUMBER uses the default and TEXT stores none`() {
         unitOf(RuleField.FieldType.NUMBER, "km", "12") shouldBe "km"
         unitOf(RuleField.FieldType.STRING, "km", "12") shouldBe null
+    }
+
+    @Test
+    fun `stored unit - NUMBER prefers the unit found in the value over the default`() {
+        unitOf(RuleField.FieldType.NUMBER, "km", "4.5 GB") shouldBe "GB"
+        unitOf(RuleField.FieldType.NUMBER, null, "-4 \u00BAC") shouldBe "\u00B0C"
     }
 }

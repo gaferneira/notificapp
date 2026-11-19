@@ -75,6 +75,98 @@ The `SAVE_DATA` action SHALL be presented as "Extract data". Its configuration s
 - **WHEN** the user adds, edits, removes, or auto-generates fields inside the open Extract-data sheet
 - **THEN** the rule's committed fields and its list of actions are unchanged until the user confirms the sheet
 
+The Extract data sheet SHALL show a single short description and a labeled "Suggest fields" button next to "Add field" (shown when a sample notification exists; otherwise the browse-history picker takes its place). The control SHALL run the smart detectors on the effective sample (content first, title as fallback) and propose a localized-name field for each detected amount (currency marker required), date, time, code, and quantity (unit required, not overlapping the amount). It SHALL append only suggestions whose extraction method is not already in the draft, SHALL NOT remove or replace existing fields, and SHALL show a "nothing to suggest" error when no new suggestion exists.
+
+#### Scenario: Suggest fields keeps the user's fields
+- **WHEN** the draft already has a smart-amount field and the user taps suggest on a sample containing an amount and a date
+- **THEN** the existing field is unchanged and only a Date field is appended
+
+### Requirement: Each extraction field chooses its source
+The Add/Edit field sheet SHALL always show an "Extract from" chip picker with Title, Content and Title and content (default Content; preselected from the field when editing). The sample text, live preview and highlighting SHALL use the same text the runtime extracts from (`extractionText(title, content, source)`); the Extract-data sheet's per-field previews SHALL use each field's own source against the sample notification (entry sample or history override), and never fall back to the raw content.
+
+#### Scenario: Changing the source updates the preview
+- **WHEN** the user switches a field's source in the Add/Edit field sheet
+- **THEN** the sample text and preview are recomputed from the chosen part of the sample notification
+
+### Requirement: Extraction methods are grouped as Automatic and Manual
+The Add/Edit field sheet's Method dropdown SHALL show two headed groups: "Automatic" (Smart amount, Smart date, Smart time, Smart number, Smart code, Contains text) first, then "Manual" (Text between anchors, Text after keyword, Text before keyword, Line extraction, Split by delimiter, Regex). Group headers SHALL NOT be selectable and SHALL be exposed to accessibility as headings. A new field keeps its previous default method until the user taps a value in the sample.
+
+### Requirement: The user picks a value by tapping it in the sample
+When the sample text is not empty, the Add/Edit field sheet SHALL show it above the Method dropdown with the hint "Tap the value you want to extract". The sample SHALL be split into non-overlapping tokens (`ExtractionProposer.tokens`): every smart-detector candidate (currency amount with its marker, date including relative words, time, number with unit, code) as one token, plus the remaining words; detector spans win over the words inside them. Tapping a token SHALL apply the best proposal for it (`ExtractionProposer.propose`) to the method and its configuration, and set the field type to the proposal's suggested type unless the user picked a type in this session; it SHALL NOT otherwise change the name or unit. Every proposal SHALL, run through `FieldExtractor.extract` on the sample, return exactly the tapped text at exactly that position (proposals that do not are discarded). Proposals are ordered: the smart detector whose candidate equals the span (Auto when Auto already returns it, otherwise the explicit Nth occurrence); Text between anchors using the nearest stable context (1-3 previous words as start, the next punctuation mark or word as end, ignoring case); Text after keyword capped at the span length (only when the span ends its line or is followed by punctuation); Regex with the escaped left context and a capture group; Text before keyword (only when the span starts the text); Line extraction (only when the span is a whole line). When there are two or more proposals, the sheet SHALL list them as "Other ways" chips and switching one SHALL load that method. Opening an existing field SHALL NOT change anything until a tap; changing the source or picking a method by hand clears the tapped selection. Detected tokens SHALL be underlined and also offered as "Detected" chips with spoken descriptions, and every token SHALL be reachable as a TalkBack custom action on the sample, so no precise touch is needed.
+
+#### Scenario: Tapping the transaction amount
+- **WHEN** the sample is "You spent €612.40 at MediaMarkt. Balance: €1,234.56" and the user taps "€612.40"
+- **THEN** the method becomes Smart amount (Auto), the type Currency, and the preview shows "€612.40"
+
+#### Scenario: Tapping the balance
+- **WHEN** the user taps "€1,234.56" in the same sample
+- **THEN** the method is Smart amount with occurrence 2
+
+#### Scenario: Tapping a plain word
+- **WHEN** the user taps "MediaMarkt"
+- **THEN** the method is Text between anchors "at " and ".", with Text after keyword and Regex listed under "Other ways"
+
+### Requirement: Regex extraction fields use RE2 syntax
+The Add Field editor SHALL validate the Regex method's pattern on save through `UserRegex.validate`: an invalid pattern shows "This regular expression is not valid", and one using lookarounds or backreferences shows "Lookarounds and backreferences aren't supported. Try a capture group instead."; neither saves. Patterns run on RE2/J (ADR 016).
+
+#### Scenario: Lookahead in a regex field
+- **WHEN** the user saves a Regex field whose pattern is `foo(?=bar)`
+- **THEN** the pattern input shows the unsupported-syntax message and the field is not saved
+
+### Requirement: Contains-text method yields a Boolean
+The Add/Edit field sheet SHALL offer a "Contains text" method with one text input of comma-separated terms (each trimmed, blanks ignored) and a "Match case" switch (off by default, meaning case is ignored). The preview and the runtime SHALL yield "true" when any term occurs in the extraction text and "false" otherwise; saving with no terms SHALL be rejected. While the field type has not been picked by the user, choosing this method SHALL suggest the Boolean type.
+
+#### Scenario: Declined payment
+- **WHEN** a field uses Contains text with terms "declined, rejected" on "Your payment of $12.00 at Uber was declined"
+- **THEN** the extracted value is "true"
+
+#### Scenario: No term present
+- **WHEN** none of the terms occurs in the text
+- **THEN** the extracted value is "false"
+
+### Requirement: Smart number method returns a number with its unit
+The Add/Edit field sheet SHALL offer a "Smart number" method with no configuration. The preview and the runtime SHALL return the first number followed (optionally after a space) by a known unit (data, %, distance, weight, temperature, energy, time, volume, steps/kcal/bpm/points), keeping the text as written (e.g. "4.5 GB", "-4 °C", "1,250 steps"); a short unit SHALL NOT match inside or at the start of a longer word. When no number carries a unit it SHALL return the first bare number that is not part of a date, time, masked number or currency amount. The unit stored with a Number value SHALL be the canonical unit detected in the value, falling back to the field's default unit. A standalone "B" is not a byte unit ("Gate 5 B"), and a number right after a card mask ("**** 1234", "•••• 1234", "xxxx 1234") SHALL NOT be picked as a bare number. When the stored numeric value is read, a lone `.` SHALL be a decimal point next to a measurement unit ("12.345 km" is 12.345) but a thousands separator next to a counter unit steps/points/pts/kcal/cal/bpm ("1.250 steps" is 1250). While the field type has not been picked by the user, choosing this method SHALL suggest the Number type.
+
+#### Scenario: Data usage
+- **WHEN** a Smart number field runs on "You've used 4.5 GB of 10 GB"
+- **THEN** the extracted value is "4.5 GB" and the stored unit is "GB"
+
+#### Scenario: A word is not a unit
+- **WHEN** a Smart number field runs on "3 new messages"
+- **THEN** the extracted value is "3" and no unit is detected
+
+### Requirement: Smart date recognizes relative days
+Smart date SHALL also recognize relative day words as written ("today", "tonight", "tomorrow", "yesterday", "hoy", "mañana", "ayer", "pasado mañana") and full weekday names in English and Spanish, case-insensitively. In Auto mode an absolute date anywhere in the text SHALL win over a relative word; in explicit occurrence mode relative words are candidates in text order. A weekday or day word followed by a possessive ("Friday's menu", "Today's offers") SHALL NOT be a date. "mañana" right after "la"/"esta" (the noun "morning") SHALL NOT match. When saved to a Date field, a relative word SHALL be resolved from the notification's capture time: today/tonight/hoy = that day, tomorrow/mañana = +1, yesterday/ayer = -1, pasado mañana = +2, a weekday = its next occurrence on or after that day; the displayed text stays as written.
+
+### Requirement: Smart time detection
+The Add/Edit field sheet SHALL offer a "Smart time" method with no configuration beyond the occurrence selector. It SHALL detect `3:30 PM`, `3:30pm`, `3:30 p.m.`, `9pm`, `15:30`, `21h`, `21:30 h`, `21h30` and `9.30 am` (12-hour 1-12, 24-hour 0-23, minutes 00-59) and return the text as written. It SHALL NOT match decimals without am/pm ("3.30"), numbers inside dates, a single-digit hour with a bare `h` ("5h"), a bare hour-only `Nh` unless a time cue precedes it ("at 21h", "a las 21h", "à 21h", "um 18h"; "Took 12h" is a duration, "21h30" is always a time), a H:MM right after a score word within two words ("Score 10:30", "result", "marcador", "resultado"; a known limitation: other score phrasings are not recognized), or ratios with invalid minutes. The suggested field type stays String; the wire type is `smart_time`.
+
+#### Scenario: Time next to a date and a gate
+- **WHEN** a Smart time field runs on "Dentist on Mar 14 at 3:30 PM" or "Boarding 21:15, gate B12"
+- **THEN** the extracted values are "3:30 PM" and "21:15"
+
+#### Scenario: Decimal amount is not a time
+- **WHEN** a Smart time field runs on "Total 3.30 EUR"
+- **THEN** extraction fails
+
+### Requirement: Smart detectors can return a chosen occurrence
+The Smart amount, Smart date, Smart number and Smart time methods SHALL offer a "Which one" selector (Auto, 1st, 2nd, 3rd, Last). Auto SHALL keep the default heuristic; an explicit choice SHALL return the Nth candidate in text order (Last = the final one) in both the preview and the runtime, ignoring the balance-skip of Smart amount. Candidates are: for amounts, the currency amounts if any exist, otherwise bare numbers that are not dates, times or masks; for dates, all valid dates with overlapping matches counted once (longest kept); for numbers, the unit-bearing numbers if any exist, otherwise bare numbers; for times, all valid times in text order. An occurrence beyond the candidates SHALL fail with "Occurrence N not found (text has K)". When the sample is known, the selector SHALL caption how many candidates it contains ("2 amounts found" / "No dates found", localized plurals) and disable the choices beyond that count (Auto and Last need one candidate; the current choice stays enabled); `FieldExtractor.candidateCount` provides the count. The choice is stored and shared as an optional `occurrence`; fields saved without it behave as Auto.
+
+#### Scenario: Cashback is the second amount
+- **WHEN** a Smart amount field with occurrence 2 runs on "Paid $45.00, cashback $2.25"
+- **THEN** the extracted value is "$2.25"
+
+#### Scenario: Explicit choice beats the balance skip
+- **WHEN** a Smart amount field with occurrence 1 runs on "Balance $2,000.00 after debit of $45.00"
+- **THEN** the extracted value is "$2,000.00", whereas Auto returns "$45.00"
+
+### Requirement: Anchor and keyword methods ignore case unless told otherwise
+The Text between anchors, Text after keyword and Text before keyword methods SHALL ignore case by default and expose the same "Match case" switch as Contains text; with the switch on they SHALL match exactly. Both the preview and the runtime SHALL honour it, and highlighted positions SHALL refer to the original text. Split by delimiter is not affected.
+
+#### Scenario: Uppercase notification
+- **WHEN** a Text after keyword field with keyword "Balance:" runs on "BALANCE: €1,234.56"
+- **THEN** it extracts "€1,234.56"; with "Match case" on it fails to match
+
 ### Requirement: Extract-data action is committed on confirm
 The "Extract data" action SHALL be written to the rule only when the user confirms the sheet with its Add/Update button (commit-on-confirm). Opening the sheet, or editing its draft fields, SHALL NOT by itself create or modify the `SAVE_DATA` action on the rule. Cancelling or dismissing the sheet SHALL discard the draft and leave the rule unchanged.
 

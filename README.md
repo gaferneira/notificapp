@@ -22,13 +22,13 @@ Create rules that act on your notifications automatically: dismiss the noise, sn
 ## How it works
 
 1. **Select apps to monitor** — only notifications from apps you enable are ever captured
-2. **Create rules from real notifications** — pick a notification as a sample and define match conditions (6 operators)
+2. **Create rules from real notifications** — pick a notification as a sample and define match conditions (6 operators, invertible, or on extracted values like "amount > 500")
 3. **Choose what happens** — dismiss, snooze, extract data fields, and more actions per rule
 4. **Rules run automatically** — actions fire as notifications arrive; extracted data becomes structured, typed records (text, number, date, currency)
 
 ## The data superpower
 
-Most notification tools stop at managing alerts. Notificapp can also **read** them. Notifications are often the only data interface an app exposes — your bank doesn't give you an API, but it notifies you about every transaction. Extraction rules (10 methods: regex, text anchors, keywords, smart amount/date detection, ...) turn that text into a queryable personal dataset that never leaves your phone. No other notification automation app does this.
+Most notification tools stop at managing alerts. Notificapp can also **read** them. Notifications are often the only data interface an app exposes — your bank doesn't give you an API, but it notifies you about every transaction. Extraction rules (12 methods: regex, text anchors, keywords, smart amount/date/time/number/code detection, ...) turn that text into a queryable personal dataset that never leaves your phone. No other notification automation app does this.
 
 ## Privacy
 

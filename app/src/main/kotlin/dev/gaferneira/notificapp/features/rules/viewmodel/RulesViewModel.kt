@@ -233,5 +233,9 @@ internal fun Throwable.toImportErrorText(): UiText = when (this) {
     is RuleImportFailure.MissingName -> UiText.StringResource(R.string.rules_import_error_missing_name)
     is RuleImportFailure.UnknownValue -> UiText.StringResource(R.string.rules_import_error_unknown_value, arrayOf(value))
     is RuleImportFailure.NestedTooDeeply -> UiText.StringResource(R.string.rules_import_error_too_deep, arrayOf(maxDepth))
+    is RuleImportFailure.InvalidExtractedValueCondition -> UiText.StringResource(R.string.rules_import_error_invalid_extracted_value)
+    is RuleImportFailure.BlankConditionValue -> UiText.StringResource(R.string.rules_import_error_blank_condition_value)
+    is RuleImportFailure.InvalidRegex -> UiText.StringResource(R.string.rules_import_error_invalid_regex, arrayOf(pattern))
+    is RuleImportFailure.UnsupportedRegex -> UiText.StringResource(R.string.rules_import_error_unsupported_regex, arrayOf(pattern))
     else -> UiText.StringResource(R.string.rules_import_invalid)
 }

@@ -3,15 +3,23 @@ package dev.gaferneira.notificapp.features.ruleeditor.viewmodel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.extraction.RuleEngine
+import dev.gaferneira.notificapp.core.extraction.UserRegex
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleCondition
+import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.ValueComparator
 import dev.gaferneira.notificapp.features.ruleeditor.contract.MatchingLogicContract
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 
@@ -22,27 +30,128 @@ import javax.inject.Inject
  * [RuleCondition] families. Self-contained with no dependencies on the parent RuleEditorViewModel.
  */
 @HiltViewModel
-class MatchingLogicViewModel @Inject constructor() :
-    MviViewModel<MatchingLogicContract.UiState, MatchingLogicContract.UiEvent, MatchingLogicContract.UiEffect>(
-        MatchingLogicContract.UiState(),
-    ) {
+class MatchingLogicViewModel @Inject constructor(
+    private val ruleEngine: RuleEngine,
+) : MviViewModel<MatchingLogicContract.UiState, MatchingLogicContract.UiEvent, MatchingLogicContract.UiEffect>(
+    MatchingLogicContract.UiState(),
+) {
+
+    private val zone: ZoneId = ZoneId.systemDefault()
 
     /** Tracks the editing condition ID when in EDIT mode */
     private var editingConditionId: String? = null
 
     override fun onEvent(event: MatchingLogicContract.UiEvent) {
+        handle(event)
+        refreshMatchPreview()
+    }
+
+    private fun handle(event: MatchingLogicContract.UiEvent) {
         when (event) {
+            is MatchingLogicContract.UiEvent.OnSampleNotificationChange -> setState { copy(sampleNotification = event.notification) }
             is MatchingLogicContract.UiEvent.InitForEdit -> initForEdit(event)
             is MatchingLogicContract.UiEvent.OnConditionTypeChange -> updateConditionType(event.type)
-            is MatchingLogicContract.UiEvent.OnMatchingConditionChange -> updateMatchingCondition(event.condition)
-            is MatchingLogicContract.UiEvent.OnMatchingOperatorChange -> updateMatchingOperator(event.operator)
-            is MatchingLogicContract.UiEvent.OnMatchingValueChange -> updateMatchingValue(event.value)
-            is MatchingLogicContract.UiEvent.OnDayToggled -> toggleDay(event.day)
-            is MatchingLogicContract.UiEvent.OnStartTimeChange -> updateStartTime(event.time)
-            is MatchingLogicContract.UiEvent.OnEndTimeChange -> updateEndTime(event.time)
+            is MatchingLogicContract.UiEvent.OnMatchingConditionChange,
+            is MatchingLogicContract.UiEvent.OnMatchingOperatorChange,
+            is MatchingLogicContract.UiEvent.OnMatchingValueChange,
+            is MatchingLogicContract.UiEvent.OnAddMatchingValue,
+            is MatchingLogicContract.UiEvent.OnRemoveMatchingValue,
+            is MatchingLogicContract.UiEvent.OnIgnoreCaseChange,
+            -> onContentEvent(event)
+            is MatchingLogicContract.UiEvent.OnDayToggled,
+            is MatchingLogicContract.UiEvent.OnStartTimeChange,
+            is MatchingLogicContract.UiEvent.OnEndTimeChange,
+            -> onScheduleEvent(event)
+            is MatchingLogicContract.UiEvent.OnAvailableFieldsChange,
+            is MatchingLogicContract.UiEvent.OnExtractedFieldChange,
+            is MatchingLogicContract.UiEvent.OnExtractedComparatorChange,
+            is MatchingLogicContract.UiEvent.OnExtractedValueChange,
+            is MatchingLogicContract.UiEvent.OnExtractedNegateChange,
+            -> onExtractedEvent(event)
             is MatchingLogicContract.UiEvent.OnClearError -> clearError()
             is MatchingLogicContract.UiEvent.OnConfirm -> confirm()
             is MatchingLogicContract.UiEvent.OnDismiss -> dismiss()
+        }
+    }
+
+    /**
+     * Re-runs the condition as filled in so far on the sample notification, so the sheet can say
+     * whether it would match. Hidden (null) without a sample or while the condition is incomplete.
+     */
+    private fun refreshMatchPreview() {
+        val state = uiState.value
+        val preview = previewFor(state)
+        if (preview != state.matchPreview) setState { copy(matchPreview = preview) }
+    }
+
+    private fun previewFor(state: MatchingLogicContract.UiState): MatchingLogicContract.MatchPreview? {
+        val sample = state.sampleNotification
+        if (sample == null || validationErrorFor(state) != null) return null
+        val arrival = LocalDateTime.ofInstant(Instant.ofEpochMilli(sample.timestamp), zone)
+        val matches = ruleEngine.matchesCondition(sample, buildCondition(state, PREVIEW_CONDITION_ID), state.availableFields, arrival, zone)
+        return if (matches) MatchingLogicContract.MatchPreview.MATCHES else MatchingLogicContract.MatchPreview.DOES_NOT_MATCH
+    }
+
+    /** Events of the CONTENT family. */
+    private fun onContentEvent(event: MatchingLogicContract.UiEvent) {
+        when (event) {
+            is MatchingLogicContract.UiEvent.OnMatchingConditionChange -> updateMatchingCondition(event.condition)
+            is MatchingLogicContract.UiEvent.OnMatchingOperatorChange -> updateMatchingOperator(event.operator, event.negate)
+            is MatchingLogicContract.UiEvent.OnMatchingValueChange -> updateMatchingValue(event.value)
+            is MatchingLogicContract.UiEvent.OnAddMatchingValue -> addMatchingValue()
+            is MatchingLogicContract.UiEvent.OnRemoveMatchingValue -> removeMatchingValue(event.index)
+            is MatchingLogicContract.UiEvent.OnIgnoreCaseChange -> setState { copy(matchingIgnoreCase = event.ignoreCase) }
+            else -> Unit
+        }
+    }
+
+    /** Events of the EXTRACTED_VALUE family. */
+    private fun onExtractedEvent(event: MatchingLogicContract.UiEvent) {
+        when (event) {
+            is MatchingLogicContract.UiEvent.OnAvailableFieldsChange -> setAvailableFields(event.fields)
+            is MatchingLogicContract.UiEvent.OnExtractedFieldChange -> pickExtractedField(event.fieldId)
+            is MatchingLogicContract.UiEvent.OnExtractedComparatorChange ->
+                setState { copy(extractedComparator = event.comparator, extractedValue = "", validationError = null) }
+            is MatchingLogicContract.UiEvent.OnExtractedValueChange -> setState { copy(extractedValue = event.value, validationError = null) }
+            is MatchingLogicContract.UiEvent.OnExtractedNegateChange -> setState { copy(extractedNegate = event.negate) }
+            else -> Unit
+        }
+    }
+
+    /** Remembers the pickable fields; a new (not editing) condition starts on the first field. */
+    private fun setAvailableFields(fields: List<RuleField>) {
+        setState {
+            val field = fields.firstOrNull { it.id == extractedFieldId } ?: fields.firstOrNull().takeIf { extractedFieldId == null }
+            copy(
+                availableFields = fields,
+                extractedFieldId = field?.id ?: extractedFieldId,
+                extractedComparator = extractedComparator ?: field?.let { ValueComparator.forFieldType(it.fieldType).first() },
+            )
+        }
+    }
+
+    /** Switching field keeps the comparator and operand only when they still fit the new field's type. */
+    private fun pickExtractedField(fieldId: String) {
+        setState {
+            val field = availableFields.firstOrNull { it.id == fieldId } ?: return@setState this
+            val previousType = extractedField?.fieldType
+            val keepsComparator = extractedComparator?.appliesTo(field.fieldType) == true
+            copy(
+                extractedFieldId = fieldId,
+                extractedComparator = if (keepsComparator) extractedComparator else ValueComparator.forFieldType(field.fieldType).first(),
+                extractedValue = if (keepsComparator && previousType == field.fieldType) extractedValue else "",
+                validationError = null,
+            )
+        }
+    }
+
+    /** Events of the DAY_OF_WEEK and TIME_RANGE families. */
+    private fun onScheduleEvent(event: MatchingLogicContract.UiEvent) {
+        when (event) {
+            is MatchingLogicContract.UiEvent.OnDayToggled -> toggleDay(event.day)
+            is MatchingLogicContract.UiEvent.OnStartTimeChange -> updateStartTime(event.time)
+            is MatchingLogicContract.UiEvent.OnEndTimeChange -> updateEndTime(event.time)
+            else -> Unit
         }
     }
 
@@ -56,7 +165,10 @@ class MatchingLogicViewModel @Inject constructor() :
                     conditionType = MatchingLogicContract.ConditionType.CONTENT,
                     matchingCondition = condition.condition,
                     matchingOperator = condition.operator,
-                    matchingValue = condition.value,
+                    matchingValues = condition.values,
+                    matchingValue = "",
+                    matchingIgnoreCase = condition.ignoreCase,
+                    matchingNegate = condition.negate,
                     validationError = null,
                 )
                 is RuleCondition.DayOfWeekCondition -> copy(
@@ -70,6 +182,15 @@ class MatchingLogicViewModel @Inject constructor() :
                     conditionType = MatchingLogicContract.ConditionType.TIME_RANGE,
                     startTime = condition.start,
                     endTime = condition.end,
+                    validationError = null,
+                )
+                is RuleCondition.ExtractedValueCondition -> copy(
+                    mode = MatchingLogicContract.UiState.Mode.EDIT,
+                    conditionType = MatchingLogicContract.ConditionType.EXTRACTED_VALUE,
+                    extractedFieldId = condition.fieldId,
+                    extractedComparator = condition.comparator,
+                    extractedValue = condition.value,
+                    extractedNegate = condition.negate,
                     validationError = null,
                 )
                 // Groups are read-only in this editor (see RuleEditorViewModel.openConditionForEditing,
@@ -88,16 +209,65 @@ class MatchingLogicViewModel @Inject constructor() :
         setState { copy(matchingCondition = condition) }
     }
 
-    private fun updateMatchingOperator(operator: MatchingOperator) {
-        setState { copy(matchingOperator = operator) }
+    private fun updateMatchingOperator(operator: MatchingOperator, negate: Boolean) {
+        setState { copy(matchingOperator = operator, matchingNegate = negate, validationError = regexErrorFor(operator, effectiveValues())) }
     }
 
     private fun updateMatchingValue(value: String) {
         setState {
             copy(
                 matchingValue = value,
+                validationError = regexError(matchingOperator, value),
+            )
+        }
+    }
+
+    /** Moves the typed text into the value list; a blank or invalid-regex text is not added. */
+    private fun addMatchingValue() {
+        val state = uiState.value
+        val draft = state.matchingValue.trim()
+        if (draft.isEmpty()) return
+        val error = regexError(state.matchingOperator, draft)
+        if (error != null) {
+            setState { copy(validationError = error) }
+            return
+        }
+        setState {
+            copy(
+                matchingValues = if (hasValue(draft)) matchingValues else matchingValues + draft,
+                matchingValue = "",
                 validationError = null,
             )
+        }
+    }
+
+    private fun removeMatchingValue(index: Int) {
+        setState {
+            copy(
+                matchingValues = matchingValues.filterIndexed { i, _ -> i != index },
+                validationError = null,
+            )
+        }
+    }
+
+    /** Added values plus the typed text, which counts as one more value on confirm. */
+    private fun MatchingLogicContract.UiState.effectiveValues(): List<String> {
+        val draft = matchingValue.trim()
+        return if (draft.isEmpty() || hasValue(draft)) matchingValues else matchingValues + draft
+    }
+
+    /** Whether [value] is already listed; case-insensitive while the condition ignores case. */
+    private fun MatchingLogicContract.UiState.hasValue(value: String): Boolean = matchingValues.any { it.equals(value, ignoreCase = matchingIgnoreCase) }
+
+    private fun regexErrorFor(operator: MatchingOperator, values: List<String>): UiText? = values.firstNotNullOfOrNull { regexError(operator, it) }
+
+    /** An invalid or unsupported pattern is flagged as the user types; other operators take the value literally. */
+    private fun regexError(operator: MatchingOperator, value: String): UiText? {
+        if (operator != MatchingOperator.REGEX_MATCH || value.isBlank()) return null
+        return when (UserRegex.validate(value)) {
+            UserRegex.ValidationResult.Valid -> null
+            UserRegex.ValidationResult.Unsupported -> UiText.StringResource(R.string.regex_error_unsupported)
+            is UserRegex.ValidationResult.Invalid -> UiText.StringResource(R.string.matching_logic_error_regex_invalid)
         }
     }
 
@@ -126,37 +296,12 @@ class MatchingLogicViewModel @Inject constructor() :
         val state = uiState.value
         val conditionId = editingConditionId
 
-        val condition = when (state.conditionType) {
-            MatchingLogicContract.ConditionType.CONTENT -> {
-                if (state.matchingValue.isBlank()) {
-                    reportValidationError(UiText.StringResource(R.string.matching_logic_error_value_required))
-                    return
-                }
-                RuleCondition.ContentMatchCondition(
-                    id = conditionId ?: UUID.randomUUID().toString(),
-                    condition = state.matchingCondition,
-                    operator = state.matchingOperator,
-                    value = state.matchingValue,
-                )
-            }
-            MatchingLogicContract.ConditionType.DAY_OF_WEEK -> {
-                if (state.selectedDays.isEmpty()) {
-                    reportValidationError(UiText.StringResource(R.string.matching_logic_error_days_required))
-                    return
-                }
-                RuleCondition.DayOfWeekCondition(
-                    id = conditionId ?: UUID.randomUUID().toString(),
-                    days = state.selectedDays,
-                )
-            }
-            MatchingLogicContract.ConditionType.TIME_RANGE -> {
-                RuleCondition.TimeRangeCondition(
-                    id = conditionId ?: UUID.randomUUID().toString(),
-                    start = state.startTime,
-                    end = state.endTime,
-                )
-            }
+        val error = validationErrorFor(state)
+        if (error != null) {
+            reportValidationError(error)
+            return
         }
+        val condition = buildCondition(state, conditionId ?: UUID.randomUUID().toString())
 
         if (conditionId != null) {
             sendEffect(MatchingLogicContract.UiEffect.ConditionUpdated(conditionId, condition))
@@ -165,6 +310,68 @@ class MatchingLogicViewModel @Inject constructor() :
         }
 
         sendEffect(MatchingLogicContract.UiEffect.Dismiss)
+    }
+
+    private fun validationErrorFor(state: MatchingLogicContract.UiState): UiText? = when (state.conditionType) {
+        MatchingLogicContract.ConditionType.CONTENT ->
+            if (state.effectiveValues().isEmpty()) {
+                UiText.StringResource(R.string.matching_logic_error_value_required)
+            } else {
+                regexErrorFor(state.matchingOperator, state.effectiveValues())
+            }
+        MatchingLogicContract.ConditionType.DAY_OF_WEEK ->
+            if (state.selectedDays.isEmpty()) UiText.StringResource(R.string.matching_logic_error_days_required) else null
+        MatchingLogicContract.ConditionType.TIME_RANGE -> null
+        MatchingLogicContract.ConditionType.EXTRACTED_VALUE -> extractedValueError(state)
+    }
+
+    /** A field and comparator must be picked, and the operand must fit the comparator (number, ISO date, text). */
+    private fun extractedValueError(state: MatchingLogicContract.UiState): UiText? {
+        val comparator = state.extractedComparator
+        val field = state.extractedField
+        val value = state.extractedValue.trim()
+        return when {
+            field == null || comparator == null -> UiText.StringResource(R.string.matching_logic_error_field_required)
+            !comparator.appliesTo(field.fieldType) -> UiText.StringResource(R.string.matching_logic_error_field_required)
+            !comparator.needsValue -> null
+            comparator.isNumeric(field.fieldType) && value.toDoubleOrNull() == null ->
+                UiText.StringResource(R.string.matching_logic_error_number_required)
+            comparator.isDate() && runCatching { LocalDate.parse(value) }.isFailure ->
+                UiText.StringResource(R.string.matching_logic_error_date_required)
+            value.isEmpty() -> UiText.StringResource(R.string.matching_logic_error_value_required)
+            else -> null
+        }
+    }
+
+    private fun ValueComparator.isDate(): Boolean = this == ValueComparator.BEFORE || this == ValueComparator.AFTER || this == ValueComparator.ON
+
+    private fun ValueComparator.isNumeric(type: RuleField.FieldType): Boolean = when (this) {
+        ValueComparator.GREATER_THAN, ValueComparator.GREATER_OR_EQUAL, ValueComparator.LESS_THAN, ValueComparator.LESS_OR_EQUAL -> true
+        ValueComparator.EQUALS -> type == RuleField.FieldType.NUMBER || type == RuleField.FieldType.CURRENCY
+        else -> false
+    }
+
+    private fun buildCondition(state: MatchingLogicContract.UiState, id: String): RuleCondition = when (state.conditionType) {
+        MatchingLogicContract.ConditionType.CONTENT -> RuleCondition.ContentMatchCondition(
+            id = id,
+            condition = state.matchingCondition,
+            operator = state.matchingOperator,
+            values = state.effectiveValues(),
+            ignoreCase = state.matchingIgnoreCase,
+            negate = state.matchingNegate,
+        )
+        MatchingLogicContract.ConditionType.DAY_OF_WEEK -> RuleCondition.DayOfWeekCondition(id = id, days = state.selectedDays)
+        MatchingLogicContract.ConditionType.TIME_RANGE -> RuleCondition.TimeRangeCondition(id = id, start = state.startTime, end = state.endTime)
+        MatchingLogicContract.ConditionType.EXTRACTED_VALUE -> {
+            val comparator = checkNotNull(state.extractedComparator)
+            RuleCondition.ExtractedValueCondition(
+                id = id,
+                fieldId = checkNotNull(state.extractedFieldId),
+                comparator = comparator,
+                value = if (comparator.needsValue) state.extractedValue.trim() else "",
+                negate = state.extractedNegate,
+            )
+        }
     }
 
     private fun reportValidationError(message: UiText) {
@@ -179,5 +386,9 @@ class MatchingLogicViewModel @Inject constructor() :
             setState { MatchingLogicContract.UiState() }
             sendEffect(MatchingLogicContract.UiEffect.Dismiss)
         }
+    }
+
+    private companion object {
+        const val PREVIEW_CONDITION_ID = "preview"
     }
 }

@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.rulesharing
 
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
@@ -30,17 +31,18 @@ class RuleJsonCodecGoldenFileTest {
     private val goldenFileResourceV1 = "/rule-export-v1.json"
 
     private val fixtureFields = listOf(
-        createTestField(id = "field-fixed", name = "Fixed Position", fieldType = FieldType.STRING, method = ExtractionMethod.FixedPosition(startIndex = 0, endIndex = 10)),
         createTestField(id = "field-anchors", name = "Between Anchors", fieldType = FieldType.STRING, method = ExtractionMethod.TextBetweenAnchors(startAnchor = "Total: ", endAnchor = " kr")),
         createTestField(id = "field-regex", name = "Regex", fieldType = FieldType.STRING, method = ExtractionMethod.RegexPattern(pattern = "(\\d+)", captureGroup = 1)),
         createTestField(id = "field-after", name = "After Keyword", fieldType = FieldType.CURRENCY, method = ExtractionMethod.TextAfterKeyword(keyword = "Total: ", maxLength = 20)),
         createTestField(id = "field-before", name = "Before Keyword", fieldType = FieldType.STRING, method = ExtractionMethod.TextBeforeKeyword(keyword = " kr")),
-        createTestField(id = "field-line", name = "Line", fieldType = FieldType.STRING, method = ExtractionMethod.LineExtraction(lineNumber = 2)),
+        createTestField(id = "field-line", name = "Line", fieldType = FieldType.STRING, method = ExtractionMethod.LineExtraction(lineNumber = 2), source = ExtractionSource.TITLE_AND_CONTENT),
         createTestField(id = "field-split", name = "Split", fieldType = FieldType.NUMBER, method = ExtractionMethod.SplitByDelimiter(delimiter = ",", takeIndex = 0)),
-        createTestField(id = "field-json", name = "Json Path", fieldType = FieldType.STRING, method = ExtractionMethod.JsonPath(path = "$.amount")),
-        createTestField(id = "field-smart-amount", name = "Smart Amount", fieldType = FieldType.CURRENCY, method = ExtractionMethod.SmartAmountDetection),
-        createTestField(id = "field-smart-date", name = "Smart Date", fieldType = FieldType.DATE, method = ExtractionMethod.SmartDateDetection),
+        createTestField(id = "field-contains", name = "Contains", fieldType = FieldType.BOOLEAN, method = ExtractionMethod.ContainsText(terms = listOf("declined", "rejected"), ignoreCase = false)),
+        createTestField(id = "field-smart-amount", name = "Smart Amount", fieldType = FieldType.CURRENCY, method = ExtractionMethod.SmartAmountDetection()),
+        createTestField(id = "field-smart-date", name = "Smart Date", fieldType = FieldType.DATE, method = ExtractionMethod.SmartDateDetection(occurrence = 2)),
         createTestField(id = "field-smart-code", name = "Smart Code", fieldType = FieldType.STRING, method = ExtractionMethod.SmartCodeDetection),
+        createTestField(id = "field-smart-number", name = "Smart Number", fieldType = FieldType.NUMBER, method = ExtractionMethod.SmartNumberDetection()),
+        createTestField(id = "field-smart-time", name = "Smart Time", fieldType = FieldType.STRING, method = ExtractionMethod.SmartTimeDetection(occurrence = -1)),
     )
 
     private val fixtureRule = createTestRule(
@@ -55,12 +57,13 @@ class RuleJsonCodecGoldenFileTest {
             AppInfo(packageName = "com.example.other", name = "Other App"),
         ),
         conditions = listOf(
-            createTestCondition(id = "cond-contains", condition = MatchingCondition.TEXT_CONTENT, operator = MatchingOperator.CONTAINS, value = "Total"),
+            createTestCondition(id = "cond-contains", condition = MatchingCondition.TEXT_CONTENT, operator = MatchingOperator.CONTAINS, value = "Total", ignoreCase = false),
             createTestCondition(id = "cond-starts", condition = MatchingCondition.TITLE, operator = MatchingOperator.STARTS_WITH, value = "Payment"),
             createTestCondition(id = "cond-ends", condition = MatchingCondition.APP_NAME, operator = MatchingOperator.ENDS_WITH, value = "Bank"),
             createTestCondition(id = "cond-equals", condition = MatchingCondition.PACKAGE_NAME, operator = MatchingOperator.EQUALS, value = "com.bank.example"),
-            createTestCondition(id = "cond-regex", condition = MatchingCondition.RAW_CONTENT, operator = MatchingOperator.REGEX_MATCH, value = "\\d+"),
-            createTestCondition(id = "cond-not-contains", condition = MatchingCondition.TEXT_CONTENT, operator = MatchingOperator.NOT_CONTAINS, value = "spam"),
+            createTestCondition(id = "cond-regex", condition = MatchingCondition.TITLE_OR_CONTENT, operator = MatchingOperator.REGEX_MATCH, value = "\\d+"),
+            createTestCondition(id = "cond-not-contains", condition = MatchingCondition.TEXT_CONTENT, operator = MatchingOperator.CONTAINS, value = "spam", negate = true),
+            createTestCondition(id = "cond-word", condition = MatchingCondition.TEXT_CONTENT, operator = MatchingOperator.CONTAINS_WORD, value = "pin"),
             createTestDayOfWeekCondition(id = "cond-day-of-week", days = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)),
             createTestTimeRangeCondition(id = "cond-time-range", start = LocalTime.of(22, 0), end = LocalTime.of(6, 0)),
         ),

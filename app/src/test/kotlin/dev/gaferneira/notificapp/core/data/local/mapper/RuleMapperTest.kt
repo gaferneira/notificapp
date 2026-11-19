@@ -19,7 +19,7 @@ class RuleMapperTest {
     fun `fields round-trip under the SAVE_DATA action`() {
         // Given: a rule with an enabled SAVE_DATA action carrying two fields, plus another action
         val fieldOne = createTestField(id = "f1", method = RuleField.ExtractionMethod.RegexPattern("\\d+"))
-        val fieldTwo = createTestField(id = "f2", method = RuleField.ExtractionMethod.SmartAmountDetection)
+        val fieldTwo = createTestField(id = "f2", method = RuleField.ExtractionMethod.SmartAmountDetection())
         val saveDataAction = createTestAction(id = "save-1", type = ActionType.SAVE_DATA, fields = listOf(fieldOne, fieldTwo))
         val dismissAction = createTestAction(id = "dismiss-1", type = ActionType.DISMISS_NOTIFICATION)
         val rule = createTestRule(id = "rule-1", actions = listOf(saveDataAction, dismissAction))

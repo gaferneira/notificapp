@@ -11,8 +11,7 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "text_content", "operator": "contains", "value": "newsletter" },
-      { "type": "content_match", "id": "cond-2", "condition": "text_content", "operator": "contains", "value": "digest" }
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["newsletter", "digest", "roundup"] }
     ],
     "actions": [
       { "id": "action-1", "type": "snooze_notification", "isEnabled": true, "config": { "snooze_duration_minutes": "240" }, "fields": [] }

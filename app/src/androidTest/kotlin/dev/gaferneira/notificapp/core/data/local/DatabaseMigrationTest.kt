@@ -41,16 +41,17 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun exportedV1Schema_validatesAgainstCurrentMigrations() {
-        helper.createDatabase(TEST_DB, 1).close()
+    fun exportedCurrentSchema_validatesAgainstCurrentMigrations() {
+        helper.createDatabase(TEST_DB, AppDatabase.CURRENT_VERSION).close()
 
-        // With only v1 this verifies schema identity; later versions replay every migration.
+        // Pre-launch: v1 -> v2 was a destructive bump (no Migration), so tests start at the current version.
+        // Once released, start from the last released version and replay every migration.
         helper.runMigrationsAndValidate(TEST_DB, AppDatabase.CURRENT_VERSION, true, *APP_DATABASE_MIGRATIONS).close()
     }
 
     @Test
-    fun v1Database_opensThroughRoomWithAllMigrations_atLatestVersion() {
-        helper.createDatabase(TEST_DB, 1).close()
+    fun currentDatabase_opensThroughRoomWithAllMigrations_atLatestVersion() {
+        helper.createDatabase(TEST_DB, AppDatabase.CURRENT_VERSION).close()
 
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val db = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB)

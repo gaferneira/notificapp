@@ -193,7 +193,7 @@ class HomeViewModelTest {
                         id = "c1",
                         condition = dev.gaferneira.notificapp.domain.model.MatchingCondition.TITLE,
                         operator = dev.gaferneira.notificapp.domain.model.MatchingOperator.CONTAINS,
-                        value = "urgent",
+                        values = listOf("urgent"),
                     ),
                 ),
             )
@@ -246,7 +246,7 @@ class HomeViewModelTest {
                         id = "c1",
                         condition = dev.gaferneira.notificapp.domain.model.MatchingCondition.TITLE,
                         operator = dev.gaferneira.notificapp.domain.model.MatchingOperator.CONTAINS,
-                        value = "urgent",
+                        values = listOf("urgent"),
                     ),
                 ),
             )

@@ -23,6 +23,10 @@ class UnitResolverTest {
         "₱,PHP",
         "฿,THB",
         "R$,BRL",
+        "zł,PLN",
+        "Kč,CZK",
+        "S/,PEN",
+        "PLN,PLN",
         "SEK,SEK",
         "USD,USD",
         "eur,EUR",
@@ -32,7 +36,7 @@ class UnitResolverTest {
     }
 
     @ParameterizedTest
-    @CsvSource("$", "kr")
+    @CsvSource("$", "kr", "Rs", "Rs.")
     fun `ambiguous markers resolve to null`(marker: String) {
         UnitResolver.resolveMarker(marker) shouldBe null
     }
@@ -40,7 +44,7 @@ class UnitResolverTest {
     @Test
     fun `null or unknown marker resolves to null`() {
         UnitResolver.resolveMarker(null) shouldBe null
-        UnitResolver.resolveMarker("zł") shouldBe null
+        UnitResolver.resolveMarker("unknown!") shouldBe null
     }
 
     @Test
@@ -53,7 +57,7 @@ class UnitResolverTest {
 
     @Test
     fun `smart amount detection surfaces the raw marker as unit`() {
-        val field = createTestField(method = ExtractionMethod.SmartAmountDetection)
+        val field = createTestField(method = ExtractionMethod.SmartAmountDetection())
 
         (FieldExtractor.extract("Paid 153.50 kr at ICA", field) as ExtractionResult.Success).unit shouldBe "kr"
         (FieldExtractor.extract("Paid €12.00", field) as ExtractionResult.Success).unit shouldBe "€"
@@ -69,7 +73,7 @@ class UnitResolverTest {
 
     private fun field(type: RuleField.FieldType, default: String?) = createTestField(
         fieldType = type,
-        method = ExtractionMethod.SmartAmountDetection,
+        method = ExtractionMethod.SmartAmountDetection(),
         defaultUnit = default,
     )
 
@@ -101,5 +105,27 @@ class UnitResolverTest {
     fun `other types never carry a unit`() {
         UnitResolver.resolveUnit(field(RuleField.FieldType.STRING, "km"), "€12") shouldBe null
         UnitResolver.resolveUnit(field(RuleField.FieldType.DATE, "km"), "2024-01-01") shouldBe null
+    }
+
+    @Test
+    fun `number - a unit detected in the value wins over the default`() {
+        UnitResolver.resolveUnit(field(RuleField.FieldType.NUMBER, "km"), "5 gb") shouldBe "GB"
+        UnitResolver.resolveUnit(field(RuleField.FieldType.NUMBER, null), "72%") shouldBe "%"
+        UnitResolver.resolveUnit(field(RuleField.FieldType.NUMBER, "GB"), "-4 \u00BAC") shouldBe "\u00B0C"
+        UnitResolver.resolveUnit(field(RuleField.FieldType.NUMBER, "steps"), "1,250 steps") shouldBe "steps"
+    }
+
+    @Test
+    fun `number - falls back to the default when the value carries no unit`() {
+        UnitResolver.resolveUnit(field(RuleField.FieldType.NUMBER, "km"), "3 messages") shouldBe "km"
+        UnitResolver.resolveUnit(field(RuleField.FieldType.NUMBER, "km"), "12") shouldBe "km"
+    }
+
+    @Test
+    fun `smart number detection surfaces the canonical unit`() {
+        val field = createTestField(method = ExtractionMethod.SmartNumberDetection())
+
+        (FieldExtractor.extract("Used 4.5 gb", field) as ExtractionResult.Success).unit shouldBe "GB"
+        (FieldExtractor.extract("3 new messages", field) as ExtractionResult.Success).unit shouldBe null
     }
 }

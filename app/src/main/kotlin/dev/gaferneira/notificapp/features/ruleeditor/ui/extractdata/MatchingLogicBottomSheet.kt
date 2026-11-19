@@ -11,9 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -22,12 +29,15 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -39,10 +49,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -59,14 +71,16 @@ import dev.gaferneira.notificapp.core.ui.text.displayName
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
+import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleCondition
+import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.features.ruleeditor.contract.MatchingLogicContract
 import dev.gaferneira.notificapp.features.ruleeditor.domain.fullLabel
 import dev.gaferneira.notificapp.features.ruleeditor.domain.shortLabel
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.displayName
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.literalKeyboardOptions
-import dev.gaferneira.notificapp.features.ruleeditor.ui.components.rememberClearFocusKeyboardActions
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.sheetInsetsPadding
+import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.MatchCaseSwitch
 import dev.gaferneira.notificapp.features.ruleeditor.viewmodel.MatchingLogicViewModel
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -78,6 +92,8 @@ import java.time.LocalTime
  * Uses its own MVI ViewModel for state management.
  *
  * @param initialCondition Pre-populated condition data when editing, or null for new condition
+ * @param availableFields The rule's Extract data fields, which "Extracted value" conditions can compare
+ * @param sampleNotification The notification the rule is built from; when present the sheet shows whether the condition matches it
  * @param onConditionSaved Called when a condition is saved (new or updated)
  * @param onDismiss Called when the sheet should be dismissed
  * @param viewModel The ViewModel for this bottom sheet (injected by default)
@@ -89,6 +105,8 @@ fun MatchingLogicBottomSheet(
     modifier: Modifier = Modifier,
     viewModel: MatchingLogicViewModel = hiltViewModel(),
     initialCondition: RuleCondition? = null,
+    availableFields: List<RuleField> = emptyList(),
+    sampleNotification: Notification? = null,
     onConditionSaved: (RuleCondition) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -101,6 +119,11 @@ fun MatchingLogicBottomSheet(
                 MatchingLogicContract.UiEvent.InitForEdit(initialCondition),
             )
         }
+    }
+
+    LaunchedEffect(availableFields, sampleNotification) {
+        viewModel.onEvent(MatchingLogicContract.UiEvent.OnAvailableFieldsChange(availableFields))
+        viewModel.onEvent(MatchingLogicContract.UiEvent.OnSampleNotificationChange(sampleNotification))
     }
 
     // Collect effects and handle them internally, calling appropriate callbacks
@@ -190,13 +213,14 @@ private fun ConditionForm(
 
         ConditionTypePicker(
             selected = uiState.conditionType,
+            extractedValueEnabled = uiState.availableFields.isNotEmpty(),
             onSelect = { onEvent(MatchingLogicContract.UiEvent.OnConditionTypeChange(it)) },
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Validation error
-        uiState.validationError?.let { error ->
+        // Validation error (content conditions show theirs inline on the value field)
+        uiState.validationError?.takeIf { uiState.conditionType != MatchingLogicContract.ConditionType.CONTENT }?.let { error ->
             Text(
                 text = error.asString(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -209,6 +233,11 @@ private fun ConditionForm(
 
         ConditionFamilyContent(uiState = uiState, onEvent = onEvent)
 
+        if (uiState.conditionType != MatchingLogicContract.ConditionType.CONTENT) {
+            // Content conditions show it right under the value input instead
+            MatchPreviewLine(uiState = uiState, modifier = Modifier.padding(top = 12.dp))
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
@@ -220,18 +249,12 @@ private fun ConditionFamilyContent(
     onEvent: (MatchingLogicContract.UiEvent) -> Unit,
 ) {
     when (uiState.conditionType) {
-        MatchingLogicContract.ConditionType.CONTENT -> ConditionModeContent(
-            condition = uiState.matchingCondition,
-            operator = uiState.matchingOperator,
-            value = uiState.matchingValue,
-            onConditionChange = { onEvent(MatchingLogicContract.UiEvent.OnMatchingConditionChange(it)) },
-            onOperatorChange = { onEvent(MatchingLogicContract.UiEvent.OnMatchingOperatorChange(it)) },
-            onValueChange = { onEvent(MatchingLogicContract.UiEvent.OnMatchingValueChange(it)) },
-        )
+        MatchingLogicContract.ConditionType.CONTENT -> ConditionModeContent(uiState = uiState, onEvent = onEvent)
         MatchingLogicContract.ConditionType.DAY_OF_WEEK -> DayOfWeekModeContent(
             selectedDays = uiState.selectedDays,
             onDayToggled = { onEvent(MatchingLogicContract.UiEvent.OnDayToggled(it)) },
         )
+        MatchingLogicContract.ConditionType.EXTRACTED_VALUE -> ExtractedValueModeContent(uiState = uiState, onEvent = onEvent)
         MatchingLogicContract.ConditionType.TIME_RANGE -> TimeRangeModeContent(
             start = uiState.startTime,
             end = uiState.endTime,
@@ -272,20 +295,34 @@ private fun ConditionSheetButtons(isEdit: Boolean, onCancel: () -> Unit, onConfi
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Four type chips in a 2x2 grid, so none sits alone; "Extracted value" explains why it is disabled. */
 @Composable
 private fun ConditionTypePicker(
     selected: MatchingLogicContract.ConditionType,
+    extractedValueEnabled: Boolean,
     onSelect: (MatchingLogicContract.ConditionType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        MatchingLogicContract.ConditionType.entries.forEach { type ->
-            SegmentedButton(
-                selected = selected == type,
-                onClick = { onSelect(type) },
-                shape = RoundedCornerShape(8.dp),
-                label = { Text(type.displayName()) },
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MatchingLogicContract.ConditionType.entries.chunked(2).forEach { rowTypes ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowTypes.forEach { type ->
+                    FilterChip(
+                        selected = selected == type,
+                        onClick = { onSelect(type) },
+                        // Comparing an extracted value needs the rule to extract something first
+                        enabled = type != MatchingLogicContract.ConditionType.EXTRACTED_VALUE || extractedValueEnabled || selected == type,
+                        label = { Text(type.displayName()) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        if (!extractedValueEnabled && selected != MatchingLogicContract.ConditionType.EXTRACTED_VALUE) {
+            Text(
+                text = stringResource(R.string.matching_logic_extracted_disabled_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -293,12 +330,8 @@ private fun ConditionTypePicker(
 
 @Composable
 private fun ConditionModeContent(
-    condition: MatchingCondition,
-    operator: MatchingOperator,
-    value: String,
-    onConditionChange: (MatchingCondition) -> Unit,
-    onOperatorChange: (MatchingOperator) -> Unit,
-    onValueChange: (String) -> Unit,
+    uiState: MatchingLogicContract.UiState,
+    onEvent: (MatchingLogicContract.UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -308,37 +341,169 @@ private fun ConditionModeContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MatchingDropdown(
-                label = stringResource(R.string.rule_editor_condition),
-                selected = condition,
-                options = MatchingCondition.entries.toList(),
-                onSelect = onConditionChange,
-                displayName = { it.displayName() },
+                label = stringResource(R.string.matching_logic_look_in),
+                selected = uiState.matchingCondition,
+                options = lookInOrder,
+                onSelect = { onEvent(MatchingLogicContract.UiEvent.OnMatchingConditionChange(it)) },
+                displayName = { it.pickerLabel() },
                 modifier = Modifier.weight(1f),
             )
 
-            MatchingDropdown(
-                label = stringResource(R.string.rule_editor_operator),
-                selected = operator,
-                options = MatchingOperator.entries.toList(),
-                onSelect = onOperatorChange,
-                displayName = { it.displayName() },
+            OperatorDropdown(
+                selected = OperatorChoice(uiState.matchingOperator, uiState.matchingNegate),
+                onSelect = { onEvent(MatchingLogicContract.UiEvent.OnMatchingOperatorChange(it.operator, it.negate)) },
                 modifier = Modifier.weight(1f),
             )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Value input
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = { Text(stringResource(R.string.matching_logic_value_label)) },
-            placeholder = { Text(stringResource(R.string.matching_logic_value_hint)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = literalKeyboardOptions(ImeAction.Done),
-            keyboardActions = rememberClearFocusKeyboardActions(),
+        MatchingValuesInput(uiState = uiState, onEvent = onEvent)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        MatchCaseSwitch(
+            ignoreCase = uiState.matchingIgnoreCase,
+            onIgnoreCaseChange = { onEvent(MatchingLogicContract.UiEvent.OnIgnoreCaseChange(it)) },
         )
+    }
+}
+
+/** Input chips: type a value and press Enter / the add button; each added value is a removable chip. Any of them matches. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MatchingValuesInput(
+    uiState: MatchingLogicContract.UiState,
+    onEvent: (MatchingLogicContract.UiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        MatchingValueField(uiState = uiState, onEvent = onEvent)
+        MatchPreviewLine(uiState = uiState, modifier = Modifier.padding(top = 4.dp))
+        if (uiState.matchingValues.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                uiState.matchingValues.forEachIndexed { index, value ->
+                    InputChip(
+                        selected = false,
+                        onClick = { onEvent(MatchingLogicContract.UiEvent.OnRemoveMatchingValue(index)) },
+                        label = { Text(value) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.matching_logic_value_remove, value),
+                                modifier = Modifier.size(InputChipDefaults.IconSize),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        // The "any of these" explanation only matters once there is more than one value
+        if (uiState.matchingValues.size >= 2) {
+            Text(
+                text = stringResource(R.string.matching_logic_values_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * One line saying whether the condition as filled in matches the sample notification: an icon plus
+ * text (never colour alone). Nothing without a sample or while the condition is incomplete.
+ */
+@Composable
+internal fun MatchPreviewLine(uiState: MatchingLogicContract.UiState, modifier: Modifier = Modifier) {
+    val preview = uiState.matchPreview ?: return
+    val matches = preview == MatchingLogicContract.MatchPreview.MATCHES
+    val schedule = uiState.conditionType == MatchingLogicContract.ConditionType.DAY_OF_WEEK ||
+        uiState.conditionType == MatchingLogicContract.ConditionType.TIME_RANGE
+    val text = stringResource(
+        when {
+            schedule && matches -> R.string.matching_logic_preview_matches_arrival
+            schedule -> R.string.matching_logic_preview_no_match_arrival
+            matches -> R.string.matching_logic_preview_matches
+            else -> R.string.matching_logic_preview_no_match
+        },
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = if (matches) Icons.Default.Check else Icons.Default.Close,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = if (matches) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (matches) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** The text input of the value list; Enter or the add button moves its text into a chip. */
+@Composable
+private fun MatchingValueField(
+    uiState: MatchingLogicContract.UiState,
+    onEvent: (MatchingLogicContract.UiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = uiState.matchingValue,
+        onValueChange = { onEvent(MatchingLogicContract.UiEvent.OnMatchingValueChange(it)) },
+        label = { Text(stringResource(R.string.matching_logic_value_label)) },
+        isError = uiState.validationError != null,
+        supportingText = uiState.validationError?.let { error ->
+            { Text(text = error.asString(), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        },
+        placeholder = { Text(stringResource(R.string.matching_logic_value_hint)) },
+        trailingIcon = {
+            IconButton(
+                onClick = { onEvent(MatchingLogicContract.UiEvent.OnAddMatchingValue) },
+                enabled = uiState.matchingValue.isNotBlank(),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.matching_logic_value_add))
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        singleLine = true,
+        keyboardOptions = literalKeyboardOptions(ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onEvent(MatchingLogicContract.UiEvent.OnAddMatchingValue) }),
+    )
+}
+
+/** "Invert condition" switch of the extracted-value family: on means the condition matches when the notification does NOT satisfy it. */
+@Composable
+internal fun NegateSwitch(negate: Boolean, onNegateChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .toggleable(value = negate, role = Role.Switch, onValueChange = onNegateChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.matching_logic_negate), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(R.string.matching_logic_negate_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = negate, onCheckedChange = null)
     }
 }
 
@@ -453,7 +618,7 @@ private fun TimePickerButton(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> MatchingDropdown(
+internal fun <T> MatchingDropdown(
     label: String,
     selected: T,
     options: List<T>,
@@ -494,6 +659,22 @@ private fun <T> MatchingDropdown(
     }
 }
 
+/** Field order in the "Look in" picker: broadest first, the rarely-needed package name last. */
+private val lookInOrder: List<MatchingCondition> = listOf(
+    MatchingCondition.TITLE_OR_CONTENT,
+    MatchingCondition.TITLE,
+    MatchingCondition.TEXT_CONTENT,
+    MatchingCondition.APP_NAME,
+    MatchingCondition.PACKAGE_NAME,
+)
+
+@Composable
+private fun MatchingCondition.pickerLabel(): String = if (this == MatchingCondition.PACKAGE_NAME) {
+    stringResource(R.string.condition_field_package_name_advanced)
+} else {
+    displayName()
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun MatchingLogicBottomSheetPreview() {
@@ -503,7 +684,7 @@ private fun MatchingLogicBottomSheetPreview() {
             mode = MatchingLogicContract.UiState.Mode.ADD,
             matchingCondition = MatchingCondition.TEXT_CONTENT,
             matchingOperator = MatchingOperator.CONTAINS,
-            matchingValue = "delivery",
+            matchingValues = listOf("delivery", "shipped"),
         )
 
         Column(
@@ -523,14 +704,35 @@ private fun MatchingLogicBottomSheetPreview() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            ConditionModeContent(
-                condition = previewState.matchingCondition,
-                operator = previewState.matchingOperator,
-                value = previewState.matchingValue,
-                onConditionChange = {},
-                onOperatorChange = {},
-                onValueChange = {},
+            ConditionModeContent(uiState = previewState, onEvent = {})
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MatchPreviewLinePreview() {
+    NotificappTheme {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MatchPreviewLine(MatchingLogicContract.UiState(matchPreview = MatchingLogicContract.MatchPreview.MATCHES))
+            MatchPreviewLine(MatchingLogicContract.UiState(matchPreview = MatchingLogicContract.MatchPreview.DOES_NOT_MATCH))
+            MatchPreviewLine(
+                MatchingLogicContract.UiState(
+                    conditionType = MatchingLogicContract.ConditionType.DAY_OF_WEEK,
+                    matchPreview = MatchingLogicContract.MatchPreview.MATCHES,
+                ),
             )
+        }
+    }
+}
+
+@Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MatchPreviewLineDarkPreview() {
+    NotificappTheme(darkTheme = true) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MatchPreviewLine(MatchingLogicContract.UiState(matchPreview = MatchingLogicContract.MatchPreview.MATCHES))
+            MatchPreviewLine(MatchingLogicContract.UiState(matchPreview = MatchingLogicContract.MatchPreview.DOES_NOT_MATCH))
         }
     }
 }

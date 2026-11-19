@@ -2,8 +2,11 @@ package dev.gaferneira.notificapp.features.ruleeditor.viewmodel
 
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.ui.StringResolver
 import dev.gaferneira.notificapp.core.ui.UiText
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
+import dev.gaferneira.notificapp.domain.model.RuleField.FieldType
 import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContract.PreviewResult
 import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContract.UiEffect
 import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContract.UiEvent
@@ -29,6 +32,7 @@ class ExtractDataViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val notificationRepository = FakeNotificationRepository()
+    private val names = StringResolver { id -> "string-$id" }
 
     private lateinit var viewModel: ExtractDataViewModel
 
@@ -37,6 +41,7 @@ class ExtractDataViewModelTest {
         Dispatchers.setMain(testDispatcher)
         viewModel = ExtractDataViewModel(
             notificationRepository = notificationRepository,
+            stringResolver = names,
             defaultDispatcher = testDispatcher,
         )
     }
@@ -53,8 +58,8 @@ class ExtractDataViewModelTest {
         fun `init seeds the draft fields and the editing flag`() {
             // Given: two existing fields for an edit flow
             val fields = persistentListOf(
-                createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection),
-                createTestField(id = "f2", method = ExtractionMethod.SmartDateDetection),
+                createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection()),
+                createTestField(id = "f2", method = ExtractionMethod.SmartDateDetection()),
             )
 
             // When: initializing for editing
@@ -111,7 +116,7 @@ class ExtractDataViewModelTest {
         fun `field saved with no editing id appends to the draft and closes the nested sheet`() {
             // Given: the nested sheet is open for a new field
             viewModel.onEvent(UiEvent.OnAddFieldClicked)
-            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection)
+            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())
 
             // When: saving the field
             viewModel.onEvent(UiEvent.OnFieldSaved(field))
@@ -126,11 +131,11 @@ class ExtractDataViewModelTest {
         @Test
         fun `field saved while editing replaces the existing draft field`() {
             // Given: an existing draft field being edited
-            val original = createTestField(id = "f1", name = "Old", method = ExtractionMethod.SmartAmountDetection)
+            val original = createTestField(id = "f1", name = "Old", method = ExtractionMethod.SmartAmountDetection())
             viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(original), isEditingAction = true, sampleText = null))
             viewModel.onEvent(UiEvent.OnEditFieldClicked("f1"))
 
-            val updated = createTestField(id = "f1", name = "New", method = ExtractionMethod.SmartAmountDetection)
+            val updated = createTestField(id = "f1", name = "New", method = ExtractionMethod.SmartAmountDetection())
 
             // When: saving the updated field
             viewModel.onEvent(UiEvent.OnFieldSaved(updated))
@@ -144,7 +149,7 @@ class ExtractDataViewModelTest {
         @Test
         fun `remove field clicked removes it from the draft`() {
             // Given: a draft with one field
-            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection)
+            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())
             viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(field), isEditingAction = false, sampleText = null))
 
             // When: removing it
@@ -176,8 +181,8 @@ class ExtractDataViewModelTest {
         }
 
         @Test
-        fun `auto generate with no numbers in the text sends a ShowError effect`() = runTest(testDispatcher) {
-            // Given: sample text with no digits
+        fun `auto generate with nothing to suggest sends a ShowError effect`() = runTest(testDispatcher) {
+            // Given: sample text with nothing the detectors recognise
             viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = "no numbers here"))
 
             viewModel.effect.test {
@@ -186,46 +191,135 @@ class ExtractDataViewModelTest {
                 testDispatcher.scheduler.advanceUntilIdle()
 
                 // Then: a ShowError effect is sent
-                awaitItem() shouldBe UiEffect.ShowError(UiText.StringResource(R.string.extract_data_error_no_numbers))
+                awaitItem() shouldBe UiEffect.ShowError(UiText.StringResource(R.string.extract_data_error_no_suggestions))
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
         @Test
-        fun `auto generate with a single number populates one Amount field`() {
-            // Given: sample text with a single number
-            viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = "Total: 153,50 kr"))
+        fun `bank notification suggests only the transaction Amount as currency`() {
+            // Given: a Revolut notification with a transaction and a balance
+            viewModel.onEvent(
+                UiEvent.Init(
+                    initialFields = persistentListOf(),
+                    isEditingAction = false,
+                    sampleText = "You spent €612.40 at MediaMarkt. Balance: €1,234.56",
+                ),
+            )
 
             // When: auto-generating
             viewModel.onEvent(UiEvent.OnAutoGenerate)
 
-            // Then: a single "Amount" field is in the draft
-            viewModel.uiState.value.fields.map { it.name } shouldBe listOf("Amount")
+            // Then: one smart Amount field of type CURRENCY, previewing the transaction
+            val field = viewModel.uiState.value.fields.single()
+            field.name shouldBe names.get(R.string.suggested_field_amount)
+            field.method shouldBe ExtractionMethod.SmartAmountDetection()
+            field.fieldType shouldBe FieldType.CURRENCY
         }
 
         @Test
-        fun `auto generate with multiple numbers populates indexed Amount fields`() {
-            // Given: sample text with two numbers
-            viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = "153,50 kr and 20,00 kr"))
+        fun `Amazon delivery notification suggests Date and Time`() {
+            // Given: a delivery notification
+            viewModel.onEvent(
+                UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = "Arriving tomorrow by 9 PM"),
+            )
 
             // When: auto-generating
             viewModel.onEvent(UiEvent.OnAutoGenerate)
 
-            // Then: fields are named "Amount 1" and "Amount 2"
-            viewModel.uiState.value.fields.map { it.name } shouldBe listOf("Amount 1", "Amount 2")
+            // Then: Date (DATE) and Time (STRING) are proposed, and no spurious Amount
+            val fields = viewModel.uiState.value.fields
+            fields.map { it.name } shouldBe listOf(names.get(R.string.suggested_field_date), names.get(R.string.suggested_field_time))
+            fields.map { it.fieldType } shouldBe listOf(FieldType.DATE, FieldType.STRING)
         }
 
         @Test
-        fun `auto generate replaces any existing draft fields`() {
-            // Given: a draft that already has a field and sample text with one number
-            val existing = createTestField(id = "f1", name = "Old", method = ExtractionMethod.SmartAmountDetection)
-            viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(existing), isEditingAction = true, sampleText = "Total: 10"))
+        fun `one-time code notification suggests a Code field`() {
+            // Given: an OTP notification
+            viewModel.onEvent(
+                UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = "Your verification code is 482913"),
+            )
 
             // When: auto-generating
             viewModel.onEvent(UiEvent.OnAutoGenerate)
 
-            // Then: the existing field is replaced by the generated one
-            viewModel.uiState.value.fields.map { it.name } shouldBe listOf("Amount")
+            // Then: a smart code field
+            viewModel.uiState.value.fields.map { it.method } shouldBe listOf(ExtractionMethod.SmartCodeDetection)
+        }
+
+        @Test
+        fun `a detection found only in the title is suggested with the Title source`() {
+            // Given: a code that only appears in the title
+            viewModel.onEvent(
+                UiEvent.Init(
+                    initialFields = persistentListOf(),
+                    isEditingAction = false,
+                    sampleTitle = "Your verification code is 482913",
+                    sampleText = "Do not share it",
+                ),
+            )
+
+            // When: auto-generating
+            viewModel.onEvent(UiEvent.OnAutoGenerate)
+
+            // Then: the field reads from the title
+            viewModel.uiState.value.fields.single().source shouldBe ExtractionSource.TITLE
+        }
+
+        @Test
+        fun `auto generate appends and keeps existing fields, skipping methods already present`() {
+            // Given: a draft that already has a smart amount field
+            val existing = createTestField(id = "f1", name = "Old", method = ExtractionMethod.SmartAmountDetection())
+            viewModel.onEvent(
+                UiEvent.Init(
+                    initialFields = persistentListOf(existing),
+                    isEditingAction = true,
+                    sampleText = "You spent €612.40 on 12/03/2025",
+                ),
+            )
+
+            // When: auto-generating
+            viewModel.onEvent(UiEvent.OnAutoGenerate)
+
+            // Then: the user's field is untouched and only the Date is appended
+            val fields = viewModel.uiState.value.fields
+            fields.first() shouldBe existing
+            fields.map { it.method } shouldBe listOf(ExtractionMethod.SmartAmountDetection(), ExtractionMethod.SmartDateDetection())
+        }
+
+        @Test
+        fun `auto generate with every suggestion already present sends the no suggestions error`() = runTest(testDispatcher) {
+            // Given: the only detectable thing is already a field
+            val existing = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())
+            viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(existing), isEditingAction = true, sampleText = "Paid €10.00"))
+
+            viewModel.effect.test {
+                // When: auto-generating
+                viewModel.onEvent(UiEvent.OnAutoGenerate)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                // Then: nothing is added and the error is shown
+                awaitItem() shouldBe UiEffect.ShowError(UiText.StringResource(R.string.extract_data_error_no_suggestions))
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.uiState.value.fields shouldBe listOf(existing)
+        }
+
+        @Test
+        fun `a quantity with a unit is suggested as a NUMBER field with that unit`() {
+            // Given: a data-usage notification
+            viewModel.onEvent(
+                UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = "You have used 4.5 GB of data"),
+            )
+
+            // When: auto-generating
+            viewModel.onEvent(UiEvent.OnAutoGenerate)
+
+            // Then: a Quantity field of type NUMBER with the detected unit
+            val field = viewModel.uiState.value.fields.single()
+            field.name shouldBe names.get(R.string.suggested_field_quantity)
+            field.fieldType shouldBe FieldType.NUMBER
+            field.defaultUnit shouldBe "GB"
         }
     }
 
@@ -239,7 +333,7 @@ class ExtractDataViewModelTest {
             viewModel.uiState.value.canConfirm shouldBe false
 
             // When: a field is added
-            viewModel.onEvent(UiEvent.OnFieldSaved(createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection)))
+            viewModel.onEvent(UiEvent.OnFieldSaved(createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())))
 
             // Then: confirm becomes allowed
             viewModel.uiState.value.canConfirm shouldBe true
@@ -248,7 +342,7 @@ class ExtractDataViewModelTest {
         @Test
         fun `confirm emits Committed with the draft fields then Dismiss`() = runTest(testDispatcher) {
             // Given: a draft with a field
-            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection)
+            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())
             viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(field), isEditingAction = false, sampleText = null))
 
             viewModel.effect.test {
@@ -281,7 +375,7 @@ class ExtractDataViewModelTest {
         @Test
         fun `dismiss discards the draft and emits Dismiss without Committed`() = runTest(testDispatcher) {
             // Given: a draft with a field
-            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection)
+            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())
             viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(field), isEditingAction = true, sampleText = null))
 
             viewModel.effect.test {
@@ -350,7 +444,7 @@ class ExtractDataViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             // Then: the preview entry is a Failure, not a missing key or an exception
-            viewModel.uiState.value.previewResults["f1"] shouldBe PreviewResult.Failure("Pattern did not match")
+            viewModel.uiState.value.previewResults["f1"] shouldBe PreviewResult.Failure(UiText.StringResource(R.string.extraction_failure_pattern_no_match))
         }
 
         @Test
@@ -405,21 +499,17 @@ class ExtractDataViewModelTest {
 
         @Test
         fun `auto generate recomputes previews for the newly generated fields`() = runTest(testDispatcher) {
-            // Given: init with a two-line sample text (auto-generate targets line 10 for its single field,
-            // which exists on line 2 of a multi-line sample containing one number)
-            val multiLineSample = (1..9).joinToString("\n") { "filler" } + "\nTotal: 153 kr"
-            viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = multiLineSample))
+            // Given: a sample with a currency amount
+            viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(), isEditingAction = false, sampleText = "Paid €153.50 today"))
 
             // When: auto-generating
             viewModel.onEvent(UiEvent.OnAutoGenerate)
             testDispatcher.scheduler.advanceUntilIdle()
 
-            // Then: previewResults has an entry keyed by the generated field's id, with a Success result
-            // extracting the target line's content
+            // Then: previewResults has a Success entry for the generated amount field
             val state = viewModel.uiState.value
-            val generatedId = state.fields.single().id
-            state.previewResults.keys shouldBe setOf(generatedId)
-            (state.previewResults.getValue(generatedId) as PreviewResult.Success).value shouldBe "Total: 153 kr"
+            val generatedId = state.fields.first().id
+            (state.previewResults.getValue(generatedId) as PreviewResult.Success).value shouldBe "€153.50"
         }
 
         @Test
@@ -542,7 +632,7 @@ class ExtractDataViewModelTest {
         @Test
         fun `confirm after selecting an override emits Committed with only the draft fields`() = runTest(testDispatcher) {
             // Given: a draft field and a selected override
-            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection)
+            val field = createTestField(id = "f1", method = ExtractionMethod.SmartAmountDetection())
             viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(field), isEditingAction = false, sampleText = null))
             viewModel.onEvent(
                 UiEvent.OnHistoryNotificationSelected(createTestNotification(id = "n1", content = "Total: 153 kr")),
@@ -638,6 +728,46 @@ class ExtractDataViewModelTest {
             val state = viewModel.uiState.value
             state.isLoadingHistory shouldBe false
             state.historyResults shouldBe emptyList()
+        }
+    }
+
+    @Nested
+    inner class SourcePreviewTests {
+
+        @Test
+        fun `each field previews against the text of its own source`() = runTest(testDispatcher) {
+            val title = createTestField(id = "t", method = ExtractionMethod.SmartAmountDetection(), source = ExtractionSource.TITLE)
+            val content = createTestField(id = "c", method = ExtractionMethod.SmartAmountDetection(), source = ExtractionSource.CONTENT)
+
+            viewModel.onEvent(
+                UiEvent.Init(
+                    initialFields = persistentListOf(title, content),
+                    isEditingAction = false,
+                    sampleText = "Paid 70 USD",
+                    sampleTitle = "Paid 50 USD",
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.previewResults["t"] shouldBe PreviewResult.Success("50 USD")
+            viewModel.uiState.value.previewResults["c"] shouldBe PreviewResult.Success("70 USD")
+        }
+
+        @Test
+        fun `an override notification previews by field source and never falls back to raw content`() = runTest(testDispatcher) {
+            val title = createTestField(id = "t", method = ExtractionMethod.SmartAmountDetection(), source = ExtractionSource.TITLE)
+            val content = createTestField(id = "c", method = ExtractionMethod.SmartAmountDetection())
+            viewModel.onEvent(UiEvent.Init(initialFields = persistentListOf(title, content), isEditingAction = true, sampleText = null))
+
+            viewModel.onEvent(
+                UiEvent.OnHistoryNotificationSelected(
+                    createTestNotification(title = "Paid 50 USD", content = null, rawContent = "Paid 99 USD"),
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.previewResults["t"] shouldBe PreviewResult.Success("50 USD")
+            (viewModel.uiState.value.previewResults["c"] is PreviewResult.Failure) shouldBe true
         }
     }
 }

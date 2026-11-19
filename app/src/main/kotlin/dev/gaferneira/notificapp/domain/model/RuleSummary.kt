@@ -14,6 +14,8 @@ data class RuleSummary(
     val actions: List<Action>,
     /** Whether the enabled actions will run, or matches are only recorded (test mode). */
     val actionRun: ActionRun = ActionRun.NONE,
+    /** Names of the rule's extracted fields by id, so a condition on an extracted value can name its field. */
+    val fieldNames: Map<String, String> = emptyMap(),
 ) {
     /** An action in the summary; [isEnabled] false means it is configured but currently switched off. */
     data class Action(val type: ActionType, val isEnabled: Boolean = true)
@@ -76,5 +78,6 @@ fun Rule.toSummary(includeDisabledActions: Boolean = false): RuleSummary {
         conditions = conditions,
         actions = described.map { RuleSummary.Action(type = it.type, isEnabled = it.isEnabled) },
         actionRun = actionRun,
+        fieldNames = actions.filter { it.type == ActionType.SAVE_DATA }.flatMap { it.fields }.associate { it.id to it.name },
     )
 }

@@ -192,6 +192,9 @@ dependencies {
     // fully user-entered/dynamic)
     implementation(libs.okhttp)
 
+    // Linear-time regex engine for user-written patterns (ADR 016)
+    implementation(libs.re2j)
+
     // Debug/Preview
     debugImplementation(libs.bundles.compose.debug)
 

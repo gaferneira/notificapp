@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.testutil
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ConditionCombinator
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.Notification
@@ -45,16 +46,22 @@ fun createTestNotification(
     sbnKey = sbnKey,
 )
 
+@Suppress("LongParameterList") // test fixture builder: one defaulted knob per condition field
 fun createTestCondition(
     id: String = "test-condition-id",
     condition: MatchingCondition = MatchingCondition.TEXT_CONTENT,
     operator: MatchingOperator = MatchingOperator.CONTAINS,
-    value: String = "",
+    value: String = "test-value",
+    ignoreCase: Boolean = true,
+    negate: Boolean = false,
+    values: List<String> = listOf(value),
 ): RuleCondition.ContentMatchCondition = RuleCondition.ContentMatchCondition(
     id = id,
     condition = condition,
     operator = operator,
-    value = value,
+    values = values,
+    ignoreCase = ignoreCase,
+    negate = negate,
 )
 
 fun createTestDayOfWeekCondition(
@@ -82,6 +89,7 @@ fun createTestField(
     method: RuleField.ExtractionMethod,
     isRequired: Boolean = false,
     defaultUnit: String? = null,
+    source: ExtractionSource = ExtractionSource.CONTENT,
 ): RuleField = RuleField(
     id = id,
     name = name,
@@ -89,6 +97,7 @@ fun createTestField(
     method = method,
     isRequired = isRequired,
     defaultUnit = defaultUnit,
+    source = source,
 )
 
 fun createTestAction(

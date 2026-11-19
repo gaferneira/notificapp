@@ -11,9 +11,8 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "text_content", "operator": "contains", "value": "verification code" },
-      { "type": "content_match", "id": "cond-2", "condition": "text_content", "operator": "contains", "value": "OTP" },
-      { "type": "content_match", "id": "cond-3", "condition": "text_content", "operator": "contains", "value": "one-time code" }
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["verification code", "one-time code", "security code", "login code"] },
+      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["OTP", "passcode"] }
     ],
     "actions": [
       { "id": "action-1", "type": "flash_alert", "isEnabled": true, "config": {}, "fields": [] }

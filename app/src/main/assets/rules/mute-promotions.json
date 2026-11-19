@@ -11,9 +11,8 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "text_content", "operator": "contains", "value": "% off" },
-      { "type": "content_match", "id": "cond-2", "condition": "text_content", "operator": "contains", "value": "Sale" },
-      { "type": "content_match", "id": "cond-3", "condition": "text_content", "operator": "contains", "value": "Limited time" }
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["% off", "limited time", "promo code"] },
+      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["sale", "deal", "coupon"] }
     ],
     "actions": [
       { "id": "action-1", "type": "dismiss_notification", "isEnabled": true, "config": {}, "fields": [] }

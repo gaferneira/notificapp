@@ -43,7 +43,7 @@ private fun RuleSummary.sentence(): String {
     if (conditionMatch == ConditionMatch.NONE) {
         return stringResource(R.string.rule_summary_no_conditions, scopeText, actionsText)
     }
-    val conditionsText = conditions.map { it.displayText() }.joinToString("; ")
+    val conditionsText = conditions.map { it.displayText(fieldNames) }.joinToString("; ")
     val matchText = stringResource(
         when (conditionMatch) {
             ConditionMatch.ALL -> R.string.rule_summary_match_all

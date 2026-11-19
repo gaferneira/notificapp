@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.core.data.local.entity.RuleFieldEntity
 import dev.gaferneira.notificapp.core.rulesharing.dto.ExtractionMethodDto
 import dev.gaferneira.notificapp.core.rulesharing.toDomain
 import dev.gaferneira.notificapp.core.rulesharing.toDto
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.RuleField
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -15,7 +16,7 @@ import timber.log.Timber
  * wire format uses), discriminated by its `type` property - mirroring how
  * [RuleConditionMapper] stores conditions. The domain model itself is never serialized.
  *
- * Decoding policy: an unknown `field_type` name falls back to [RuleField.FieldType.STRING]; a field
+ * Decoding policy: an unknown `field_type` name falls back to [RuleField.FieldType.STRING] and an unknown `source` to [ExtractionSource.CONTENT]; a field
  * whose extraction method cannot be decoded is skipped by [toDomainList].
  */
 internal object RuleFieldMapper {
@@ -40,6 +41,7 @@ internal object RuleFieldMapper {
         methodConfig = json.encodeToString(ExtractionMethodDto.serializer(), domain.method.toDto()),
         isRequired = domain.isRequired,
         defaultUnit = domain.defaultUnit,
+        source = domain.source.name,
     )
 
     /**
@@ -56,12 +58,19 @@ internal object RuleFieldMapper {
         method = json.decodeFromString(ExtractionMethodDto.serializer(), entity.methodConfig).toDomain(),
         isRequired = entity.isRequired,
         defaultUnit = entity.defaultUnit,
+        source = sourceFromStorage(entity.source),
     )
 
     /** Maps a stored `field_type` name to [RuleField.FieldType], falling back to STRING when unknown. */
     fun fieldTypeFromStorage(name: String): RuleField.FieldType = RuleField.FieldType.entries.firstOrNull { it.name == name } ?: run {
         Timber.e("Unknown field type '$name', falling back to STRING")
         RuleField.FieldType.STRING
+    }
+
+    /** Maps a stored `source` name to [ExtractionSource], falling back to CONTENT when unknown. */
+    fun sourceFromStorage(name: String): ExtractionSource = ExtractionSource.entries.firstOrNull { it.name == name } ?: run {
+        Timber.e("Unknown extraction source '$name', falling back to CONTENT")
+        ExtractionSource.CONTENT
     }
 
     /**

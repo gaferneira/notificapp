@@ -20,7 +20,7 @@ import java.time.ZoneOffset
 class ExtractionPreviewerTest {
 
     private val previewer = ExtractionPreviewer(RuleEngine())
-    private val notification = createTestNotification(id = "n1", title = "ICA Kvantum", rawContent = "ICA Kvantum 123")
+    private val notification = createTestNotification(id = "n1", title = "ICA Kvantum", content = "ICA Kvantum 123", rawContent = "ICA Kvantum 123")
 
     private val amountField = createTestField(
         id = "f-amount",
@@ -102,7 +102,7 @@ class ExtractionPreviewerTest {
     @Test
     fun `a stored value the rule no longer extracts is reported as removed`() {
         // Given: the regex no longer finds digits
-        val noDigits = createTestNotification(id = "n1", title = "ICA Kvantum", rawContent = "ICA Kvantum")
+        val noDigits = createTestNotification(id = "n1", title = "ICA Kvantum", content = "ICA Kvantum", rawContent = "ICA Kvantum")
         val result = previewer.preview(noDigits, listOf(rule()), listOf(execution(data = mapOf("f-amount" to "123"))), zone = ZoneOffset.UTC)
 
         result.matches.single().fieldDiffs.single().change shouldBe FieldChange.REMOVED

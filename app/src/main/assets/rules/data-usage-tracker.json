@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "rule": {
+    "id": "template-data-usage-tracker",
+    "name": "Mobile data usage",
+    "description": "Records how much mobile data you have used and your plan size from your carrier's usage alerts, in GB. Pick your carrier app in the next step.",
+    "category": "Usage",
+    "isActive": true,
+    "isDryRun": false,
+    "targetApps": null,
+    "isIncludeMode": true,
+    "conditionLogic": "ALL",
+    "conditions": [
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["data"] },
+      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["GB", "MB"] }
+    ],
+    "actions": [
+      {
+        "id": "action-1",
+        "type": "save_data",
+        "isEnabled": true,
+        "config": {},
+        "fields": [
+          { "id": "field-1", "name": "Used", "fieldType": "number", "isRequired": false, "method": { "type": "smart_number", "occurrence": 1 }, "unit": "GB", "source": "title_and_content" },
+          { "id": "field-2", "name": "Plan", "fieldType": "number", "isRequired": false, "method": { "type": "smart_number", "occurrence": 2 }, "unit": "GB", "source": "title_and_content" }
+        ]
+      }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+}

@@ -65,6 +65,11 @@ object RuleEditorContract {
         val initialRule: RuleUiModel = RuleUiModel(),
         /** Whether the discard-changes confirmation is visible */
         val showUnsavedChangesDialog: Boolean = false,
+        /**
+         * Whether the "Needs attention" card may be shown: set by the first blocked Save attempt, so a
+         * brand-new rule does not open with errors the user has not had a chance to fix.
+         */
+        val showAttentionCard: Boolean = false,
         /** Validation errors by field */
         val validationErrors: Map<String, UiText> = emptyMap(),
         /** List of enabled apps for filtering available apps in the picker */
@@ -124,6 +129,14 @@ object RuleEditorContract {
         /** Blocking issues of steps before the review step, to surface (with a jump) on the review step. */
         val earlierStepIssues: List<EditorIssue>
             get() = blockingIssues.filter { it.step != EditorStep.REVIEW }
+
+        /** The issues the "Needs attention" card lists on the single page: none until a Save attempt was blocked. */
+        val attentionIssues: List<EditorIssue>
+            get() = if (showAttentionCard) blockingIssues else emptyList()
+
+        /** The earlier-step issues the guided Review step lists in its card: none until a Save attempt was blocked. */
+        val attentionEarlierStepIssues: List<EditorIssue>
+            get() = if (showAttentionCard) earlierStepIssues else emptyList()
 
         /** The issue that currently disables Next on [currentStep] (guided flow), or null when Next is allowed. */
         val nextBlockedBy: EditorIssue?

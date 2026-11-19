@@ -81,4 +81,6 @@ data class ExtractedDataUpdate(
     val executionId: String,
     val fields: List<RuleField>,
     val extractedData: Map<String, String>,
+    /** Notification capture time; anchors the year of yearless dates. Null falls back to now. */
+    val referenceMillis: Long? = null,
 )

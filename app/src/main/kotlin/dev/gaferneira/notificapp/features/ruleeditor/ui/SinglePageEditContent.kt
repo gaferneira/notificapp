@@ -44,9 +44,9 @@ internal fun SinglePageEditContent(uiState: UiState, onEvent: (UiEvent) -> Unit,
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (uiState.blockingIssues.isNotEmpty()) {
+        if (uiState.attentionIssues.isNotEmpty()) {
             NeedsAttentionCard(
-                issues = uiState.blockingIssues,
+                issues = uiState.attentionIssues,
                 onIssueClick = { issue ->
                     coroutineScope.launch {
                         when (issue.step) {

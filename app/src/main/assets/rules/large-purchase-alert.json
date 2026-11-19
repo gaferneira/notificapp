@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "rule": {
+    "id": "template-large-purchase-alert",
+    "name": "Large purchase alert",
+    "description": "Flashes the torch and records the amount when a card purchase is over 200. Pick your banking app in the next step and change the limit in the amount condition.",
+    "category": "Finance",
+    "isActive": true,
+    "isDryRun": false,
+    "targetApps": null,
+    "isIncludeMode": true,
+    "conditionLogic": "ALL",
+    "conditions": [
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["purchase", "charged", "spent", "payment"] },
+      { "type": "extracted_value", "id": "cond-2", "fieldId": "field-1", "comparator": "greater_than", "value": "200" }
+    ],
+    "actions": [
+      {
+        "id": "action-1",
+        "type": "save_data",
+        "isEnabled": true,
+        "config": {},
+        "fields": [
+          { "id": "field-1", "name": "Amount", "fieldType": "currency", "isRequired": false, "method": { "type": "smart_amount" }, "source": "title_and_content" }
+        ]
+      },
+      { "id": "action-2", "type": "flash_alert", "isEnabled": true, "config": {}, "fields": [] }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+}

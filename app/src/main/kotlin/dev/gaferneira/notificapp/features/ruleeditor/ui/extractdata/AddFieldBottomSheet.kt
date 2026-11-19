@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Numbers
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -47,11 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -60,6 +59,7 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.components.SelectableFilterChip
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AddFieldContract
@@ -68,9 +68,10 @@ import dev.gaferneira.notificapp.features.ruleeditor.contract.AddFieldContract.U
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.proseKeyboardOptions
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.rememberClearFocusKeyboardActions
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.sheetInsetsPadding
-import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.FixedPositionConfig
-import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.JsonPathConfig
+import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.ContainsTextConfig
 import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.LineExtractionConfig
+import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.OccurrenceNoun
+import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.OccurrenceSelector
 import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.RegexConfig
 import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.SectionHeader
 import dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata.fieldconfig.SplitByDelimiterConfig
@@ -220,11 +221,36 @@ private fun AddFieldBottomSheetContent(
                 supportingText = uiState.validationErrors["fieldName"]?.let { { Text(it.asString()) } },
             )
 
-            // Field type selection
-            FieldTypePicker(
-                selectedType = uiState.fieldType,
-                onTypeChange = { onEvent(UiEvent.OnFieldTypeChange(it)) },
+            // Source selection: which part of the notification to extract from
+            SourcePicker(
+                selectedSource = uiState.source,
+                onSourceChange = { onEvent(UiEvent.OnSourceChange(it)) },
             )
+
+            // Notification sample: tap the value to extract; the extracted value is highlighted
+            val success = uiState.previewResult as? AddFieldContract.PreviewResult.Success
+            if (uiState.sampleText.isNotEmpty()) {
+                SampleSection(
+                    sampleText = uiState.sampleText,
+                    tokens = uiState.sampleTokens,
+                    proposals = uiState.proposals,
+                    currentMethod = uiState.extractionMethod,
+                    highlightStart = success?.startIndex ?: -1,
+                    highlightEnd = success?.endIndex ?: -1,
+                    onTokenSelected = { onEvent(UiEvent.OnSampleTokenSelected(it)) },
+                    onProposalSelected = { onEvent(UiEvent.OnProposalSelected(it)) },
+                )
+            }
+
+            // Preview result of the current method
+            if (uiState.previewResult != AddFieldContract.PreviewResult.None) {
+                Text(
+                    text = stringResource(R.string.add_field_preview_result),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                PreviewResultCard(result = uiState.previewResult)
+            }
 
             // Method Type Selection
             MethodTypeDropdown(
@@ -232,22 +258,22 @@ private fun AddFieldBottomSheetContent(
                 onMethodTypeChange = { onEvent(UiEvent.OnMethodTypeChange(it)) },
             )
 
+            // Field type selection (follows the method until the user picks one)
+            FieldTypePicker(
+                selectedType = uiState.fieldType,
+                onTypeChange = { onEvent(UiEvent.OnFieldTypeChange(it)) },
+            )
+
             // Method-specific configuration based on selected type
             when (uiState.selectedMethodType) {
-                AddFieldContract.MethodType.FIXED_POSITION -> {
-                    FixedPositionConfig(
-                        startIndex = uiState.fixedStartIndex,
-                        endIndex = uiState.fixedEndIndex,
-                        onStartIndexChange = { onEvent(UiEvent.OnStartIndexChange(it)) },
-                        onEndIndexChange = { onEvent(UiEvent.OnEndIndexChange(it)) },
-                    )
-                }
                 AddFieldContract.MethodType.TEXT_BETWEEN_ANCHORS -> {
                     TextBetweenAnchorsConfig(
                         startAnchor = uiState.startAnchor,
                         endAnchor = uiState.endAnchor,
                         onStartAnchorChange = { onEvent(UiEvent.OnStartAnchorChange(it)) },
                         onEndAnchorChange = { onEvent(UiEvent.OnEndAnchorChange(it)) },
+                        ignoreCase = uiState.ignoreCase,
+                        onIgnoreCaseChange = { onEvent(UiEvent.OnIgnoreCaseChange(it)) },
                         errors = uiState.validationErrors,
                     )
                 }
@@ -266,6 +292,8 @@ private fun AddFieldBottomSheetContent(
                         maxLength = uiState.afterKeywordMaxLength,
                         onKeywordChange = { onEvent(UiEvent.OnAfterKeywordChange(it)) },
                         onMaxLengthChange = { onEvent(UiEvent.OnAfterKeywordMaxLengthChange(it)) },
+                        ignoreCase = uiState.ignoreCase,
+                        onIgnoreCaseChange = { onEvent(UiEvent.OnIgnoreCaseChange(it)) },
                         error = uiState.validationErrors["afterKeyword"],
                     )
                 }
@@ -273,6 +301,8 @@ private fun AddFieldBottomSheetContent(
                     TextBeforeKeywordConfig(
                         keyword = uiState.beforeKeyword,
                         onKeywordChange = { onEvent(UiEvent.OnBeforeKeywordChange(it)) },
+                        ignoreCase = uiState.ignoreCase,
+                        onIgnoreCaseChange = { onEvent(UiEvent.OnIgnoreCaseChange(it)) },
                         error = uiState.validationErrors["beforeKeyword"],
                     )
                 }
@@ -290,11 +320,13 @@ private fun AddFieldBottomSheetContent(
                         onTakeIndexChange = { onEvent(UiEvent.OnTakeIndexChange(it)) },
                     )
                 }
-                AddFieldContract.MethodType.JSON_PATH -> {
-                    JsonPathConfig(
-                        path = uiState.jsonPath,
-                        onPathChange = { onEvent(UiEvent.OnJsonPathChange(it)) },
-                        error = uiState.validationErrors["jsonPath"],
+                AddFieldContract.MethodType.CONTAINS_TEXT -> {
+                    ContainsTextConfig(
+                        terms = uiState.containsTerms,
+                        ignoreCase = uiState.ignoreCase,
+                        onTermsChange = { onEvent(UiEvent.OnContainsTermsChange(it)) },
+                        onIgnoreCaseChange = { onEvent(UiEvent.OnIgnoreCaseChange(it)) },
+                        error = uiState.validationErrors["containsTerms"],
                     )
                 }
                 AddFieldContract.MethodType.SMART_AMOUNT -> {
@@ -319,6 +351,28 @@ private fun AddFieldBottomSheetContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                AddFieldContract.MethodType.SMART_NUMBER -> {
+                    SectionHeader(
+                        icon = Icons.Default.Numbers,
+                        title = stringResource(R.string.add_field_smart_detection),
+                    )
+                    Text(
+                        text = stringResource(R.string.add_field_smart_number_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                AddFieldContract.MethodType.SMART_TIME -> {
+                    SectionHeader(
+                        icon = Icons.Default.Schedule,
+                        title = stringResource(R.string.add_field_smart_detection),
+                    )
+                    Text(
+                        text = stringResource(R.string.add_field_smart_time_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 AddFieldContract.MethodType.SMART_CODE -> {
                     SectionHeader(
                         icon = Icons.Default.Lock,
@@ -330,6 +384,15 @@ private fun AddFieldBottomSheetContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+
+            if (uiState.supportsOccurrence) {
+                OccurrenceSelector(
+                    occurrence = uiState.occurrence,
+                    onOccurrenceChange = { onEvent(UiEvent.OnOccurrenceChange(it)) },
+                    candidateCount = uiState.occurrenceCandidateCount,
+                    noun = uiState.selectedMethodType.occurrenceNoun(),
+                )
             }
 
             // Optional default unit (NUMBER / CURRENCY fields)
@@ -353,59 +416,6 @@ private fun AddFieldBottomSheetContent(
                     keyboardActions = rememberClearFocusKeyboardActions(),
                 )
             }
-
-            // Preview Result Section (Notification Sample + Extracted Value)
-            if (uiState.previewResult != AddFieldContract.PreviewResult.None) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    // Notification Sample with Highlighting
-                    val highlightStart = (uiState.previewResult as? AddFieldContract.PreviewResult.Success)?.startIndex ?: -1
-                    val highlightEnd = (uiState.previewResult as? AddFieldContract.PreviewResult.Success)?.endIndex ?: -1
-
-                    Text(
-                        text = stringResource(R.string.add_field_preview_result),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    // Notification Sample Card
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = MaterialTheme.shapes.medium,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.add_field_sample_text),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            if (highlightStart >= 0 && highlightEnd > 0) {
-                                HighlightedText(
-                                    text = uiState.sampleText,
-                                    highlightStart = highlightStart,
-                                    highlightEnd = highlightEnd,
-                                )
-                            } else {
-                                Text(
-                                    text = uiState.sampleText,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-
-                    // Preview Result Card
-                    PreviewResultCard(result = uiState.previewResult)
-                }
-            }
         }
     }
 }
@@ -417,6 +427,38 @@ private fun RuleField.FieldType.labelRes(): Int = when (this) {
     RuleField.FieldType.DATE -> R.string.add_field_type_date
     RuleField.FieldType.CURRENCY -> R.string.add_field_type_currency
     RuleField.FieldType.BOOLEAN -> R.string.add_field_type_boolean
+}
+
+@StringRes
+private fun ExtractionSource.labelRes(): Int = when (this) {
+    ExtractionSource.TITLE -> R.string.add_field_source_title
+    ExtractionSource.CONTENT -> R.string.add_field_source_content
+    ExtractionSource.TITLE_AND_CONTENT -> R.string.add_field_source_title_and_content
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourcePicker(
+    selectedSource: ExtractionSource,
+    onSourceChange: (ExtractionSource) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.add_field_source),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExtractionSource.entries.forEach { source ->
+                SelectableFilterChip(
+                    selected = source == selectedSource,
+                    onClick = { onSourceChange(source) },
+                    label = stringResource(source.labelRes()),
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -476,22 +518,20 @@ private fun MethodTypeDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            AddFieldContract.MethodType.entries.forEach { methodType ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(
-                                text = stringResource(methodType.displayNameRes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = stringResource(methodType.descriptionRes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+            MethodGroupHeader(R.string.add_field_methods_automatic)
+            AddFieldContract.MethodType.AUTOMATIC.forEach { methodType ->
+                MethodMenuItem(
+                    methodType = methodType,
+                    onClick = {
+                        onMethodTypeChange(methodType)
+                        expanded = false
                     },
+                )
+            }
+            MethodGroupHeader(R.string.add_field_methods_manual)
+            AddFieldContract.MethodType.MANUAL.forEach { methodType ->
+                MethodMenuItem(
+                    methodType = methodType,
                     onClick = {
                         onMethodTypeChange(methodType)
                         expanded = false
@@ -502,44 +542,39 @@ private fun MethodTypeDropdown(
     }
 }
 
+/** Non-selectable group title inside the method menu, announced as a heading. */
 @Composable
-private fun HighlightedText(
-    text: String,
-    highlightStart: Int,
-    highlightEnd: Int,
-    modifier: Modifier = Modifier,
-) {
-    val annotatedText = buildAnnotatedString {
-        if (highlightStart >= 0 && highlightEnd > highlightStart && highlightStart < text.length) {
-            // Text before highlight
-            if (highlightStart > 0) {
-                append(text.substring(0, highlightStart))
-            }
-            // Highlighted portion
-            withStyle(
-                style = SpanStyle(
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold,
-                    background = MaterialTheme.colorScheme.primaryContainer,
-                ),
-            ) {
-                val end = highlightEnd.coerceAtMost(text.length)
-                append(text.substring(highlightStart, end))
-            }
-            // Text after highlight
-            if (highlightEnd < text.length) {
-                append(text.substring(highlightEnd.coerceAtMost(text.length)))
-            }
-        } else {
-            // No valid highlight, show plain text
-            append(text)
-        }
-    }
-
+private fun MethodGroupHeader(@StringRes titleRes: Int, modifier: Modifier = Modifier) {
     Text(
-        text = annotatedText,
-        style = MaterialTheme.typography.bodyMedium,
+        text = stringResource(titleRes),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { heading() },
+    )
+}
+
+@Composable
+private fun MethodMenuItem(methodType: AddFieldContract.MethodType, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    DropdownMenuItem(
         modifier = modifier,
+        text = {
+            Column {
+                Text(
+                    text = stringResource(methodType.displayNameRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = stringResource(methodType.descriptionRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        onClick = onClick,
     )
 }
 
@@ -652,4 +687,12 @@ private fun AddFieldPreviewContent() {
         onEvent = {},
         onClose = {},
     )
+}
+
+/** What the smart [MethodType] finds, for the "Which one" caption. */
+private fun AddFieldContract.MethodType.occurrenceNoun(): OccurrenceNoun = when (this) {
+    AddFieldContract.MethodType.SMART_DATE -> OccurrenceNoun.DATE
+    AddFieldContract.MethodType.SMART_NUMBER -> OccurrenceNoun.NUMBER
+    AddFieldContract.MethodType.SMART_TIME -> OccurrenceNoun.TIME
+    else -> OccurrenceNoun.AMOUNT
 }

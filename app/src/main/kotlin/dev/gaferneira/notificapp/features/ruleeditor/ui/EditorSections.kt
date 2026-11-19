@@ -100,6 +100,7 @@ internal fun WhenEditor(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: 
             onRemoveCondition = { onEvent(UiEvent.OnRemoveConditionClicked(it)) },
             onConditionClick = { onEvent(UiEvent.OnConditionItemClicked(it)) },
             onConditionLogicChanged = { onEvent(UiEvent.OnConditionLogicChanged(it)) },
+            fieldNames = uiState.rule.fields.associate { it.id to it.name },
         )
         StepNotices(uiState = uiState, step = EditorStep.WHEN)
         AddButton(

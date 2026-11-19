@@ -3,7 +3,7 @@
   "rule": {
     "id": "template-package-delivery-tracker",
     "name": "Package delivery tracker",
-    "description": "Catches delivery notifications and pulls out the tracking number so every package ends up in one searchable place. Select your carrier apps in the next step.",
+    "description": "Catches delivery notifications and pulls out the tracking number, the expected date and whether the package has arrived, so every package ends up in one searchable place. Select your carrier apps in the next step.",
     "category": "Deliveries",
     "isActive": true,
     "isDryRun": false,
@@ -11,9 +11,8 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "text_content", "operator": "contains", "value": "delivered" },
-      { "type": "content_match", "id": "cond-2", "condition": "text_content", "operator": "contains", "value": "shipped" },
-      { "type": "content_match", "id": "cond-3", "condition": "text_content", "operator": "contains", "value": "out for delivery" }
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["delivered"] },
+      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains", "values": ["shipped", "out for delivery", "on its way"] }
     ],
     "actions": [
       {
@@ -22,7 +21,9 @@
         "isEnabled": true,
         "config": {},
         "fields": [
-          { "id": "field-1", "name": "Tracking number", "fieldType": "string", "isRequired": false, "method": { "type": "regex", "pattern": "([A-Z0-9]{10,})", "captureGroup": 1 } }
+          { "id": "field-1", "name": "Tracking number", "fieldType": "string", "isRequired": false, "method": { "type": "regex", "pattern": "([A-Z0-9]{10,})", "captureGroup": 1 }, "source": "title_and_content" },
+          { "id": "field-2", "name": "Expected date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" }, "source": "title_and_content" },
+          { "id": "field-3", "name": "Delivered", "fieldType": "boolean", "isRequired": false, "method": { "type": "contains_text", "terms": ["was delivered", "has been delivered", "delivered to", "left at"] }, "source": "title_and_content" }
         ]
       },
       {
@@ -31,7 +32,7 @@
         "isEnabled": false,
         "config": {
           "webhook_payload_mode": "FIELDS",
-          "webhook_selected_fields": "title,field.field-1"
+          "webhook_selected_fields": "title,field.field-1,field.field-2,field.field-3"
         },
         "fields": []
       }

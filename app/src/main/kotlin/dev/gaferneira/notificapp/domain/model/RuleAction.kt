@@ -243,6 +243,21 @@ data class RuleAction(
     }
 }
 
+/** A `field.<fieldId>` reference inside a config value (`{{field.x}}` tokens and the webhook field CSV). */
+private val FIELD_REFERENCE_REGEX = Regex("""${Regex.escape(WEBHOOK_FIELD_ID_PREFIX)}([A-Za-z0-9_-]+)""")
+
+/**
+ * Copy of this action whose config values point every `field.<fieldId>` reference through
+ * [fieldIds] (unknown ids are kept), so read-aloud/reply/webhook templates follow re-id'd fields.
+ */
+fun RuleAction.remapFieldReferences(fieldIds: Map<String, String>): RuleAction = copy(
+    config = config.mapValues { (_, value) ->
+        FIELD_REFERENCE_REGEX.replace(value) { match ->
+            fieldIds[match.groupValues[1]]?.let { WEBHOOK_FIELD_ID_PREFIX + it } ?: match.value
+        }
+    },
+)
+
 /**
  * Type of action to perform when rule matches.
  */

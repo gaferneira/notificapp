@@ -24,6 +24,8 @@ fun TextAfterKeywordConfig(
     maxLength: Int?,
     onKeywordChange: (String) -> Unit,
     onMaxLengthChange: (Int?) -> Unit,
+    ignoreCase: Boolean,
+    onIgnoreCaseChange: (Boolean) -> Unit,
     error: UiText?,
     modifier: Modifier = Modifier,
 ) {
@@ -55,6 +57,7 @@ fun TextAfterKeywordConfig(
             keyboardOptions = numberKeyboardOptions(ImeAction.Done),
             keyboardActions = rememberClearFocusKeyboardActions(),
         )
+        MatchCaseSwitch(ignoreCase = ignoreCase, onIgnoreCaseChange = onIgnoreCaseChange)
     }
 }
 
@@ -62,6 +65,8 @@ fun TextAfterKeywordConfig(
 fun TextBeforeKeywordConfig(
     keyword: String,
     onKeywordChange: (String) -> Unit,
+    ignoreCase: Boolean,
+    onIgnoreCaseChange: (Boolean) -> Unit,
     error: UiText?,
     modifier: Modifier = Modifier,
 ) {
@@ -85,5 +90,6 @@ fun TextBeforeKeywordConfig(
             isError = error != null,
             supportingText = error?.let { { Text(it.asString()) } },
         )
+        MatchCaseSwitch(ignoreCase = ignoreCase, onIgnoreCaseChange = onIgnoreCaseChange)
     }
 }

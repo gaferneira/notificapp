@@ -14,7 +14,7 @@ class DataSummaryTest {
     private val distance = DataTotal("Distance", RuleField.FieldType.NUMBER, "km", sum = 42.0, count = 3, min = 10.0, max = 21.0, latest = 11.0)
     private val ica = DataTopValue("Merchant", "ICA", 9)
     private val coop = DataTopValue("Merchant", "Coop", 5)
-    private val noMethod = RuleField.ExtractionMethod.SmartAmountDetection
+    private val noMethod = RuleField.ExtractionMethod.SmartAmountDetection()
 
     @Test
     fun `given a total, when reading each metric, then it returns the matching aggregate`() {

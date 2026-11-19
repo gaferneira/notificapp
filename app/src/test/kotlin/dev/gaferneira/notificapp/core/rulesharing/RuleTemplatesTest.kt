@@ -1,10 +1,19 @@
 package dev.gaferneira.notificapp.core.rulesharing
 
+import dev.gaferneira.notificapp.core.extraction.RuleEngine
+import dev.gaferneira.notificapp.core.extraction.UserRegex
+import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec.withFreshIdentityForImport
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.BETA_ACTION_TYPES
+import dev.gaferneira.notificapp.domain.model.MatchingOperator
+import dev.gaferneira.notificapp.domain.model.RuleCondition
+import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.saveDataFields
+import dev.gaferneira.notificapp.testutil.createTestNotification
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.LocalDateTime
 
 /**
  * Locks two guarantees about the curated starter rule templates ([RuleTemplates.all]):
@@ -55,6 +64,26 @@ class RuleTemplatesTest {
     }
 
     @Test
+    fun `every regex in every shipped template compiles under the RE2 engine`() {
+        val files = java.io.File("src/main/assets/rules").listFiles { f -> f.extension == "json" }.orEmpty()
+        val patterns = files.flatMap { file ->
+            val decoded = RuleJsonCodec.decode(file.readText()).getOrThrow()
+            val fromFields = decoded.rule.actions.flatMap { it.fields }.mapNotNull { (it.method as? RuleField.ExtractionMethod.RegexPattern)?.pattern }
+            fromFields + regexConditionValues(decoded.rule.conditions)
+        }
+
+        patterns.forEach { UserRegex.validate(it) shouldBe UserRegex.ValidationResult.Valid }
+    }
+
+    private fun regexConditionValues(conditions: List<RuleCondition>): List<String> = conditions.flatMap { c ->
+        when (c) {
+            is RuleCondition.ContentMatchCondition -> if (c.operator == MatchingOperator.REGEX_MATCH) c.values else emptyList()
+            is RuleCondition.Group -> regexConditionValues(c.children)
+            else -> emptyList()
+        }
+    }
+
+    @Test
     fun `every template has distinct localized resources for name, description and category`() {
         RuleTemplates.all.forEach { template ->
             (template.nameRes != 0) shouldBe true
@@ -64,6 +93,57 @@ class RuleTemplatesTest {
         RuleTemplates.all.map { it.nameRes }.distinct().size shouldBe RuleTemplates.all.size
         RuleTemplates.find("mute-promotions.json")?.category shouldBe "Noise control"
         RuleTemplates.find("missing.json") shouldBe null
+    }
+
+    /** Runs [assetFileName] as the editor loads it (fresh ids) on a notification; extracted values keyed by field name, or null when it does not match. */
+    private fun runTemplate(assetFileName: String, content: String, title: String = "Notification"): Map<String, String>? {
+        val rule = RuleJsonCodec.decode(readTemplateAsset(assetFileName)).getOrThrow().rule.withFreshIdentityForImport()
+        val match = RuleEngine().evaluate(createTestNotification(title = title, content = content), listOf(rule), templateNow).singleOrNull()
+        return match?.let { m -> rule.saveDataFields().mapNotNull { f -> m.extractedData[f.id]?.let { f.name to it } }.toMap() }
+    }
+
+    private val templateNow = LocalDateTime.of(2026, 11, 19, 10, 0)
+
+    @Test
+    fun `large purchase template fires only above its amount limit`() {
+        runTemplate("large-purchase-alert.json", "Purchase of $250.00 at Electro Store")?.get("Amount") shouldBe "\$250.00"
+        runTemplate("large-purchase-alert.json", "Purchase of $45.00 at Coffee Bar") shouldBe null
+    }
+
+    @Test
+    fun `bill due template fires only for bills due today`() {
+        runTemplate("bill-due-today.json", "Your electricity bill of $80.00 is due today")?.keys shouldBe setOf("Amount", "Due date")
+        runTemplate("bill-due-today.json", "Your electricity bill of $80.00 is due Nov 30") shouldBe null
+    }
+
+    @Test
+    fun `appointment template extracts date and time`() {
+        val values = runTemplate("appointment-tracker.json", "Your appointment with Dr. Lee is on Nov 21 at 3:30 PM")
+
+        values?.get("Time") shouldBe "3:30 PM"
+        values?.keys shouldBe setOf("Date", "Time")
+    }
+
+    @Test
+    fun `data usage template extracts used and plan size`() {
+        val values = runTemplate("data-usage-tracker.json", "You have used 4.5 GB of your 10 GB data plan", title = "Data usage")
+
+        values?.get("Used") shouldBe "4.5 GB"
+        values?.get("Plan") shouldBe "10 GB"
+    }
+
+    @Test
+    fun `urgent alerts template skips notifications that say they are not urgent`() {
+        runTemplate("wake-for-urgent-alerts.json", "URGENT: server cpu above 95%") shouldBe emptyMap()
+        runTemplate("wake-for-urgent-alerts.json", "Not urgent: weekly report is ready") shouldBe null
+    }
+
+    @Test
+    fun `package template extracts tracking number and delivered flag from title and content`() {
+        val values = runTemplate("package-delivery-tracker.json", "Your package was delivered to the front door", title = "Order 1Z999AA10123456784")
+
+        values?.get("Tracking number") shouldBe "1Z999AA10123456784"
+        values?.get("Delivered") shouldBe "true"
     }
 
     @Test

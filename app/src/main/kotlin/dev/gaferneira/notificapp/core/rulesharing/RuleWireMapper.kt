@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.core.rulesharing
 
 import dev.gaferneira.notificapp.core.extraction.UnitResolver
+import dev.gaferneira.notificapp.core.extraction.UserRegex
 import dev.gaferneira.notificapp.core.rulesharing.dto.ActionDto
 import dev.gaferneira.notificapp.core.rulesharing.dto.AppInfoDto
 import dev.gaferneira.notificapp.core.rulesharing.dto.ConditionDto
@@ -12,6 +13,7 @@ import dev.gaferneira.notificapp.core.rulesharing.dto.RuleExportDto
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ConditionCombinator
+import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.Rule
@@ -19,6 +21,8 @@ import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
+import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.extractedValueConditions
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -29,6 +33,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 
 private val wireEnumJson = Json { ignoreUnknownKeys = true }
@@ -41,6 +46,9 @@ private val wireEnumJson = Json { ignoreUnknownKeys = true }
  * user-visible import failure instead.
  */
 internal const val MAX_CONDITION_DEPTH = 5
+
+private const val LEGACY_NOT_CONTAINS = "not_contains"
+private const val LEGACY_RAW_CONTENT = "raw_content"
 
 private fun <T> T.toWireString(serializer: KSerializer<T>): String = wireEnumJson.encodeToJsonElement(serializer, this).jsonPrimitive.content
 
@@ -103,7 +111,35 @@ fun RuleExportDto.toDomain(): RuleImportResult {
         createdAt = rule.createdAt,
         updatedAt = rule.updatedAt,
     )
+    requireImportableExtractedConditions(domainRule)
     return RuleImportResult(rule = domainRule, skippedActions = skippedActions)
+}
+
+/**
+ * Import-time validation of conditions on extracted values: each must reference a field of the
+ * rule's `save_data` actions, use a comparator that fits that field's type, and carry an operand
+ * that parses (a number, or an ISO date). Anything else rejects the rule.
+ */
+private fun requireImportableExtractedConditions(rule: Rule) {
+    val conditions = rule.conditions.flatMap { it.extractedValueConditions() }
+    if (conditions.isEmpty()) return
+    val fieldsById = rule.actions.filter { it.type == ActionType.SAVE_DATA }.flatMap { it.fields }.associateBy { it.id }
+    conditions.forEach { condition ->
+        val field = fieldsById[condition.fieldId] ?: throw RuleImportFailure.InvalidExtractedValueCondition("field")
+        if (!condition.comparator.appliesTo(field.fieldType) || !hasParseableOperand(condition)) {
+            throw RuleImportFailure.InvalidExtractedValueCondition("comparator or value")
+        }
+    }
+}
+
+private fun hasParseableOperand(condition: RuleCondition.ExtractedValueCondition): Boolean = when (condition.comparator) {
+    ValueComparator.GREATER_THAN, ValueComparator.GREATER_OR_EQUAL, ValueComparator.LESS_THAN, ValueComparator.LESS_OR_EQUAL ->
+        condition.value.trim().toDoubleOrNull() != null
+    ValueComparator.BEFORE, ValueComparator.AFTER, ValueComparator.ON ->
+        runCatching { LocalDate.parse(condition.value.trim()) }.isSuccess
+    ValueComparator.CONTAINS -> condition.value.isNotBlank()
+    ValueComparator.EQUALS -> condition.value.isNotBlank()
+    else -> true
 }
 
 private fun AppInfo.toDto(): AppInfoDto = AppInfoDto(packageName = packageName, name = name, category = category)
@@ -115,7 +151,16 @@ private fun RuleCondition.toDto(): ConditionDto = when (this) {
         id = id,
         condition = condition.toWireString(MatchingCondition.serializer()),
         operator = operator.toWireString(MatchingOperator.serializer()),
+        values = values,
+        ignoreCase = ignoreCase,
+        negate = negate,
+    )
+    is RuleCondition.ExtractedValueCondition -> ConditionDto.ExtractedValue(
+        id = id,
+        fieldId = fieldId,
+        comparator = comparator.toWireString(ValueComparator.serializer()),
         value = value,
+        negate = negate,
     )
     is RuleCondition.DayOfWeekCondition -> ConditionDto.DayOfWeek(
         id = id,
@@ -141,11 +186,28 @@ private fun RuleCondition.toDto(): ConditionDto = when (this) {
 private fun ConditionDto.toDomain(depth: Int): RuleCondition {
     if (depth > MAX_CONDITION_DEPTH) throw RuleImportFailure.NestedTooDeeply(MAX_CONDITION_DEPTH)
     return when (this) {
-        is ConditionDto.ContentMatch -> RuleCondition.ContentMatchCondition(
+        is ConditionDto.ContentMatch -> {
+            // Legacy wire value: `not_contains` was an operator before `negate` existed.
+            val legacyNotContains = operator == LEGACY_NOT_CONTAINS
+            RuleCondition.ContentMatchCondition(
+                id = id,
+                condition = if (condition == LEGACY_RAW_CONTENT) {
+                    MatchingCondition.TITLE_OR_CONTENT
+                } else {
+                    condition.fromWireStringStrict(MatchingCondition.serializer(), "condition type")
+                },
+                operator = if (legacyNotContains) MatchingOperator.CONTAINS else operator.fromWireStringStrict(MatchingOperator.serializer(), "operator"),
+                values = values.ifEmpty { listOfNotNull(value) },
+                ignoreCase = ignoreCase,
+                negate = negate || legacyNotContains,
+            ).also(::requireImportableValue)
+        }
+        is ConditionDto.ExtractedValue -> RuleCondition.ExtractedValueCondition(
             id = id,
-            condition = condition.fromWireStringStrict(MatchingCondition.serializer(), "condition type"),
-            operator = operator.fromWireStringStrict(MatchingOperator.serializer(), "operator"),
+            fieldId = fieldId,
+            comparator = comparator.fromWireStringStrict(ValueComparator.serializer(), "comparator"),
             value = value,
+            negate = negate,
         )
         is ConditionDto.DayOfWeek -> RuleCondition.DayOfWeekCondition(
             id = id,
@@ -164,6 +226,20 @@ private fun ConditionDto.toDomain(depth: Int): RuleCondition {
     }
 }
 
+/** Import-time validation: no values, a blank value or an uncompilable regex (in any value) rejects the rule. */
+private fun requireImportableValue(condition: RuleCondition.ContentMatchCondition) {
+    if (condition.values.isEmpty() || condition.values.any { it.isBlank() }) throw RuleImportFailure.BlankConditionValue()
+    if (condition.operator == MatchingOperator.REGEX_MATCH) {
+        condition.values.forEach { regexImportFailure(it)?.let { failure -> throw failure } }
+    }
+}
+
+private fun regexImportFailure(pattern: String): RuleImportFailure? = when (UserRegex.validate(pattern)) {
+    UserRegex.ValidationResult.Valid -> null
+    UserRegex.ValidationResult.Unsupported -> RuleImportFailure.UnsupportedRegex(pattern)
+    is UserRegex.ValidationResult.Invalid -> RuleImportFailure.InvalidRegex(pattern)
+}
+
 private fun RuleField.toDto(): FieldDto = FieldDto(
     id = id,
     name = name,
@@ -171,9 +247,14 @@ private fun RuleField.toDto(): FieldDto = FieldDto(
     isRequired = isRequired,
     method = method.toDto(),
     unit = defaultUnit,
+    source = source.toWireString(ExtractionSource.serializer()),
 )
 
-private fun FieldDto.toDomain(): RuleField {
+private fun FieldDto.toDomainOrNull(): RuleField? {
+    if (method == ExtractionMethodDto.Unsupported) {
+        Timber.w("Dropping imported field '$name' ($id): unsupported extraction method")
+        return null
+    }
     val type = fieldType.fromWireStringStrict(RuleField.FieldType.serializer(), "field type")
     return RuleField(
         id = id,
@@ -182,34 +263,43 @@ private fun FieldDto.toDomain(): RuleField {
         method = method.toDomain(),
         isRequired = isRequired,
         defaultUnit = UnitResolver.normalizeUnit(unit, type),
+        source = source?.fromWireStringOrNull(ExtractionSource.serializer()) ?: ExtractionSource.CONTENT,
     )
 }
 
 internal fun ExtractionMethod.toDto(): ExtractionMethodDto = when (this) {
-    is ExtractionMethod.FixedPosition -> ExtractionMethodDto.FixedPosition(startIndex, endIndex)
-    is ExtractionMethod.TextBetweenAnchors -> ExtractionMethodDto.TextBetweenAnchors(startAnchor, endAnchor)
+    is ExtractionMethod.TextBetweenAnchors -> ExtractionMethodDto.TextBetweenAnchors(startAnchor, endAnchor, ignoreCase)
     is ExtractionMethod.RegexPattern -> ExtractionMethodDto.RegexPattern(pattern, captureGroup)
-    is ExtractionMethod.TextAfterKeyword -> ExtractionMethodDto.TextAfterKeyword(keyword, maxLength)
-    is ExtractionMethod.TextBeforeKeyword -> ExtractionMethodDto.TextBeforeKeyword(keyword)
+    is ExtractionMethod.TextAfterKeyword -> ExtractionMethodDto.TextAfterKeyword(keyword, maxLength, ignoreCase)
+    is ExtractionMethod.TextBeforeKeyword -> ExtractionMethodDto.TextBeforeKeyword(keyword, ignoreCase)
     is ExtractionMethod.LineExtraction -> ExtractionMethodDto.LineExtraction(lineNumber)
     is ExtractionMethod.SplitByDelimiter -> ExtractionMethodDto.SplitByDelimiter(delimiter, takeIndex)
-    is ExtractionMethod.JsonPath -> ExtractionMethodDto.JsonPath(path)
-    ExtractionMethod.SmartAmountDetection -> ExtractionMethodDto.SmartAmountDetection
-    ExtractionMethod.SmartDateDetection -> ExtractionMethodDto.SmartDateDetection
+    is ExtractionMethod.ContainsText -> ExtractionMethodDto.ContainsText(terms, ignoreCase)
+    is ExtractionMethod.SmartAmountDetection -> ExtractionMethodDto.SmartAmountDetection(occurrence)
+    is ExtractionMethod.SmartDateDetection -> ExtractionMethodDto.SmartDateDetection(occurrence)
+    is ExtractionMethod.SmartNumberDetection -> ExtractionMethodDto.SmartNumberDetection(occurrence)
+    is ExtractionMethod.SmartTimeDetection -> ExtractionMethodDto.SmartTimeDetection(occurrence)
     ExtractionMethod.SmartCodeDetection -> ExtractionMethodDto.SmartCodeDetection
 }
 
+/**
+ * Converts a wire/stored method to the domain model. Throws [SerializationException] for
+ * [ExtractionMethodDto.Unsupported] (a method this build cannot run, e.g. the removed
+ * `fixed_position` / `json_path`); callers decide whether to drop the field or fail.
+ */
 internal fun ExtractionMethodDto.toDomain(): ExtractionMethod = when (this) {
-    is ExtractionMethodDto.FixedPosition -> ExtractionMethod.FixedPosition(startIndex, endIndex)
-    is ExtractionMethodDto.TextBetweenAnchors -> ExtractionMethod.TextBetweenAnchors(startAnchor, endAnchor)
+    ExtractionMethodDto.Unsupported -> throw SerializationException("Unsupported extraction method")
+    is ExtractionMethodDto.TextBetweenAnchors -> ExtractionMethod.TextBetweenAnchors(startAnchor, endAnchor, ignoreCase)
     is ExtractionMethodDto.RegexPattern -> ExtractionMethod.RegexPattern(pattern, captureGroup)
-    is ExtractionMethodDto.TextAfterKeyword -> ExtractionMethod.TextAfterKeyword(keyword, maxLength)
-    is ExtractionMethodDto.TextBeforeKeyword -> ExtractionMethod.TextBeforeKeyword(keyword)
+    is ExtractionMethodDto.TextAfterKeyword -> ExtractionMethod.TextAfterKeyword(keyword, maxLength, ignoreCase)
+    is ExtractionMethodDto.TextBeforeKeyword -> ExtractionMethod.TextBeforeKeyword(keyword, ignoreCase)
     is ExtractionMethodDto.LineExtraction -> ExtractionMethod.LineExtraction(lineNumber)
     is ExtractionMethodDto.SplitByDelimiter -> ExtractionMethod.SplitByDelimiter(delimiter, takeIndex)
-    is ExtractionMethodDto.JsonPath -> ExtractionMethod.JsonPath(path)
-    ExtractionMethodDto.SmartAmountDetection -> ExtractionMethod.SmartAmountDetection
-    ExtractionMethodDto.SmartDateDetection -> ExtractionMethod.SmartDateDetection
+    is ExtractionMethodDto.ContainsText -> ExtractionMethod.ContainsText(terms, ignoreCase)
+    is ExtractionMethodDto.SmartAmountDetection -> ExtractionMethod.SmartAmountDetection(occurrence)
+    is ExtractionMethodDto.SmartDateDetection -> ExtractionMethod.SmartDateDetection(occurrence)
+    is ExtractionMethodDto.SmartNumberDetection -> ExtractionMethod.SmartNumberDetection(occurrence)
+    is ExtractionMethodDto.SmartTimeDetection -> ExtractionMethod.SmartTimeDetection(occurrence)
     ExtractionMethodDto.SmartCodeDetection -> ExtractionMethod.SmartCodeDetection
 }
 
@@ -223,5 +313,5 @@ private fun RuleAction.toDto(): ActionDto = ActionDto(
 
 private fun ActionDto.toDomainOrNull(): RuleAction? {
     val actionType = type.fromWireStringOrNull(ActionType.serializer()) ?: return null
-    return RuleAction(id = id, type = actionType, isEnabled = isEnabled, config = config, fields = fields.map { it.toDomain() }.toImmutableList())
+    return RuleAction(id = id, type = actionType, isEnabled = isEnabled, config = config, fields = fields.mapNotNull { it.toDomainOrNull() }.toImmutableList())
 }

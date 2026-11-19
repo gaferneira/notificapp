@@ -22,6 +22,8 @@ data class RuleField(
      * for NUMBER. Used when the extracted text carries no unambiguous unit. Null for other types.
      */
     val defaultUnit: String? = null,
+    /** Which part of the notification (title, content, or both) this field extracts from */
+    val source: ExtractionSource = ExtractionSource.CONTENT,
 ) {
     /**
      * Enum representing the type of data a field can hold.
@@ -49,14 +51,13 @@ data class RuleField(
      */
     sealed class ExtractionMethod {
         /**
-         * Extract text from a fixed character position range.
-         */
-        data class FixedPosition(val startIndex: Int, val endIndex: Int) : ExtractionMethod()
-
-        /**
          * Extract text between two anchor strings.
          */
-        data class TextBetweenAnchors(val startAnchor: String, val endAnchor: String) : ExtractionMethod()
+        data class TextBetweenAnchors(
+            val startAnchor: String,
+            val endAnchor: String,
+            val ignoreCase: Boolean = true,
+        ) : ExtractionMethod()
 
         /**
          * Extract using a regex pattern with capture groups.
@@ -66,12 +67,16 @@ data class RuleField(
         /**
          * Extract text after a specific keyword.
          */
-        data class TextAfterKeyword(val keyword: String, val maxLength: Int? = null) : ExtractionMethod()
+        data class TextAfterKeyword(
+            val keyword: String,
+            val maxLength: Int? = null,
+            val ignoreCase: Boolean = true,
+        ) : ExtractionMethod()
 
         /**
          * Extract text before a specific keyword.
          */
-        data class TextBeforeKeyword(val keyword: String) : ExtractionMethod()
+        data class TextBeforeKeyword(val keyword: String, val ignoreCase: Boolean = true) : ExtractionMethod()
 
         /**
          * Extract a specific line by number.
@@ -84,19 +89,33 @@ data class RuleField(
         data class SplitByDelimiter(val delimiter: String, val takeIndex: Int) : ExtractionMethod()
 
         /**
-         * Extract using a JSON path (for structured notifications).
+         * Yields "true" when any of [terms] occurs in the text and "false" otherwise (for BOOLEAN
+         * fields). Blank terms are ignored.
          */
-        data class JsonPath(val path: String) : ExtractionMethod()
+        data class ContainsText(val terms: List<String>, val ignoreCase: Boolean = true) : ExtractionMethod()
 
         /**
-         * Smart detection for currency amounts.
+         * Smart detection for currency amounts. [occurrence] picks which candidate to return: null =
+         * Auto (the transaction-amount heuristic), N >= 1 = the Nth in text order, -1 = the last.
          */
-        data object SmartAmountDetection : ExtractionMethod()
+        data class SmartAmountDetection(val occurrence: Int? = null) : ExtractionMethod()
 
         /**
-         * Smart detection for dates.
+         * Smart detection for dates. [occurrence] as for [SmartAmountDetection].
          */
-        data object SmartDateDetection : ExtractionMethod()
+        data class SmartDateDetection(val occurrence: Int? = null) : ExtractionMethod()
+
+        /**
+         * Smart detection for a number followed by a known unit ("4.5 GB", "72%", "-4 °C"); falls back
+         * to the first bare number. [occurrence] as for [SmartAmountDetection].
+         */
+        data class SmartNumberDetection(val occurrence: Int? = null) : ExtractionMethod()
+
+        /**
+         * Smart detection for a time of day ("3:30 PM", "15:30", "9pm", "21h30"); the value is the text
+         * as written. [occurrence] picks which time: null = the first, N >= 1 the Nth, -1 the last.
+         */
+        data class SmartTimeDetection(val occurrence: Int? = null) : ExtractionMethod()
 
         /**
          * Smart detection for one-time / verification codes (OTP, PIN, 2FA codes).

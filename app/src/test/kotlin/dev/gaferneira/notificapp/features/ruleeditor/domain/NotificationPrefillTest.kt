@@ -19,7 +19,7 @@ class NotificationPrefillTest {
 
         condition?.condition shouldBe MatchingCondition.TITLE
         condition?.operator shouldBe MatchingOperator.CONTAINS
-        condition?.value shouldBe "Your order shipped"
+        condition?.values shouldBe listOf("Your order shipped")
         condition?.id shouldBe "id"
     }
 
@@ -27,13 +27,14 @@ class NotificationPrefillTest {
     fun `a blank title falls back to the first non-blank line of the text`() {
         val condition = prefill(title = "   ", content = "\n  \n  Arriving today \nSecond line")
 
-        condition?.condition shouldBe MatchingCondition.TEXT_CONTENT
-        condition?.value shouldBe "Arriving today"
+        // A body line is looked up in title or content: broader than content alone, same hit on the sample.
+        condition?.condition shouldBe MatchingCondition.TITLE_OR_CONTENT
+        condition?.values shouldBe listOf("Arriving today")
     }
 
     @Test
     fun `a null title falls back to the text`() {
-        prefill(title = null, content = "Hello")?.value shouldBe "Hello"
+        prefill(title = null, content = "Hello")?.values shouldBe listOf("Hello")
     }
 
     @Test
@@ -46,7 +47,7 @@ class NotificationPrefillTest {
     fun `long values are capped at 60 characters and trimmed`() {
         val long = "a".repeat(59) + " " + "b".repeat(20)
 
-        val value = prefill(title = long, content = null)?.value
+        val value = prefill(title = long, content = null)?.values?.single()
 
         value shouldBe ("a".repeat(59))
         (value?.length ?: 0) shouldBe 59
@@ -54,11 +55,11 @@ class NotificationPrefillTest {
 
     @Test
     fun `exactly 60 characters are kept whole`() {
-        prefill(title = "x".repeat(60), content = null)?.value shouldBe "x".repeat(60)
+        prefill(title = "x".repeat(60), content = null)?.values shouldBe listOf("x".repeat(60))
     }
 
     @Test
     fun `a multiline text only uses its first line`() {
-        prefill(title = null, content = "first\nsecond\nthird")?.value shouldBe "first"
+        prefill(title = null, content = "first\nsecond\nthird")?.values shouldBe listOf("first")
     }
 }

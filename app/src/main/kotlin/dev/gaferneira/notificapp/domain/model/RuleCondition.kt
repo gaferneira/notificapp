@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.domain.model
 
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.DayOfWeek
@@ -28,7 +29,40 @@ sealed interface RuleCondition {
         override val id: String,
         val condition: MatchingCondition,
         val operator: MatchingOperator,
-        val value: String,
+        /**
+         * Texts to match, at least one. The condition is satisfied when ANY value satisfies the
+         * [operator] (with [negate]: when NONE does). Blank entries are not allowed.
+         */
+        val values: List<String>,
+        /** Case-insensitive matching (default). Applies to every operator, regex included. */
+        val ignoreCase: Boolean = true,
+        /**
+         * Inverts the result ("does not contain any of", ...): satisfied when no value matches. A missing title/content
+         * is treated as empty text, so a negated condition on it matches.
+         */
+        val negate: Boolean = false,
+    ) : RuleCondition
+
+    /**
+     * Matches on a value the rule itself extracts (an Extract data field of the same rule), e.g.
+     * `Amount > 500` or `Delivery is today`. [comparator] must fit the field's type (see
+     * [ValueComparator.appliesTo]); a mismatch, a field that no longer exists, or a field whose
+     * extraction failed makes the condition false - [negate] only inverts a present value, so a
+     * missing one never satisfies even a negated condition.
+     */
+    @Immutable
+    data class ExtractedValueCondition(
+        override val id: String,
+        /** Id of a [RuleField] of this rule's Extract data action. */
+        val fieldId: String,
+        val comparator: ValueComparator,
+        /**
+         * The operand: a plain number (`.` decimal) for NUMBER/CURRENCY, an ISO `yyyy-MM-dd` date
+         * for BEFORE/AFTER/ON, the text for CONTAINS/EQUALS; empty for IS_TODAY, IS_TRUE, IS_FALSE
+         * and IS_PRESENT.
+         */
+        val value: String = "",
+        val negate: Boolean = false,
     ) : RuleCondition
 
     /**
@@ -75,6 +109,7 @@ sealed interface RuleCondition {
  */
 fun RuleCondition.withId(id: String): RuleCondition = when (this) {
     is RuleCondition.ContentMatchCondition -> copy(id = id)
+    is RuleCondition.ExtractedValueCondition -> copy(id = id)
     is RuleCondition.DayOfWeekCondition -> copy(id = id)
     is RuleCondition.TimeRangeCondition -> copy(id = id)
     is RuleCondition.Group -> copy(id = id)
@@ -97,8 +132,9 @@ enum class MatchingCondition {
     @SerialName("package_name")
     PACKAGE_NAME,
 
-    @SerialName("raw_content")
-    RAW_CONTENT,
+    /** Satisfied when the condition holds for the title OR for the content (each evaluated alone). */
+    @SerialName("title_or_content")
+    TITLE_OR_CONTENT,
 }
 
 /**
@@ -121,6 +157,97 @@ enum class MatchingOperator {
     @SerialName("regex_match")
     REGEX_MATCH,
 
-    @SerialName("not_contains")
-    NOT_CONTAINS,
+    /** Whole-word match: the value must not be glued to other letters/digits ("pin" is not in "pinned"). */
+    @SerialName("contains_word")
+    CONTAINS_WORD,
+}
+
+/** Whether this condition tree (groups included) has a condition on extracted values. */
+fun RuleCondition.usesExtractedValues(): Boolean = when (this) {
+    is RuleCondition.ExtractedValueCondition -> true
+    is RuleCondition.Group -> children.any { it.usesExtractedValues() }
+    else -> false
+}
+
+/** Copy of this condition tree with every extracted-value condition's `fieldId` translated through [fieldIds] (unknown ids are kept). */
+fun RuleCondition.remapFieldIds(fieldIds: Map<String, String>): RuleCondition = when (this) {
+    is RuleCondition.ExtractedValueCondition -> copy(fieldId = fieldIds[fieldId] ?: fieldId)
+    is RuleCondition.Group -> copy(children = children.map { it.remapFieldIds(fieldIds) }.toImmutableList())
+    else -> this
+}
+
+/** Every [RuleCondition.ExtractedValueCondition] in this condition tree, groups included. */
+fun RuleCondition.extractedValueConditions(): List<RuleCondition.ExtractedValueCondition> = when (this) {
+    is RuleCondition.ExtractedValueCondition -> listOf(this)
+    is RuleCondition.Group -> children.flatMap { it.extractedValueConditions() }
+    else -> emptyList()
+}
+
+/**
+ * How to compare an extracted value. Which ones make sense depends on the field's type, see [appliesTo].
+ */
+@Serializable
+enum class ValueComparator {
+    @SerialName("greater_than")
+    GREATER_THAN,
+
+    @SerialName("greater_or_equal")
+    GREATER_OR_EQUAL,
+
+    @SerialName("less_than")
+    LESS_THAN,
+
+    @SerialName("less_or_equal")
+    LESS_OR_EQUAL,
+
+    /** NUMBER/CURRENCY: numeric equality; STRING: whole-text equality ignoring case. */
+    @SerialName("equals")
+    EQUALS,
+
+    /** DATE: the extracted day is the day the notification arrived. */
+    @SerialName("is_today")
+    IS_TODAY,
+
+    @SerialName("before")
+    BEFORE,
+
+    @SerialName("after")
+    AFTER,
+
+    /** DATE: the extracted day is exactly the given one. */
+    @SerialName("on")
+    ON,
+
+    /** STRING: the extracted text contains the value, ignoring case. */
+    @SerialName("contains")
+    CONTAINS,
+
+    @SerialName("is_true")
+    IS_TRUE,
+
+    @SerialName("is_false")
+    IS_FALSE,
+
+    /** Any type: the extraction succeeded. */
+    @SerialName("is_present")
+    IS_PRESENT,
+    ;
+
+    /** True when this comparator can be used on a field of [type]. */
+    fun appliesTo(type: RuleField.FieldType): Boolean = this in forFieldType(type)
+
+    /** True when the condition needs a typed operand ([RuleCondition.ExtractedValueCondition.value]). */
+    val needsValue: Boolean
+        get() = this !in setOf(IS_TODAY, IS_TRUE, IS_FALSE, IS_PRESENT)
+
+    companion object {
+        /** The comparators offered for a field of [type], in display order. */
+        fun forFieldType(type: RuleField.FieldType): List<ValueComparator> = when (type) {
+            RuleField.FieldType.NUMBER, RuleField.FieldType.CURRENCY ->
+                listOf(GREATER_THAN, GREATER_OR_EQUAL, LESS_THAN, LESS_OR_EQUAL, EQUALS, IS_PRESENT)
+            RuleField.FieldType.DATE -> listOf(IS_TODAY, BEFORE, AFTER, ON, IS_PRESENT)
+            RuleField.FieldType.STRING -> listOf(CONTAINS, EQUALS, IS_PRESENT)
+            RuleField.FieldType.BOOLEAN -> listOf(IS_TRUE, IS_FALSE, IS_PRESENT)
+        }
+    }
 }

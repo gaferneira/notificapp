@@ -23,6 +23,8 @@ fun TextBetweenAnchorsConfig(
     endAnchor: String,
     onStartAnchorChange: (String) -> Unit,
     onEndAnchorChange: (String) -> Unit,
+    ignoreCase: Boolean,
+    onIgnoreCaseChange: (Boolean) -> Unit,
     errors: Map<String, UiText>,
     modifier: Modifier = Modifier,
 ) {
@@ -57,5 +59,6 @@ fun TextBetweenAnchorsConfig(
             isError = errors.contains("endAnchor"),
             supportingText = errors["endAnchor"]?.let { { Text(it.asString()) } },
         )
+        MatchCaseSwitch(ignoreCase = ignoreCase, onIgnoreCaseChange = onIgnoreCaseChange)
     }
 }

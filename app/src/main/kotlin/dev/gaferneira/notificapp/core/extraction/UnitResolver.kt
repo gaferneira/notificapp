@@ -12,7 +12,7 @@ object UnitResolver {
 
     private val ISO_CODE = Regex("[A-Za-z]{3}")
 
-    /** Symbols that identify exactly one currency. `$` and `kr` are deliberately absent (many currencies share them). */
+    /** Symbols that identify exactly one currency. `$`, `kr` and `Rs` (several rupees) are deliberately absent (many currencies share them). */
     private val UNAMBIGUOUS_SYMBOLS = mapOf(
         "€" to "EUR",
         "£" to "GBP",
@@ -25,6 +25,9 @@ object UnitResolver {
         "₱" to "PHP",
         "฿" to "THB",
         "R$" to "BRL",
+        "zł" to "PLN",
+        "Kč" to "CZK",
+        "S/" to "PEN",
     )
 
     /** First currency marker (symbol, ISO code or `kr`) in [text], or null. */
@@ -39,14 +42,15 @@ object UnitResolver {
     /**
      * Final unit for a value of [field] extracted as [valueText]:
      * - CURRENCY: an unambiguous marker in the text wins, otherwise the field's default unit, otherwise null.
-     * - NUMBER: the field's default unit.
+     * - NUMBER: a known unit (GB, km, %, °C...) in the text wins, otherwise the field's default unit.
      * - Any other type: null.
      * Currency codes are uppercased and trimmed; other units are trimmed as typed; blank becomes null.
      */
     fun resolveUnit(field: RuleField, valueText: String): String? = when (field.fieldType) {
         RuleField.FieldType.CURRENCY ->
             resolveMarker(detectMarker(valueText)) ?: normalizeUnit(field.defaultUnit, field.fieldType)
-        RuleField.FieldType.NUMBER -> normalizeUnit(field.defaultUnit, field.fieldType)
+        RuleField.FieldType.NUMBER ->
+            SmartNumberDetector.detectUnit(valueText) ?: normalizeUnit(field.defaultUnit, field.fieldType)
         else -> null
     }
 

@@ -7,11 +7,14 @@ import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.extraction.ExtractionResult
 import dev.gaferneira.notificapp.core.extraction.FieldExtractor
+import dev.gaferneira.notificapp.core.extraction.FieldSuggester
+import dev.gaferneira.notificapp.core.extraction.extractionText
+import dev.gaferneira.notificapp.core.ui.StringResolver
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
+import dev.gaferneira.notificapp.core.ui.text.toUiText
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleField
-import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContract.PreviewResult
 import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContract.UiEffect
@@ -41,14 +44,15 @@ import javax.inject.Inject
 @HiltViewModel
 class ExtractDataViewModel @Inject constructor(
     private val notificationRepository: NotificationRepository,
+    private val stringResolver: StringResolver,
     @Dispatcher(DispatcherType.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) : MviViewModel<UiState, UiEvent, UiEffect>(UiState()) {
 
-    /** Sample text derived from the entry-flow notification on Init; null when opened to edit a rule. */
-    private var entrySampleText: String? = null
+    /** Entry-flow sample as (title, content) from Init; null when opened to edit a rule. */
+    private var entrySample: Pair<String?, String?>? = null
 
-    /** Effective text driving preview + auto-generate: entry sample always wins over the override. */
-    private fun effectiveSampleText(): String? = entrySampleText ?: uiState.value.overrideNotification?.let { it.content ?: it.title ?: it.rawContent }
+    /** Effective (title, content) sample: the entry sample always wins over the override notification. */
+    private fun effectiveSample(): Pair<String?, String?>? = entrySample ?: uiState.value.overrideNotification?.let { it.title to it.content }
 
     private var previewJob: Job? = null
 
@@ -72,7 +76,7 @@ class ExtractDataViewModel @Inject constructor(
     }
 
     private fun init(event: UiEvent.Init) {
-        entrySampleText = event.sampleText
+        entrySample = event.sampleText?.let { event.sampleTitle to it } ?: event.sampleTitle?.let { it to null }
         setState {
             UiState(
                 fields = event.initialFields,
@@ -83,12 +87,13 @@ class ExtractDataViewModel @Inject constructor(
     }
 
     /**
-     * Recomputes [UiState.previewResults] from the current draft fields against [effectiveSampleText].
-     * Empty when the effective text is null/blank. Called after init and every field-list mutation.
+     * Recomputes [UiState.previewResults] from the current draft fields; each field is previewed against
+     * `extractionText(title, content, field.source)`, the same text the runtime builds. Empty when the
+     * effective sample has neither title nor content. Called after init and every field-list mutation.
      */
     private fun recomputePreviews() {
-        val text = effectiveSampleText()
-        if (text.isNullOrBlank()) {
+        val sample = effectiveSample()
+        if (sample == null || (sample.first.isNullOrBlank() && sample.second.isNullOrBlank())) {
             previewJob?.cancel()
             setState { copy(previewResults = emptyMap()) }
             return
@@ -98,7 +103,7 @@ class ExtractDataViewModel @Inject constructor(
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             val previews = withContext(defaultDispatcher) {
-                fields.associate { field -> field.id to FieldExtractor.extract(text, field).toPreviewResult() }
+                fields.associate { field -> field.id to FieldExtractor.extract(extractionText(sample.first, sample.second, field.source), field).toPreviewResult() }
             }
             setState { copy(previewResults = previews) }
         }
@@ -106,7 +111,7 @@ class ExtractDataViewModel @Inject constructor(
 
     private fun ExtractionResult.toPreviewResult(): PreviewResult = when (this) {
         is ExtractionResult.Success -> PreviewResult.Success(value)
-        is ExtractionResult.Failure -> PreviewResult.Failure(reason)
+        is ExtractionResult.Failure -> PreviewResult.Failure(reason.toUiText())
     }
 
     private fun onBrowseHistoryOpened(targetPackages: List<String>?) {
@@ -141,27 +146,39 @@ class ExtractDataViewModel @Inject constructor(
     }
 
     private fun autoGenerate() {
-        val text = effectiveSampleText().orEmpty()
-        if (text.isEmpty()) {
+        val sample = effectiveSample()
+        if (sample == null || (sample.first.isNullOrBlank() && sample.second.isNullOrBlank())) {
             sendEffect(UiEffect.ShowError(UiText.StringResource(R.string.extract_data_error_no_text)))
             return
         }
 
-        val matches = Regex("""\d+[.,]?\d*""").findAll(text).toList()
-        if (matches.isEmpty()) {
-            sendEffect(UiEffect.ShowError(UiText.StringResource(R.string.extract_data_error_no_numbers)))
+        val existing = uiState.value.fields
+        val newFields = FieldSuggester.suggest(sample.first, sample.second)
+            .filter { suggestion -> existing.none { it.method::class == suggestion.method::class } }
+            .map { suggestion ->
+                RuleField(
+                    id = UUID.randomUUID().toString(),
+                    name = stringResolver.get(suggestion.kind.nameRes()),
+                    fieldType = suggestion.fieldType,
+                    method = suggestion.method,
+                    defaultUnit = suggestion.defaultUnit,
+                    source = suggestion.source,
+                )
+            }
+        if (newFields.isEmpty()) {
+            sendEffect(UiEffect.ShowError(UiText.StringResource(R.string.extract_data_error_no_suggestions)))
             return
         }
-
-        val newFields = matches.mapIndexed { index, _ ->
-            RuleField(
-                id = UUID.randomUUID().toString(),
-                name = if (matches.size == 1) "Amount" else "Amount ${index + 1}",
-                method = ExtractionMethod.LineExtraction(10),
-            )
-        }
-        setState { copy(fields = newFields.toImmutableList()) }
+        setState { copy(fields = (fields + newFields).toImmutableList()) }
         recomputePreviews()
+    }
+
+    private fun FieldSuggester.Kind.nameRes(): Int = when (this) {
+        FieldSuggester.Kind.AMOUNT -> R.string.suggested_field_amount
+        FieldSuggester.Kind.DATE -> R.string.suggested_field_date
+        FieldSuggester.Kind.TIME -> R.string.suggested_field_time
+        FieldSuggester.Kind.CODE -> R.string.suggested_field_code
+        FieldSuggester.Kind.QUANTITY -> R.string.suggested_field_quantity
     }
 
     private fun removeField(fieldId: String) {
@@ -195,7 +212,7 @@ class ExtractDataViewModel @Inject constructor(
 
     private fun dismiss() {
         // Reset for next open and discard the draft.
-        entrySampleText = null
+        entrySample = null
         setState { UiState() }
         sendEffect(UiEffect.Dismiss)
     }

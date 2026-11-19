@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.features.ruleeditor.domain
 import androidx.annotation.StringRes
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.extractedValueConditions
 
 /**
  * Reasons a draft cannot be saved. Each issue knows the guided [step] it belongs to (so the flow can
@@ -16,6 +17,11 @@ enum class EditorIssue(
 ) {
     NAME_REQUIRED(EditorStep.REVIEW, R.string.rule_editor_attention_name),
     RULE_TOO_BROAD(EditorStep.WHEN, R.string.rule_editor_issue_too_broad, R.string.rule_editor_next_blocked_too_broad),
+    CONDITION_FIELD_MISSING(
+        EditorStep.WHEN,
+        R.string.rule_editor_issue_condition_field_missing,
+        R.string.rule_editor_next_blocked_condition_field_missing,
+    ),
     ACTION_REQUIRED(EditorStep.DO, R.string.rule_editor_issue_action_required, R.string.rule_editor_next_blocked_action_required),
 }
 
@@ -37,6 +43,7 @@ object RuleValidation {
         val blocking = buildList {
             if (rule.name.isBlank()) add(EditorIssue.NAME_REQUIRED)
             if (rule.isTooBroad()) add(EditorIssue.RULE_TOO_BROAD)
+            if (rule.referencesMissingField()) add(EditorIssue.CONDITION_FIELD_MISSING)
             if (!rule.hasEnabledAction()) add(EditorIssue.ACTION_REQUIRED)
         }
         val warnings = buildList {
@@ -45,6 +52,12 @@ object RuleValidation {
             }
         }
         return ValidationResult(blocking, warnings)
+    }
+
+    /** A condition on an extracted value whose field is gone (removed, or its Extract data action removed). */
+    private fun RuleUiModel.referencesMissingField(): Boolean {
+        val fieldIds = fields.map { it.id }.toSet()
+        return triggers.flatMap { it.extractedValueConditions() }.any { it.fieldId !in fieldIds }
     }
 
     /** No conditions and an app scope of "all apps" or "all except ...": matches (almost) everything. */
