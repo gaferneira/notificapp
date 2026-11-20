@@ -14,59 +14,59 @@ Defines the typed `RuleCondition` families a rule can be gated on — notificati
 - **THEN** it returns a boolean and does not throw
 
 ### Requirement: Day-of-week matching
-`DayOfWeekCondition(days: Set<DayOfWeek>)` SHALL match the current evaluation time when its `DayOfWeek` is a member of `days`. An empty `days` set SHALL match no day (fail-closed, not "match every day").
+`DayOfWeekCondition(days: Set<DayOfWeek>)` SHALL match the notification's arrival time (its capture timestamp in the device time zone, never the wall clock at evaluation) when its `DayOfWeek` is a member of `days`. An empty `days` set SHALL match no day (fail-closed, not "match every day").
 
 #### Scenario: Single day matches
-- **WHEN** a `DayOfWeekCondition` contains only `MONDAY` and the current day is Monday
+- **WHEN** a `DayOfWeekCondition` contains only `MONDAY` and the notification arrived on Monday
 - **THEN** the condition matches
 
 #### Scenario: Multi-day set matches any listed day
-- **WHEN** a `DayOfWeekCondition` contains `SATURDAY` and `SUNDAY` and the current day is Sunday
+- **WHEN** a `DayOfWeekCondition` contains `SATURDAY` and `SUNDAY` and the notification arrived on Sunday
 - **THEN** the condition matches
 
 #### Scenario: Non-listed day does not match
-- **WHEN** a `DayOfWeekCondition` contains only weekday values and the current day is Saturday
+- **WHEN** a `DayOfWeekCondition` contains only weekday values and the notification arrived on Saturday
 - **THEN** the condition does not match
 
 #### Scenario: Empty day set never matches
 - **WHEN** a `DayOfWeekCondition` has an empty `days` set
-- **THEN** the condition does not match, regardless of the current day
+- **THEN** the condition does not match, regardless of the arrival day
 
 #### Scenario: Every individual day of week is a valid selector
 - **WHEN** a `DayOfWeekCondition` contains exactly one of `MONDAY`, `TUESDAY`, `WEDNESDAY`, `THURSDAY`, `FRIDAY`, `SATURDAY`, or `SUNDAY`
-- **THEN** it matches only when the current day equals that value
+- **THEN** it matches only when the arrival day equals that value
 
 ### Requirement: Time-range matching, including overnight wrap
-`TimeRangeCondition(start: LocalTime, end: LocalTime)` SHALL match when the current time falls within `[start, end]` inclusive of both boundaries. When `start` is after `end`, the range SHALL be treated as wrapping across midnight, matching any time that is `>= start` OR `<= end`. When `start == end`, the range SHALL match only the exact instant equal to `start`.
+`TimeRangeCondition(start: LocalTime, end: LocalTime)` SHALL match when the notification's arrival time of day falls within `[start, end]` inclusive of both boundaries. When `start` is after `end`, the range SHALL be treated as wrapping across midnight, matching any time that is `>= start` OR `<= end`. When `start == end`, the range SHALL match only the exact instant equal to `start`.
 
 #### Scenario: Same-day range matches within bounds
-- **WHEN** a `TimeRangeCondition` is `09:00`–`17:00` and the current time is `12:00`
+- **WHEN** a `TimeRangeCondition` is `09:00`–`17:00` and the arrival time is `12:00`
 - **THEN** the condition matches
 
 #### Scenario: Boundaries are inclusive
-- **WHEN** a `TimeRangeCondition` is `09:00`–`17:00` and the current time is exactly `09:00` or exactly `17:00`
+- **WHEN** a `TimeRangeCondition` is `09:00`–`17:00` and the arrival time is exactly `09:00` or exactly `17:00`
 - **THEN** the condition matches in both cases
 
 #### Scenario: Time outside a same-day range does not match
-- **WHEN** a `TimeRangeCondition` is `09:00`–`17:00` and the current time is `08:59`
+- **WHEN** a `TimeRangeCondition` is `09:00`–`17:00` and the arrival time is `08:59`
 - **THEN** the condition does not match
 
 #### Scenario: Overnight range matches both sides of midnight
-- **WHEN** a `TimeRangeCondition` is `22:00`–`06:00` and the current time is `23:30`
+- **WHEN** a `TimeRangeCondition` is `22:00`–`06:00` and the arrival time is `23:30`
 - **THEN** the condition matches
-- **WHEN** the current time is instead `05:00`
+- **WHEN** the arrival time is instead `05:00`
 - **THEN** the condition also matches
 
 #### Scenario: Overnight range excludes the daytime gap
-- **WHEN** a `TimeRangeCondition` is `22:00`–`06:00` and the current time is `12:00`
+- **WHEN** a `TimeRangeCondition` is `22:00`–`06:00` and the arrival time is `12:00`
 - **THEN** the condition does not match
 
 #### Scenario: Degenerate zero-duration range matches only its exact instant
 - **WHEN** a `TimeRangeCondition` has `start == end == 08:00`
-- **THEN** the condition matches only when the current time is exactly `08:00`
+- **THEN** the condition matches only when the arrival time is exactly `08:00`
 
 ### Requirement: Multiple conditions on a rule combine per `conditionLogic`
-A rule's conditions combine according to its `conditionLogic` field: `ALL` (AND semantics, the default) or `ANY` (OR semantics). When `conditionLogic = ALL`, all conditions SHALL match for the rule to match. When `conditionLogic = ANY`, at least one condition SHALL match for the rule to match. An empty `conditions` list SHALL match regardless of `conditionLogic` (global rule).
+A rule's conditions combine according to its `conditionLogic` field: `ALL` (AND semantics, the default) or `ANY` (OR semantics). When `conditionLogic = ALL`, all conditions SHALL match for the rule to match. When `conditionLogic = ANY`, at least one condition SHALL match for the rule to match. An empty top-level `conditions` list SHALL match regardless of `conditionLogic` (global rule). A `Group` with no children SHALL evaluate to false (fail-closed) regardless of its combinator, so an empty group never makes an `ANY` rule fire on everything; rule import SHALL reject a rule containing an empty group at any depth (typed `RuleImportFailure.EmptyGroup`).
 
 #### Scenario: ALL combinator — rule matches only when every condition matches
 - **WHEN** a rule has `conditionLogic = ALL` and three conditions (day, time, and content), all of which match the current notification/time
@@ -83,6 +83,10 @@ A rule's conditions combine according to its `conditionLogic` field: `ALL` (AND 
 #### Scenario: Empty conditions list matches under both combinators
 - **WHEN** a rule has an empty `conditions` list, regardless of whether `conditionLogic` is `ALL` or `ANY`
 - **THEN** the rule matches (global rule)
+
+#### Scenario: Empty group never matches
+- **WHEN** a rule's condition is a `Group` with no children, under either combinator
+- **THEN** the group is false, so an `ANY` rule containing it does not fire on everything
 
 #### Scenario: Default combinator is ALL
 - **WHEN** a `Rule` is constructed without explicitly setting `conditionLogic`

@@ -145,6 +145,18 @@ class NotificappListenerService :
 
     override fun snooze(sbnKey: String, durationMs: Long) = snoozeNotification(sbnKey, durationMs)
 
+    override fun isDismissable(sbnKey: String): Boolean {
+        val sbn = activeNotifications?.firstOrNull { it.key == sbnKey }
+        if (sbn == null) {
+            Timber.d("Cannot dismiss notification $sbnKey: no longer live")
+            return false
+        }
+        if (!sbn.isClearable) {
+            Timber.d("Cannot dismiss notification $sbnKey: ongoing or no-clear")
+        }
+        return sbn.isClearable
+    }
+
     override fun reply(sbnKey: String, text: String): Boolean {
         val (action, remoteInput) = findReplyAction(sbnKey) ?: return false
 

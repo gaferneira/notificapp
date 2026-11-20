@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.core.notification.action
 
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_BUILTIN_APP_NAME
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_BUILTIN_CONTENT
@@ -37,7 +38,7 @@ internal fun builtinTokenValues(notification: Notification): Map<String, String>
  * template - see design.md's "strict at authoring, lenient at runtime" note on the webhook
  * TEMPLATE mode, which applies equally here.
  */
-internal fun resolveTemplateToken(token: String, builtins: Map<String, String>, extractedFields: Map<String, String>): String = builtins[token]
+internal fun resolveTemplateToken(token: String, builtins: Map<String, String>, extractedFields: ExtractedFields): String = builtins[token]
     ?: token.takeIf { it.startsWith(WEBHOOK_FIELD_ID_PREFIX) }
-        ?.let { extractedFields[it.removePrefix(WEBHOOK_FIELD_ID_PREFIX)] }
+        ?.let { extractedFields.findById(it.removePrefix(WEBHOOK_FIELD_ID_PREFIX))?.value }
         .orEmpty()

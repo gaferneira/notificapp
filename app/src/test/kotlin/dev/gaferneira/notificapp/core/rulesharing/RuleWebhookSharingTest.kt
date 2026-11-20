@@ -133,6 +133,7 @@ class RuleWebhookSharingTest {
         // Then: the file still imports, the action just has no target (the executor skips it)
         file.webhooks shouldBe emptyList()
         file.single().rule.actions.single().config shouldBe emptyMap()
+        file.single().rule.actions.single().isEnabled shouldBe false
     }
 
     // --- RuleImportResolver ---

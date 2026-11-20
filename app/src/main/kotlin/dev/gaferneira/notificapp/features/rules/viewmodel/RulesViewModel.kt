@@ -155,7 +155,7 @@ class RulesViewModel @Inject constructor(
             is RulesEvent.OnImportRuleToggled -> onImportRuleToggled(event.ruleId)
             is RulesEvent.OnImportSelectAllChanged -> onImportSelectAllChanged(event.selectAll)
             RulesEvent.OnImportConfirmed -> onImportConfirmed()
-            RulesEvent.OnImportCancelled -> setState { copy(pendingImport = null, importSkippedActions = emptyList()) }
+            RulesEvent.OnImportCancelled -> setState { copy(pendingImport = null, importSkippedActions = emptyList(), importSkippedFields = emptyList(), importNeedsSetupActions = emptyList()) }
             RulesEvent.OnDismissImportError -> setState { copy(importError = null) }
             else -> Unit
         }
@@ -364,6 +364,8 @@ class RulesViewModel @Inject constructor(
                             webhooks = file.webhooks,
                         ),
                         importSkippedActions = file.rules.flatMap { it.skippedActions },
+                        importSkippedFields = file.rules.flatMap { it.skippedFields },
+                        importNeedsSetupActions = file.rules.flatMap { it.needsSetupActions },
                         importError = null,
                     )
                 }
@@ -379,7 +381,7 @@ class RulesViewModel @Inject constructor(
         // Nothing checked: keep the selection step open rather than "importing" zero rules.
         if (pending.selectedRules.isEmpty()) return
         viewModelScope.launch {
-            setState { copy(pendingImport = null, importSkippedActions = emptyList()) }
+            setState { copy(pendingImport = null, importSkippedActions = emptyList(), importSkippedFields = emptyList(), importNeedsSetupActions = emptyList()) }
             val resolved = ruleImportResolver.resolve(pending.selectedRules, pending.selectedWebhooks).getOrElse { e ->
                 Timber.e(e, "Failed to resolve imported webhooks")
                 sendEffect(RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_import)))
@@ -418,12 +420,20 @@ internal fun Throwable.toImportErrorText(): UiText = when (this) {
     is RuleImportFailure.UnsupportedSchemaVersion -> UiText.StringResource(R.string.rules_import_error_newer_version)
     is RuleImportFailure.MissingName -> UiText.StringResource(R.string.rules_import_error_missing_name)
     is RuleImportFailure.UnknownValue -> UiText.StringResource(R.string.rules_import_error_unknown_value, arrayOf(value))
+    is RuleImportFailure.UnknownCombinator -> UiText.StringResource(R.string.rules_import_error_unknown_combinator, arrayOf(value))
+    is RuleImportFailure.InvalidSchedule -> UiText.StringResource(R.string.rules_import_error_invalid_schedule, arrayOf(value))
     is RuleImportFailure.NestedTooDeeply -> UiText.StringResource(R.string.rules_import_error_too_deep, arrayOf(maxDepth))
     is RuleImportFailure.InvalidExtractedValueCondition -> UiText.StringResource(R.string.rules_import_error_invalid_extracted_value)
-    is RuleImportFailure.BlankConditionValue -> UiText.StringResource(R.string.rules_import_error_blank_condition_value)
     is RuleImportFailure.InvalidRegex -> UiText.StringResource(R.string.rules_import_error_invalid_regex, arrayOf(pattern))
     is RuleImportFailure.WrongFormat -> UiText.StringResource(R.string.rules_import_error_wrong_format)
     is RuleImportFailure.DanglingWebhookRef, is RuleImportFailure.InvalidWebhook -> UiText.StringResource(R.string.rules_import_error_webhook)
     is RuleImportFailure.UnsupportedRegex -> UiText.StringResource(R.string.rules_import_error_unsupported_regex, arrayOf(pattern))
+    else -> toSimpleImportErrorText()
+}
+
+/** Failures that carry no message arguments. */
+private fun Throwable.toSimpleImportErrorText(): UiText = when (this) {
+    is RuleImportFailure.EmptyGroup -> UiText.StringResource(R.string.rules_import_error_empty_group)
+    is RuleImportFailure.BlankConditionValue -> UiText.StringResource(R.string.rules_import_error_blank_condition_value)
     else -> UiText.StringResource(R.string.rules_import_invalid)
 }

@@ -33,7 +33,7 @@ internal object RuleFieldMapper {
      * @param actionId The owning `SAVE_DATA` action ID for the foreign key
      * @return The database entity
      */
-    fun toEntity(domain: RuleField, actionId: String): RuleFieldEntity = RuleFieldEntity(
+    fun toEntity(domain: RuleField, actionId: String, position: Int = 0): RuleFieldEntity = RuleFieldEntity(
         id = domain.id,
         actionId = actionId,
         name = domain.name,
@@ -42,6 +42,7 @@ internal object RuleFieldMapper {
         isRequired = domain.isRequired,
         defaultUnit = domain.defaultUnit,
         source = domain.source.name,
+        position = position,
     )
 
     /**
@@ -80,7 +81,7 @@ internal object RuleFieldMapper {
      * @param actionId The owning `SAVE_DATA` action ID for all fields
      * @return The database entities
      */
-    fun toEntityList(domains: List<RuleField>, actionId: String): List<RuleFieldEntity> = domains.map { toEntity(it, actionId) }
+    fun toEntityList(domains: List<RuleField>, actionId: String): List<RuleFieldEntity> = domains.mapIndexed { index, domain -> toEntity(domain, actionId, index) }
 
     /**
      * Convert a list of RuleFieldEntity to domain models.

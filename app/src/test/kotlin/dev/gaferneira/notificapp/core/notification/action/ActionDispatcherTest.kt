@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.notification.action
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.testutil.createTestAction
@@ -23,7 +24,7 @@ class ActionDispatcherTest {
         override suspend fun execute(
             notification: Notification,
             action: RuleAction,
-            extractedFields: Map<String, String>,
+            extractedFields: ExtractedFields,
         ): ActionOutcome = outcome
     }
 
@@ -31,7 +32,7 @@ class ActionDispatcherTest {
         override suspend fun execute(
             notification: Notification,
             action: RuleAction,
-            extractedFields: Map<String, String>,
+            extractedFields: ExtractedFields,
         ): ActionOutcome = throw IllegalStateException("boom")
     }
 

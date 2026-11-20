@@ -2,6 +2,8 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.ExtractedField
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.SEND_REPLY_TEMPLATE_KEY
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestNotification
@@ -29,7 +31,7 @@ class NotificationReplyActionExecutorTest {
         val notification = createTestNotification(sbnKey = null)
         val action = createTestAction(type = ActionType.SEND_REPLY, config = mapOf(SEND_REPLY_TEMPLATE_KEY to "Hello"))
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
         verify(exactly = 0) { controller.reply(any(), any()) }
@@ -43,7 +45,7 @@ class NotificationReplyActionExecutorTest {
         val notification = createTestNotification(sbnKey = "sbn-key")
         val action = createTestAction(type = ActionType.SEND_REPLY, config = mapOf(SEND_REPLY_TEMPLATE_KEY to "   "))
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
         verify(exactly = 0) { controller.reply(any(), any()) }
@@ -56,7 +58,7 @@ class NotificationReplyActionExecutorTest {
         val notification = createTestNotification(sbnKey = "sbn-key")
         val action = createTestAction(type = ActionType.SEND_REPLY, config = emptyMap())
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
     }
@@ -69,7 +71,7 @@ class NotificationReplyActionExecutorTest {
         val notification = createTestNotification(sbnKey = "sbn-key")
         val action = createTestAction(type = ActionType.SEND_REPLY, config = mapOf(SEND_REPLY_TEMPLATE_KEY to "Hello"))
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
     }
@@ -84,7 +86,7 @@ class NotificationReplyActionExecutorTest {
         val notification = createTestNotification(sbnKey = "sbn-key")
         val action = createTestAction(type = ActionType.SEND_REPLY, config = mapOf(SEND_REPLY_TEMPLATE_KEY to "Hello"))
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
     }
@@ -99,10 +101,10 @@ class NotificationReplyActionExecutorTest {
         val notification = createTestNotification(sbnKey = "sbn-key", appName = "Bank App")
         val action = createTestAction(
             type = ActionType.SEND_REPLY,
-            config = mapOf(SEND_REPLY_TEMPLATE_KEY to "Got {{field.amount}} from {{field.sender}} via {{app_name}}"),
+            config = mapOf(SEND_REPLY_TEMPLATE_KEY to "Got {{field.amount-id}} from {{field.sender-id}} via {{app_name}}"),
         )
 
-        val outcome = executor.execute(notification, action, mapOf("amount" to "45 euros", "sender" to "Maria"))
+        val outcome = executor.execute(notification, action, ExtractedFields(listOf(ExtractedField("amount-id", "Amount", "45 euros"), ExtractedField("sender-id", "Sender", "Maria"))))
 
         outcome shouldBe ActionOutcome.SUCCESS
         verify(exactly = 1) { controller.reply("sbn-key", "Got 45 euros from Maria via Bank App") }
@@ -118,7 +120,7 @@ class NotificationReplyActionExecutorTest {
         val notification = createTestNotification(sbnKey = "sbn-key")
         val action = createTestAction(type = ActionType.SEND_REPLY, config = mapOf(SEND_REPLY_TEMPLATE_KEY to "Hello"))
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.FAILED
     }

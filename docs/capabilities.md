@@ -57,7 +57,8 @@ Notificapp lets users create automation rules that act on the notifications thei
 
 ### Notification Actions
 * **User Experience:** For a matching notification, the user picks one or more actions to run. Each action can be turned on or off independently within a rule.
-  * **Dismiss notification** — silently removes it from the system tray (good for noise like OTP codes or spam).
+  * **Dismiss notification** — silently removes it from the system tray (good for noise like OTP codes or spam). Ongoing/non-clearable notifications (media players, foreground-service notices) cannot be dismissed and are recorded as skipped.
+  * When several rules match one notification, all other actions run first, then at most one of Dismiss/Snooze runs (Dismiss wins; otherwise the first Snooze); the rest are recorded as suppressed.
   * **Snooze notification** — hides it and re-delivers it later, in one of three modes:
     * Duration — snooze for a fixed number of minutes from the time of the match
     * Scheduled — deliver at specific times of day, or on a recurring interval within a time window, optionally restricted to certain weekdays

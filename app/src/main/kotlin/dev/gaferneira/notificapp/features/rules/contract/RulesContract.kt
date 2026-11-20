@@ -26,6 +26,10 @@ data class RulesUiState(
     val pendingImport: PendingRuleImport? = null,
     /** Wire names of actions dropped from the pending import because this app version doesn't recognize them */
     val importSkippedActions: List<String> = emptyList(),
+    /** Names of extraction fields dropped from the pending import because their method is unsupported by this app version */
+    val importSkippedFields: List<String> = emptyList(),
+    /** Wire names of imported actions switched off because they need a device-local target (e.g. a webhook) the file can't carry */
+    val importNeedsSetupActions: List<String> = emptyList(),
     /** Message to show when decoding an imported rule fails */
     val importError: UiText? = null,
     /** True while the list is in multi-select mode (started with a long press) */

@@ -43,10 +43,11 @@ internal object RuleConditionMapper {
      * @param ruleId The parent rule ID for the foreign key
      * @return The database entity
      */
-    fun toEntity(domain: RuleCondition, ruleId: String): RuleConditionEntity = RuleConditionEntity(
+    fun toEntity(domain: RuleCondition, ruleId: String, position: Int = 0): RuleConditionEntity = RuleConditionEntity(
         id = domain.id,
         ruleId = ruleId,
         payload = json.encodeToString(ConditionDto.serializer(), domain.toDto()),
+        position = position,
     )
 
     /**
@@ -69,7 +70,7 @@ internal object RuleConditionMapper {
      * @param ruleId The parent rule ID for all conditions
      * @return The database entities
      */
-    fun toEntityList(domains: List<RuleCondition>, ruleId: String): List<RuleConditionEntity> = domains.map { toEntity(it, ruleId) }
+    fun toEntityList(domains: List<RuleCondition>, ruleId: String): List<RuleConditionEntity> = domains.mapIndexed { index, domain -> toEntity(domain, ruleId, index) }
 
     /**
      * Convert a list of [RuleConditionEntity] to domain models.

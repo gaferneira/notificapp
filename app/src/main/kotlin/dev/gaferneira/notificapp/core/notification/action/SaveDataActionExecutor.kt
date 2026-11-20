@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import javax.inject.Inject
@@ -17,5 +18,5 @@ import javax.inject.Inject
  */
 class SaveDataActionExecutor @Inject constructor() : ActionExecutor {
 
-    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): ActionOutcome = ActionOutcome.SUCCESS
+    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): ActionOutcome = ActionOutcome.SUCCESS
 }

@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.getFlashCooldownSeconds
@@ -24,7 +25,7 @@ class FlashAlertActionExecutor @Inject constructor(
     private val throttleTracker: NotificationThrottleTracker,
 ) : ActionExecutor {
 
-    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): ActionOutcome = when {
+    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): ActionOutcome = when {
         !torchController.hasFlash() || torchController.isPowerSaveMode() -> ActionOutcome.SKIPPED
         isInCooldown(notification, action) -> ActionOutcome.SUPPRESSED
         else -> {

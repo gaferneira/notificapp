@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property ruleId Foreign key to the parent rule
  * @property type The type of action (SAVE_DATA, DELETE_NOTIFICATION, CREATE_ALARM)
  * @property isEnabled Whether this action is enabled
+ * @property position Index in the owning list; list queries `ORDER BY position`
  */
 @Entity(
     tableName = "rule_actions",
@@ -48,4 +49,7 @@ internal data class RuleActionEntity(
 
     @ColumnInfo(name = "config", defaultValue = "{}")
     val config: String = "{}",
+
+    @ColumnInfo(name = "position", defaultValue = "0")
+    val position: Int = 0,
 )

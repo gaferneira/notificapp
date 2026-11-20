@@ -826,17 +826,33 @@ class RuleMatcherTest {
     }
 
     @Test
-    fun `empty group matches, consistent with an empty top-level condition list`() {
+    fun `empty group never matches, under either combinator`() {
         // Given: a group with no children
         val notification = createTestNotification()
-        val emptyGroup = createTestGroupCondition(children = emptyList())
 
-        // When: matching a rule whose only condition is the empty group
-        val result = RuleMatcher.matches(notification, listOf(emptyGroup), FIXED_NOW)
+        ConditionCombinator.entries.forEach { combinator ->
+            val emptyGroup = createTestGroupCondition(combinator = combinator, children = emptyList())
 
-        // Then: the group matches - `matches()` already treats an empty condition list as
-        // vacuously true, and a group recurses into the same function
-        result shouldBe true
+            // When/Then: fail-closed, so an ANY rule holding it does not fire on everything
+            RuleMatcher.matches(notification, listOf(emptyGroup), FIXED_NOW) shouldBe false
+            RuleMatcher.matches(notification, listOf(emptyGroup), FIXED_NOW, ConditionCombinator.ANY) shouldBe false
+        }
+    }
+
+    @Test
+    fun `empty top-level condition list still matches as a global rule`() {
+        RuleMatcher.matches(createTestNotification(), emptyList(), FIXED_NOW) shouldBe true
+    }
+
+    @Test
+    fun `empty group nested in a group never matches`() {
+        // Given: ALL group whose only child is an empty group
+        val outer = createTestGroupCondition(
+            combinator = ConditionCombinator.ALL,
+            children = listOf(createTestGroupCondition(children = emptyList())),
+        )
+
+        RuleMatcher.matches(createTestNotification(), listOf(outer), FIXED_NOW) shouldBe false
     }
 
     @Test

@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.domain.action
 
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 
@@ -14,10 +15,9 @@ import dev.gaferneira.notificapp.domain.model.RuleAction
  */
 interface ActionExecutor {
     /**
-     * @param extractedFields The matched rule's extracted field values, keyed by
-     * [dev.gaferneira.notificapp.domain.model.RuleField.name] (not id) - resolved by
-     * `ActionDispatcher.executeAll` from `RuleMatch.extractedData`. Empty for rules with no
-     * enabled `SAVE_DATA` action, or for executors that don't need it (most ignore this param).
+     * @param extractedFields The matched rule's extracted field values, each carrying its field id,
+     * name and value. Empty for rules with no enabled `SAVE_DATA` action, or for executors that
+     * don't need it (most ignore this param).
      */
-    suspend fun execute(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): ActionOutcome
+    suspend fun execute(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): ActionOutcome
 }

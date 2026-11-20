@@ -227,4 +227,212 @@ class SnoozeScheduleCalculatorTest {
         // Then: it rolls over to the following Saturday at 09:00
         checkpoint shouldBe LocalDateTime.of(2026, 7, 18, 9, 0)
     }
+
+    private val overnight = SnoozeSchedule(
+        startHour = 22,
+        startMinute = 0,
+        intervalMinutes = 60,
+        windowEndHour = 6,
+        windowEndMinute = 0,
+    )
+
+    @Test
+    fun `overnight window evening part snoozes until the next interval`() {
+        // Given: window 22:00 -> 06:00 hourly, now 23:30 (Saturday)
+        val now = LocalDateTime.of(2026, 7, 11, 23, 30)
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(now, overnight)
+
+        // Then: next hourly checkpoint is 00:00 the next day, not a pass-through
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 12, 0, 0)
+    }
+
+    @Test
+    fun `overnight window early morning tail belongs to the window that started yesterday`() {
+        // Given: window 22:00 -> 06:00 hourly, now 03:10 on the following day
+        val now = LocalDateTime.of(2026, 7, 12, 3, 10)
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(now, overnight)
+
+        // Then
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 12, 4, 0)
+    }
+
+    @Test
+    fun `overnight window last checkpoint landing at window end passes through`() {
+        // Given: now 05:30, next checkpoint 06:00 equals the window end
+        val now = LocalDateTime.of(2026, 7, 12, 5, 30)
+
+        // When / Then
+        SnoozeScheduleCalculator.nextCheckpoint(now, overnight).shouldBeNull()
+    }
+
+    @Test
+    fun `overnight window daytime gap snoozes until tonight's start`() {
+        // Given: now 12:00, outside the 22:00 -> 06:00 window
+        val now = LocalDateTime.of(2026, 7, 12, 12, 0)
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(now, overnight)
+
+        // Then: waits for the window to open at 22:00 today
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 12, 22, 0)
+    }
+
+    @Test
+    fun `overnight window exactly at window end is outside the window`() {
+        // Given: now exactly 06:00
+        val now = LocalDateTime.of(2026, 7, 12, 6, 0)
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(now, overnight)
+
+        // Then: the old window is closed, next one opens at 22:00
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 12, 22, 0)
+    }
+
+    @Test
+    fun `zero interval yields no checkpoint instead of dividing by zero`() {
+        val schedule = SnoozeSchedule(startHour = 9, startMinute = 0, intervalMinutes = 0, windowEndHour = 18, windowEndMinute = 0)
+
+        SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 11, 10, 0), schedule).shouldBeNull()
+    }
+
+    @Test
+    fun `negative interval yields no checkpoint`() {
+        val schedule = SnoozeSchedule(startHour = 9, startMinute = 0, intervalMinutes = -5, windowEndHour = 18, windowEndMinute = 0)
+
+        SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 11, 10, 0), schedule).shouldBeNull()
+    }
+
+    @Test
+    fun `out of range start or window end yields no checkpoint instead of throwing`() {
+        val now = LocalDateTime.of(2026, 7, 11, 10, 0)
+
+        SnoozeScheduleCalculator.nextCheckpoint(now, SnoozeSchedule(startHour = 25, startMinute = 0)).shouldBeNull()
+        SnoozeScheduleCalculator.nextCheckpoint(now, SnoozeSchedule(startHour = 9, startMinute = 61)).shouldBeNull()
+        SnoozeScheduleCalculator.nextCheckpoint(
+            now,
+            SnoozeSchedule(startHour = 9, startMinute = 0, intervalMinutes = 30, windowEndHour = 24, windowEndMinute = 0),
+        ).shouldBeNull()
+        SnoozeScheduleCalculator.nextCheckpoint(
+            now,
+            SnoozeSchedule(startHour = 9, startMinute = 0, times = listOf(8 to 0, 99 to 0)),
+        ).shouldBeNull()
+    }
+
+    @Test
+    fun `batch times with weekday filter past all of today's times roll to the earliest time on the next scheduled day`() {
+        // Given: Mon-Fri at 09:00 and 17:00, now Friday 18:00
+        val schedule = SnoozeSchedule(
+            startHour = 9,
+            startMinute = 0,
+            times = listOf(17 to 0, 9 to 0),
+            weekdays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY),
+        )
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 10, 18, 0), schedule)
+
+        // Then: Monday 09:00
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 13, 9, 0)
+    }
+
+    @Test
+    fun `single weekday after today's time rolls to the same weekday next week`() {
+        // Given: Wednesdays only at 09:00, now Wednesday 10:00
+        val schedule = SnoozeSchedule(startHour = 9, startMinute = 0, weekdays = setOf(DayOfWeek.WEDNESDAY))
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 15, 10, 0), schedule)
+
+        // Then
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 22, 9, 0)
+    }
+
+    @Test
+    fun `single weekday on another day snoozes until that weekday`() {
+        // Given: Wednesdays only, now Thursday
+        val schedule = SnoozeSchedule(startHour = 9, startMinute = 0, weekdays = setOf(DayOfWeek.WEDNESDAY))
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 16, 10, 0), schedule)
+
+        // Then
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 22, 9, 0)
+    }
+
+    @Test
+    fun `weekday filter with interval on a scheduled day past the window end passes through`() {
+        // Given: Mon-Fri 09:00-18:00 hourly, now Friday 18:30
+        val schedule = SnoozeSchedule(
+            startHour = 9,
+            startMinute = 0,
+            intervalMinutes = 60,
+            windowEndHour = 18,
+            windowEndMinute = 0,
+            weekdays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY),
+        )
+
+        // When / Then: no snooze (it does not jump to Monday once the window closed)
+        SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 10, 18, 30), schedule).shouldBeNull()
+    }
+
+    @Test
+    fun `weekday filter with interval before start on a scheduled day waits for today's start`() {
+        // Given: Friday-only 09:00-18:00 hourly, now Friday 07:00
+        val schedule = SnoozeSchedule(
+            startHour = 9,
+            startMinute = 0,
+            intervalMinutes = 60,
+            windowEndHour = 18,
+            windowEndMinute = 0,
+            weekdays = setOf(DayOfWeek.FRIDAY),
+        )
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 10, 7, 0), schedule)
+
+        // Then
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 10, 9, 0)
+    }
+
+    @Test
+    fun `overnight window with filter includes the early-morning tail of an allowed start day`() {
+        // Given: 22:00 -> 06:00 hourly, Friday only; now Saturday 03:10 (tail of Friday's window)
+        val schedule = overnight.copy(weekdays = setOf(DayOfWeek.FRIDAY))
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 11, 3, 10), schedule)
+
+        // Then
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 11, 4, 0)
+    }
+
+    @Test
+    fun `overnight window with filter excludes the tail of a start day that is not allowed`() {
+        // Given: 22:00 -> 06:00 hourly, Saturday only; now Saturday 03:10 (tail of Friday's window,
+        // and Friday is not in the filter)
+        val schedule = overnight.copy(weekdays = setOf(DayOfWeek.SATURDAY))
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 11, 3, 10), schedule)
+
+        // Then: not snoozed into Friday's window; it waits for Saturday 22:00
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 11, 22, 0)
+    }
+
+    @Test
+    fun `overnight window with filter on a non-allowed evening skips to the next allowed start day`() {
+        // Given: Friday only; now Saturday 23:30 (Saturday's window is not enabled, Friday's already ended)
+        val schedule = overnight.copy(weekdays = setOf(DayOfWeek.FRIDAY))
+
+        // When
+        val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(LocalDateTime.of(2026, 7, 11, 23, 30), schedule)
+
+        // Then: next Friday 22:00
+        checkpoint shouldBe LocalDateTime.of(2026, 7, 17, 22, 0)
+    }
 }

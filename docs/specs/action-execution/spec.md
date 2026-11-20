@@ -7,7 +7,7 @@ The system SHALL persist the `config` map of each `RuleAction` to the database s
 
 #### Scenario: Snooze duration survives database round-trip
 - **WHEN** a rule with a snooze action configured for 30 minutes is saved and then loaded
-- **THEN** the loaded `RuleAction` has `config["snoozeDurationMinutes"] == "30"`
+- **THEN** the loaded `RuleAction` has `config["snooze_duration_minutes"] == "30"`
 
 #### Scenario: Action with empty config
 - **WHEN** a rule with a dismiss action (no config) is saved and loaded
@@ -28,6 +28,11 @@ The system SHALL dismiss the Android notification when a matched rule has an ena
 - **THEN** the system calls `cancelNotification()` with the notification's SBN key
 - **AND** the notification is removed from the Android notification shade
 
+#### Scenario: Non-clearable or no-longer-active notification is skipped
+- **WHEN** the matched notification is ongoing / non-clearable (`StatusBarNotification.isClearable` is false) or is no longer in `activeNotifications`
+- **THEN** the system does NOT call `cancelNotification()`
+- **AND** the outcome is `SKIPPED`, not `SUCCESS`
+
 #### Scenario: Disabled dismiss action is not executed
 - **WHEN** a notification matches a rule that has a disabled `DISMISS_NOTIFICATION` action
 - **THEN** the system does NOT call `cancelNotification()`
@@ -37,7 +42,7 @@ The system SHALL dismiss the Android notification when a matched rule has an ena
 (Replaces the requirement of the same name in the current spec, which incorrectly described `AlarmManager`-based scheduling and a `snoozed_notifications` database entry — neither was ever implemented.)
 The system SHALL snooze or drop the Android notification when a matched rule has an enabled `SNOOZE_NOTIFICATION` action, using `NotificationListenerService.snoozeNotification(sbnKey, durationMs)` for delivery-delaying modes and `SystemNotificationController.cancel(sbnKey)` for the drop path (not `AlarmManager` — no separate scheduling infrastructure is involved). The action's `config` map SHALL determine behavior, based on `snooze_mode`:
 
-- **`DURATION` mode (default):** the duration is read directly from `snoozeDurationMinutes` in the config, defaulting to 15 minutes if not specified, converted to milliseconds.
+- **`DURATION` mode (default):** the duration is read directly from `snooze_duration_minutes` in the config, defaulting to 15 minutes if not specified, converted to milliseconds.
 - **`SCHEDULED` mode:** the duration is computed as the time remaining until the next configured checkpoint (see the `snooze-scheduling` capability for checkpoint computation). If the current match is recognized as the release of a previously scheduled checkpoint, the system SHALL NOT snooze it again — the notification is left to show as posted. If the current time falls outside a configured recurrence window, the system SHALL NOT snooze it — the notification passes through immediately.
 - **`THROTTLE` mode:** the first match within the configured window SHALL post normally (no `snoozeNotification()` call); every subsequent match within that same window SHALL be dropped via `SystemNotificationController.cancel(sbnKey)` (never delayed, queued, or rescheduled). See the `snooze-scheduling` capability for window and scope semantics.
 
@@ -74,13 +79,13 @@ The system SHALL snooze or drop the Android notification when a matched rule has
 
 #### Scenario: Throttle mode delivers the first match in a window
 - **WHEN** a notification matches a rule with an enabled `SNOOZE_NOTIFICATION` action in `THROTTLE` mode
-- **AND** no prior delivery is recorded for that rule+app within the configured window
+- **AND** no prior delivery is recorded for that action+app within the configured window
 - **THEN** the notification posts normally
 - **AND** the system does NOT call `snoozeNotification()` or `cancel()`
 
 #### Scenario: Throttle mode drops a subsequent match in the same window
 - **WHEN** a notification matches a rule with an enabled `SNOOZE_NOTIFICATION` action in `THROTTLE` mode
-- **AND** a match for the same rule+app already delivered inside the current window
+- **AND** a match for the same action+app already delivered inside the current window
 - **THEN** the system calls `cancel(sbnKey)` for the new match
 - **AND** it does NOT call `snoozeNotification()`
 
@@ -96,6 +101,21 @@ The system SHALL record a match suppressed by `THROTTLE` mode in `RuleExecution`
 - **WHEN** a match is the first-through delivery of a `THROTTLE`-mode `SNOOZE_NOTIFICATION` action
 - **THEN** the recorded action outcome is `SUCCESS`
 
+### Requirement: Two-phase action execution across matched rules
+When several rules match one notification, the system SHALL collect the enabled actions of every matched, non-dry-run rule and execute them in two phases. **Phase one** runs every non-terminal action (all types except `SNOOZE_NOTIFICATION` and `DISMISS_NOTIFICATION`), rule by rule in match order and each rule's actions in list order, each with its own rule's extracted fields. **Phase two** runs at most one terminal action per notification: if any matched rule has an enabled `DISMISS_NOTIFICATION`, only the first one in match order executes; otherwise only the first enabled `SNOOZE_NOTIFICATION` executes. Every other enabled terminal action SHALL NOT execute and SHALL be recorded as `ActionOutcome.SUPPRESSED` on the `RuleExecution` of the rule that owns it. A failure in phase one SHALL NOT prevent phase two. Dry-run rules never reach the dispatcher, so their terminal actions suppress nothing. The planning is pure (`ActionPlan`); `ActionType.isTerminal` is defined once in the domain.
+
+#### Scenario: Dismiss listed before reply
+- **WHEN** one rule lists `DISMISS_NOTIFICATION` before `SEND_REPLY`
+- **THEN** the reply executes first and the dismiss executes after it
+
+#### Scenario: Dismiss and snooze from different rules
+- **WHEN** rule A has a dismiss and rule B has a snooze
+- **THEN** only the dismiss executes and rule B's execution records the snooze as `SUPPRESSED`
+
+#### Scenario: Several dismisses or snoozes
+- **WHEN** two matched rules both dismiss (or, with no dismiss, both snooze)
+- **THEN** only the first in match order executes and the other is recorded as `SUPPRESSED`
+
 ### Requirement: ActionExecutor interface
 The system SHALL provide an `ActionExecutor` interface in the domain layer that accepts a notification and a list of triggered `RuleAction` objects, and executes each action. The Android implementation SHALL be injected via Hilt.
 
@@ -109,6 +129,18 @@ An executor MAY hand an action off to a longer-lived component (for example, a f
 - **WHEN** a dismiss action fails (e.g., notification already dismissed)
 - **THEN** remaining actions for that rule match are still executed
 - **AND** the failure is logged
+
+### Requirement: Executors receive extracted fields with id, name and value
+The system SHALL pass each executor the match's extracted values as `ExtractedFields`: a list of entries each carrying the field's stable `id`, its user-facing `name` and its `value`. `{{field.<id>}}` template tokens (Send-webhook TEMPLATE mode, Read aloud, Send reply) and a webhook's FIELDS-mode selections SHALL resolve by field **id**, so renaming a field does not break them. A token whose built-in name is unknown, or whose field id has no extracted value for this match, SHALL resolve to an empty string rather than failing the action. A webhook FIELDS payload SHALL key each extracted value by the field's current **name**, under the `fields` object.
+
+#### Scenario: Token resolves by field id after a rename
+- **GIVEN** a Read aloud template `{{field.f1}}` and a rule field with id `f1` that was renamed from "amount" to "total"
+- **WHEN** the rule matches and extracts `42.00` for that field
+- **THEN** the token resolves to `42.00`
+
+#### Scenario: Unresolvable token becomes empty
+- **WHEN** a template contains `{{field.missing}}` and no extracted field has id `missing`
+- **THEN** the token is replaced by an empty string and the action still runs
 
 #### Scenario: Alarm executor delegates to a longer-lived owner
 - **WHEN** a notification matches a rule with an enabled `CREATE_ALARM` action
@@ -162,3 +194,52 @@ The system SHALL enqueue a webhook delivery when a matched rule has an enabled `
 - WHEN a notification matches a rule with both `SEND_WEBHOOK` and `DISMISS_NOTIFICATION` actions enabled
 - THEN the system executes both enabled actions for that rule match
 
+### Requirement: Read-aloud action execution
+The system SHALL speak text via on-device text-to-speech when a matched rule has an enabled `READ_ALOUD` action, via a `ReadAloudActionExecutor` bound into the `ActionExecutor` multibinding. The spoken text SHALL be the action's `read_aloud_template` with each `{{token}}` replaced by a built-in notification value (`title`, `content`, `app_name`, `package_name`, `timestamp`, `raw_content`) or, for `{{field.<id>}}`, the extracted value of the field with that id. If the resolved text is blank (including an unset or blank template), the executor SHALL NOT speak and SHALL return `SKIPPED`. If speaking throws, the executor SHALL return `FAILED` (cancellation is rethrown).
+
+#### Scenario: Template with built-in and field tokens is spoken
+- **GIVEN** a `READ_ALOUD` action with template `Received {{field.amount}} from {{app_name}}`
+- **WHEN** the rule matches with an extracted field of id `amount` and value `42.00`
+- **THEN** the resolved text is spoken
+- **AND** the outcome is `SUCCESS`
+
+#### Scenario: Unset or blank template is skipped
+- **WHEN** a `READ_ALOUD` action has no template, or a blank one
+- **THEN** nothing is spoken and the outcome is `SKIPPED`
+
+#### Scenario: Unresolved field token does not fail the action
+- **WHEN** the template references a field id with no extracted value
+- **THEN** that token resolves to an empty string and the remaining text is spoken
+
+#### Scenario: Text-to-speech failure
+- **WHEN** the text-to-speech controller throws while speaking
+- **THEN** the outcome is `FAILED`
+
+### Requirement: Send-reply action execution
+The system SHALL reply to the source notification through its Android direct-reply (`RemoteInput`) action when a matched rule has an enabled `SEND_REPLY` (BETA) action, via a `NotificationReplyActionExecutor`. The reply text SHALL be the action's `send_reply_template` resolved with the same tokens as Read aloud. The action needs a live notification: it SHALL return `SKIPPED`, without error, when the notification has no `sbnKey` (for example the re-evaluate path), when the resolved text is blank, when the notification listener is not connected, or when the source notification exposes no reply action. It SHALL return `SUCCESS` only when the reply was dispatched, and `FAILED` only when dispatching throws (cancellation is rethrown).
+
+#### Scenario: Reply dispatched
+- **GIVEN** a `SEND_REPLY` action with template `Got {{field.amount}}`
+- **WHEN** the rule matches a live notification that has a reply action and `amount` extracted as `42.00`
+- **THEN** the controller is asked to reply to that notification's `sbnKey` with `Got 42.00`
+- **AND** the outcome is `SUCCESS`
+
+#### Scenario: Missing sbnKey is skipped
+- **WHEN** the matched notification has no `sbnKey`
+- **THEN** no reply is attempted and the outcome is `SKIPPED`
+
+#### Scenario: Blank or unset template is skipped
+- **WHEN** the resolved reply text is blank
+- **THEN** no reply is attempted and the outcome is `SKIPPED`
+
+#### Scenario: Listener not connected is skipped
+- **WHEN** the system notification controller is not available
+- **THEN** the outcome is `SKIPPED`
+
+#### Scenario: Source app has no reply action
+- **WHEN** the controller reports that the notification has no reply action
+- **THEN** the outcome is `SKIPPED`, not `FAILED`
+
+#### Scenario: Dispatch throws
+- **WHEN** the controller throws while replying
+- **THEN** the outcome is `FAILED`

@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.core.notification.action.NotificationThrottleTr
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundConfig
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundImageUri
@@ -41,7 +42,7 @@ class AlarmActionExecutor @Inject constructor(
     private val throttleTracker: NotificationThrottleTracker,
 ) : ActionExecutor {
 
-    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): ActionOutcome {
+    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): ActionOutcome {
         val cooldownSeconds = action.getAlarmCooldownSeconds()
         if (cooldownSeconds > 0) {
             val deliver = throttleTracker.shouldDeliver(
@@ -82,6 +83,11 @@ class AlarmActionExecutor @Inject constructor(
                 sourceKey = notification.sbnKey,
             ),
         )
+        if (!started && cooldownSeconds > 0) {
+            // A failed start must not burn the cooldown, or the next match would be suppressed
+            // although no alarm ever rang.
+            throttleTracker.revertDelivery(action.id, notification.packageName)
+        }
         return if (started) ActionOutcome.SUCCESS else ActionOutcome.SKIPPED
     }
 }

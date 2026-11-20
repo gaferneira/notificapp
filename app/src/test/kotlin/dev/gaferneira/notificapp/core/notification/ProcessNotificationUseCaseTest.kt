@@ -14,6 +14,7 @@ import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
+import dev.gaferneira.notificapp.testutil.createTestDayOfWeekCondition
 import dev.gaferneira.notificapp.testutil.createTestField
 import dev.gaferneira.notificapp.testutil.createTestNotification
 import dev.gaferneira.notificapp.testutil.createTestRule
@@ -23,12 +24,13 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class ProcessNotificationUseCaseTest {
 
@@ -42,6 +44,7 @@ class ProcessNotificationUseCaseTest {
     private lateinit var useCase: ProcessNotificationUseCase
     private val testDispatcher = StandardTestDispatcher()
     private val fixedNow = LocalDateTime.of(2026, 7, 6, 12, 0)
+    private val zone = ZoneId.of("UTC")
 
     @BeforeEach
     fun setUp() {
@@ -53,6 +56,7 @@ class ProcessNotificationUseCaseTest {
         timeProvider = mockk()
         userPreferencesRepository = FakeUserPreferencesRepository()
         every { timeProvider.now() } returns fixedNow
+        every { timeProvider.zone() } returns zone
         useCase = ProcessNotificationUseCase(
             deduplicator = deduplicator,
             notificationRepository = notificationRepository,
@@ -319,32 +323,33 @@ class ProcessNotificationUseCaseTest {
     }
 
     @Test
-    fun `evaluate is called with timeProvider's now`() = runTest(testDispatcher) {
-        // Given: a use case wired with a mocked RuleEngine, so the exact call args are observable
-        val mockRuleEngine: RuleEngine = mockk()
-        val useCaseWithMockedEngine = ProcessNotificationUseCase(
+    fun `evaluation uses the notification's arrival time, not the provider's now`() = runTest(testDispatcher) {
+        // Given: a Monday-only rule, a notification that arrived Monday 23:59 (UTC), and a clock that
+        // already reads Tuesday 00:01
+        val arrival = LocalDateTime.of(2026, 7, 6, 23, 59)
+        val notification = createTestNotification(timestamp = arrival.atZone(zone).toInstant().toEpochMilli())
+        val rule = createTestRule(id = "rule-1", conditions = listOf(createTestDayOfWeekCondition(days = setOf(DayOfWeek.MONDAY))))
+        every { timeProvider.now() } returns LocalDateTime.of(2026, 7, 7, 0, 1)
+        val realEngineUseCase = ProcessNotificationUseCase(
             deduplicator = deduplicator,
             notificationRepository = notificationRepository,
             ruleRepository = ruleRepository,
-            ruleEngine = mockRuleEngine,
+            ruleEngine = RuleEngine(),
             ruleExecutionRepository = ruleExecutionRepository,
             actionDispatcher = actionDispatcher,
             timeProvider = timeProvider,
             userPreferencesRepository = userPreferencesRepository,
             ioDispatcher = testDispatcher,
         )
-        val notification = createTestNotification()
-        val rule = createTestRule(id = "rule-1")
-        coEvery { deduplicator.isDuplicate(notification) } returns false
-        coEvery { notificationRepository.saveNotification(notification) } returns Result.success(Unit)
         coEvery { ruleRepository.getRulesForApp(notification.packageName) } returns Result.success(listOf(rule))
-        every { mockRuleEngine.evaluate(notification, listOf(rule), fixedNow) } returns emptyList()
+        coEvery { actionDispatcher.executeAll(any(), any()) } returns emptyMap()
+        coEvery { ruleExecutionRepository.saveExecution(any(), any(), any()) } returns Result.success(Unit)
 
-        // When: invoking the use case
-        useCaseWithMockedEngine.invoke(notification)
+        // When: evaluating
+        val result = realEngineUseCase.evaluateAndPersist(notification)
 
-        // Then: RuleEngine.evaluate was called with timeProvider.now()
-        verify(exactly = 1) { mockRuleEngine.evaluate(notification, listOf(rule), fixedNow) }
+        // Then: the Monday rule matched, since the arrival day (not "now") decides
+        result.getOrThrow().size shouldBe 1
     }
 
     @Test

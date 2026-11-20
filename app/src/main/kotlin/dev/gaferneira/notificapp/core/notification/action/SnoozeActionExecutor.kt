@@ -2,17 +2,19 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.SnoozeMode
 import dev.gaferneira.notificapp.domain.model.SnoozeSchedule
-import dev.gaferneira.notificapp.domain.model.getSnoozeDurationMinutes
 import dev.gaferneira.notificapp.domain.model.getSnoozeMode
 import dev.gaferneira.notificapp.domain.model.getSnoozeSchedule
 import dev.gaferneira.notificapp.domain.model.getThrottleResetAt
 import dev.gaferneira.notificapp.domain.model.getThrottleWindowMinutes
+import dev.gaferneira.notificapp.domain.model.getValidSnoozeDurationMinutes
 import timber.log.Timber
-import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 /**
@@ -32,7 +34,7 @@ class SnoozeActionExecutor @Inject constructor(
     private val throttleTracker: NotificationThrottleTracker,
 ) : ActionExecutor {
 
-    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): ActionOutcome {
+    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): ActionOutcome {
         val controller = controllerHolder.get()
         val sbnKey = notification.sbnKey
         return when {
@@ -58,7 +60,11 @@ class SnoozeActionExecutor @Inject constructor(
         notification: Notification,
         action: RuleAction,
     ): ActionOutcome {
-        val durationMinutes = action.getSnoozeDurationMinutes()
+        val durationMinutes = action.getValidSnoozeDurationMinutes()
+        if (durationMinutes == null) {
+            Timber.w("Cannot snooze notification ${notification.id}: invalid snooze duration")
+            return ActionOutcome.SKIPPED
+        }
         val durationMs = durationMinutes * 60_000L
         controller.snooze(sbnKey, durationMs)
         Timber.d("Snoozed notification ${notification.id} for $durationMinutes minutes")
@@ -91,18 +97,25 @@ class SnoozeActionExecutor @Inject constructor(
         notification: Notification,
         schedule: SnoozeSchedule,
     ): ActionOutcome {
-        val now = timeProvider.now()
+        // "Now" is derived from a single instant so the calculator and the delay cannot disagree.
+        val zone = timeProvider.zone()
+        val nowMs = timeProvider.nowEpochMillis()
+        val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), zone)
         val checkpoint = SnoozeScheduleCalculator.nextCheckpoint(now, schedule)
-        return if (checkpoint == null) {
-            Timber.d("Notification ${notification.id} is outside the snooze window, passing through")
-            ActionOutcome.SUCCESS
-        } else {
-            val durationMs = Duration.between(now, checkpoint).toMillis()
-            controller.snooze(sbnKey, durationMs)
-            releaseTracker.markPending(sbnKey)
-            Timber.d("Snoozed notification ${notification.id} until $checkpoint")
-            ActionOutcome.SUCCESS
+        // Checkpoints are wall-clock times; resolve them in the device zone (a DST gap shifts
+        // forward) and subtract the real instant, so a DST change cannot skew the release by an hour.
+        val durationMs = checkpoint?.let { it.atZone(zone).toInstant().toEpochMilli() - nowMs }
+        when {
+            checkpoint == null -> Timber.d("Notification ${notification.id} is outside the snooze window, passing through")
+            durationMs == null || durationMs <= 0L ->
+                Timber.w("Snooze checkpoint $checkpoint is not in the future for notification ${notification.id}, passing through")
+            else -> {
+                controller.snooze(sbnKey, durationMs)
+                releaseTracker.markPending(sbnKey, durationMs)
+                Timber.d("Snoozed notification ${notification.id} until $checkpoint")
+            }
         }
+        return ActionOutcome.SUCCESS
     }
 
     private suspend fun executeThrottle(

@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
  * @property isRequired Whether this field is required for a match
  * @property defaultUnit Default unit (ISO 4217 code for CURRENCY, free-form for NUMBER), `NULL` when unset
  * @property source `ExtractionSource` name (TITLE, CONTENT, TITLE_AND_CONTENT) the field extracts from
+ * @property position Index in the owning list; list queries `ORDER BY position`
  */
 @Entity(
     tableName = "rule_fields",
@@ -63,4 +64,7 @@ internal data class RuleFieldEntity(
 
     @ColumnInfo(name = "source", defaultValue = "CONTENT")
     val source: String = "CONTENT",
+
+    @ColumnInfo(name = "position", defaultValue = "0")
+    val position: Int = 0,
 )

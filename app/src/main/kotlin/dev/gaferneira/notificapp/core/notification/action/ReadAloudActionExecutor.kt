@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_TOKEN_REGEX
@@ -24,7 +25,7 @@ class ReadAloudActionExecutor @Inject constructor(
     private val ttsController: TtsController,
 ) : ActionExecutor {
 
-    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): ActionOutcome {
+    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): ActionOutcome {
         val builtins = builtinTokenValues(notification)
         val text = WEBHOOK_TOKEN_REGEX.replace(action.getReadAloudTemplate()) { match ->
             resolveTemplateToken(match.groupValues[1], builtins, extractedFields)

@@ -12,6 +12,16 @@ interface SystemNotificationController {
     fun snooze(sbnKey: String, durationMs: Long)
 
     /**
+     * Whether the notification identified by [sbnKey] is still live and may be cleared by the
+     * listener (`StatusBarNotification.isClearable`, which is false for ongoing / no-clear
+     * notifications such as media players or foreground-service notices). `cancelNotification` is a
+     * silent no-op on those, so callers use this to report SKIPPED instead of a false SUCCESS.
+     *
+     * @return `false` when the notification is not clearable or is no longer in `activeNotifications`.
+     */
+    fun isDismissable(sbnKey: String): Boolean
+
+    /**
      * Reply to the notification identified by [sbnKey] using its Android direct-reply
      * (`RemoteInput`) action, if it has one.
      *

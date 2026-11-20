@@ -38,8 +38,47 @@ The system SHALL support configuring a `SCHEDULED` snooze with a start time, a r
 - **AND** the current time is 18:15
 - **THEN** the notification is not snoozed and passes through immediately
 
+### Requirement: Recurring window may cross midnight
+When the window end time is at or before the start time (e.g. 22:00 to 06:00), the window SHALL end on the day after it started. A window belongs to the day it STARTED on: the weekday filter is evaluated against the start day, so a 22:00-06:00 window with a Friday filter covers Friday 22:00 through Saturday 06:00 (including the Saturday early-morning tail) but not Saturday 22:00 onward. Outside any window, a match is snoozed until the next window opens (or passes through if it falls after the last checkpoint of a closed window, as in the same-day case).
+
+#### Scenario: Evening part of an overnight window
+- **WHEN** a recurring snooze is configured with start 22:00, interval 60 minutes, window end 06:00
+- **AND** the current time is 23:30
+- **THEN** the notification is snoozed until 00:00 the next day
+
+#### Scenario: Early-morning tail of an overnight window
+- **WHEN** the same schedule is evaluated at 03:10
+- **THEN** the match belongs to the window that started yesterday at 22:00 and is snoozed until 04:00
+
+#### Scenario: Weekday filter applies to the start day
+- **WHEN** the overnight schedule is filtered to Friday and the current time is Saturday 03:10
+- **THEN** the match is in Friday's window and is snoozed until 04:00
+- **AND** at Saturday 23:30 (Saturday's window is not enabled) it is snoozed until the next Friday 22:00
+
+### Requirement: Invalid snooze configuration yields no snooze
+A snooze action with an invalid configuration SHALL NOT throw and SHALL NOT snooze: the executor reports `SKIPPED` and logs a warning. Invalid means: a `DURATION` snooze whose minutes are zero or negative; a `SCHEDULED` snooze with an hour outside 0-23, a minute outside 0-59, or a repeat interval of zero or less. Out-of-range entries in the batch times list are ignored individually.
+
+#### Scenario: Zero-minute duration
+- **WHEN** a `DURATION`-mode snooze is configured with 0 minutes
+- **THEN** the notification is left untouched and the outcome is `SKIPPED`
+
+#### Scenario: Zero repeat interval
+- **WHEN** a recurring `SCHEDULED` snooze has interval 0
+- **THEN** the notification is left untouched and the outcome is `SKIPPED`
+
+### Requirement: Scheduled snooze delay is real elapsed time (DST-safe)
+Checkpoints are wall-clock times in the device time zone. The system SHALL compute the snooze delay as the checkpoint resolved in that zone minus the real current instant, with "now" for checkpoint selection derived from that same instant. A checkpoint inside a DST gap SHALL resolve forward by the gap length (e.g. 02:30 on a spring-forward night becomes 03:30). A non-positive resulting delay SHALL NOT be snoozed: the notification passes through unmodified. `DURATION` mode is unaffected (fixed minutes).
+
+#### Scenario: Spring-forward night
+- **WHEN** a `SCHEDULED` snooze with a 08:00 checkpoint matches at 01:30 on the night clocks jump forward
+- **THEN** the snooze lasts 5h30 of real time, not the 6h30 local difference
+
+#### Scenario: Fall-back night
+- **WHEN** the same match occurs at 01:30 on the night clocks fall back
+- **THEN** the snooze lasts 7h30 of real time
+
 ### Requirement: Scheduled checkpoint release is not immediately re-batched
-Because a re-posted (checkpoint-released) notification re-enters rule evaluation like any other post, the system SHALL track which notifications are expected to reappear from a scheduled release and SHALL NOT re-snooze that specific reappearance to the next checkpoint. The tracking SHALL be keyed by the notification's system key (`sbnKey`) and consumed (cleared) on the first post event observed for that key after a schedule was set.
+Because a re-posted (checkpoint-released) notification re-enters rule evaluation like any other post, the system SHALL track which notifications are expected to reappear from a scheduled release and SHALL NOT re-snooze that specific reappearance to the next checkpoint. The tracking SHALL be keyed by the notification's system key (`sbnKey`) and consumed (cleared) on the first post event observed for that key after a schedule was set. The expectation SHALL be recorded only when a snooze was actually issued (never for a pass-through or skipped match) and SHALL expire after the snooze delay plus a 5-minute margin (late OS release under Doze or alarm batching), so a release that never arrives cannot swallow a later genuinely new match.
 
 #### Scenario: Checkpoint release shows the notification
 - **WHEN** a `SCHEDULED`-mode snooze reaches its checkpoint and the OS reposts the notification
@@ -50,24 +89,32 @@ Because a re-posted (checkpoint-released) notification re-enters rule evaluation
 - **WHEN** a new notification for the same app arrives after a previous scheduled release was already consumed
 - **THEN** it is treated as a fresh match and snoozed until the next applicable checkpoint per the configured schedule
 
+#### Scenario: Release expectation expires
+- **WHEN** a scheduled snooze was issued and no repost arrives before the snooze delay plus 5 minutes has elapsed
+- **THEN** a later post under the same key is treated as a fresh match, not as the release
+
+#### Scenario: Pass-through does not leave a release expectation
+- **WHEN** a `SCHEDULED`-mode match passes through unsnoozed (outside the window, or an invalid/non-future checkpoint)
+- **THEN** no release expectation is recorded for its key
+
 ### Requirement: Throttle mode delivers the first match and opens a window
-The system SHALL support a `THROTTLE` snooze mode configured with a window duration (5m / 10m / 30m / 1h / custom). When a rule with an enabled `THROTTLE`-mode action matches and no prior delivery is recorded for that rule+app scope within the window, the match SHALL deliver (post normally) and start a new window timed from that delivery.
+The system SHALL support a `THROTTLE` snooze mode configured with a window duration (5m / 10m / 30m / 1h / custom). When a rule with an enabled `THROTTLE`-mode action matches and no prior delivery is recorded for that action+app scope within the window, the match SHALL deliver (post normally) and start a new window timed from that delivery.
 
 #### Scenario: First-ever match always delivers
-- **WHEN** a `THROTTLE`-mode rule+app scope has no prior recorded delivery
+- **WHEN** a `THROTTLE`-mode action+app scope has no prior recorded delivery
 - **THEN** the match delivers immediately
 - **AND** a new window opens starting at that delivery time
 
 #### Scenario: Match after the window has elapsed delivers and reopens
-- **WHEN** a match arrives for a rule+app scope whose last delivery was strictly before `now - window`
+- **WHEN** a match arrives for an action+app scope whose last delivery was strictly before `now - window`
 - **THEN** the match delivers
 - **AND** a fresh window opens from this new delivery
 
 ### Requirement: Throttle mode drops matches within an open window
-Every match for the same rule+app scope arriving after the first delivery and before the window elapses SHALL be dropped (via `cancel()`) and SHALL NOT extend, reschedule, or queue the window; the original window's end time SHALL NOT change until the next delivered match reopens it.
+Every match for the same action+app scope arriving after the first delivery and before the window elapses SHALL be dropped (via `cancel()`) and SHALL NOT extend, reschedule, or queue the window; the original window's end time SHALL NOT change until the next delivered match reopens it.
 
 #### Scenario: Match strictly inside the window is dropped
-- **WHEN** a match arrives for a rule+app scope whose last delivery was less than `window` ago
+- **WHEN** a match arrives for an action+app scope whose last delivery was less than `window` ago
 - **THEN** the match is dropped
 - **AND** the window's end time is unchanged
 
@@ -76,47 +123,49 @@ Every match for the same rule+app scope arriving after the first delivery and be
 - **THEN** the window is treated as elapsed
 - **AND** the match delivers and opens a fresh window
 
-### Requirement: Throttle scope is per rule and source app
-Throttle state SHALL be scoped to the combination of rule ID and source app package, so each app a rule targets keeps an independent window/timer. A burst of matches from one app SHALL NOT suppress matches from a different app under the same rule.
+### Requirement: Throttle scope is per action and source app
+Throttle state SHALL be scoped to the combination of the throttling action's ID (`RuleAction.id`) and the source app package (scope key `actionId|packageName`), so each app a rule targets keeps an independent window/timer. A burst of matches from one app SHALL NOT suppress matches from a different app under the same action.
 
 #### Scenario: Independent windows per targeted app
 - **WHEN** a `THROTTLE`-mode rule targets apps A and B
 - **AND** app A delivers and opens its window
 - **THEN** a concurrent match from app B still delivers, unaffected by app A's window
 
-#### Scenario: Unresolvable source package falls back to rule-only scope
-- **WHEN** a notification's source package cannot be resolved
-- **THEN** the system SHALL use a rule-only scope key (no app component) for that match's throttle check
-- **AND** throttling still functions deterministically for that fallback scope
+#### Scenario: Unresolvable source package falls back to a shared placeholder package
+- **WHEN** a notification's source package is blank
+- **THEN** the system SHALL use the scope key `actionId|unknown_package` for that match's throttle check, in memory and in the database lookback
+- **AND** throttling still functions deterministically for that fallback scope, shared by all such matches of the action
 
 ### Requirement: Throttle check-and-set is atomic under concurrent matches
-When two or more matches for the same rule+app scope arrive near-simultaneously while no window is open, the system SHALL guarantee that exactly one match wins the check-and-set and delivers; all others SHALL observe the newly-opened window and be dropped.
+When two or more matches for the same action+app scope arrive near-simultaneously while no window is open, the system SHALL guarantee that exactly one match wins the check-and-set and delivers; all others SHALL observe the newly-opened window and be dropped.
 
 #### Scenario: Concurrent near-simultaneous matches
-- **WHEN** two matches for the same rule+app scope with no open window are evaluated concurrently
+- **WHEN** two matches for the same action+app scope with no open window are evaluated concurrently
 - **THEN** exactly one of them delivers and opens the window
 - **AND** the other is dropped as if it arrived inside that window
 
 ### Requirement: Throttle state persists across restart
-Throttle state SHALL be durable across app/process restart using the hybrid in-memory-plus-database-lookback tracker: the in-memory map is the fast path, and a DB lookback (last delivered execution for the rule+app scope) backs it after a restart clears memory. A window open before restart SHALL still suppress matches after restart, for its remaining duration.
+Throttle state SHALL be durable across app/process restart using the hybrid in-memory-plus-database-lookback tracker: the in-memory map is the fast path, and a DB lookback (last delivered execution for the action+app scope) backs it after a restart clears memory. A window open before restart SHALL still suppress matches after restart, for its remaining duration.
+
+In-memory entries SHALL expire individually: each entry records the window length it was opened with and is evicted once its opening delivery is older than 10x that same window, regardless of which window length a later call uses. Eviction only frees memory; the database lookback still enforces any window that is genuinely open.
 
 #### Scenario: Restart mid-window still suppresses
-- **WHEN** the process restarts while a throttle window is open for a rule+app scope
+- **WHEN** the process restarts while a throttle window is open for an action+app scope
 - **AND** a match for that scope arrives before the window would have elapsed
 - **THEN** the DB lookback recovers the last delivery time
 - **AND** the match is dropped
 
 ### Requirement: Editing throttle config resets the timer
-Editing the throttle window duration, or disabling and then re-enabling the `THROTTLE` action, SHALL reset that rule+app scope's timer so the next match after the edit always delivers, regardless of any window that was in flight at the time of the edit.
+Editing the throttle window duration, or disabling and then re-enabling the `THROTTLE` action, SHALL reset that action+app scope's timer so the next match after the edit always delivers, regardless of any window that was in flight at the time of the edit.
 
 #### Scenario: Changing the window duration resets the timer
 - **WHEN** a user edits the window duration of an enabled `THROTTLE` action while a window is open
-- **AND** a new match arrives for that rule+app scope after the edit
+- **AND** a new match arrives for that action+app scope after the edit
 - **THEN** the match delivers
 - **AND** a fresh window opens under the new duration
 
 #### Scenario: Disable then re-enable resets the timer
 - **WHEN** a user disables a `THROTTLE` action and re-enables it while a window would otherwise still be open
-- **AND** a new match arrives for that rule+app scope after re-enabling
+- **AND** a new match arrives for that action+app scope after re-enabling
 - **THEN** the match delivers
 - **AND** a fresh window opens

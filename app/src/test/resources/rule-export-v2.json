@@ -21,7 +21,7 @@
         {
             "id": "fixture-rule-id",
             "name": "Golden Fixture Rule",
-            "description": "Exercises every action type, extraction method, and operator",
+            "description": "Exercises every action type, condition subtype, extraction method, and operator",
             "category": "Testing",
             "isActive": true,
             "isDryRun": false,
@@ -39,7 +39,7 @@
                 }
             ],
             "isIncludeMode": true,
-            "conditionLogic": "ALL",
+            "conditionLogic": "ANY",
             "conditions": [
                 {
                     "type": "content_match",
@@ -131,6 +131,46 @@
                     "id": "cond-time-range",
                     "start": "22:00",
                     "end": "06:00"
+                },
+                {
+                    "type": "extracted_value",
+                    "id": "cond-extracted",
+                    "fieldId": "field-after",
+                    "comparator": "greater_than",
+                    "value": "500",
+                    "negate": true
+                },
+                {
+                    "type": "group",
+                    "id": "cond-group",
+                    "combinator": "ANY",
+                    "children": [
+                        {
+                            "type": "content_match",
+                            "id": "cond-group-leaf",
+                            "condition": "title",
+                            "operator": "equals",
+                            "values": [
+                                "Alert"
+                            ],
+                            "ignoreCase": true,
+                            "negate": false
+                        },
+                        {
+                            "type": "group",
+                            "id": "cond-group-nested",
+                            "combinator": "ALL",
+                            "children": [
+                                {
+                                    "type": "day_of_week",
+                                    "id": "cond-group-nested-day",
+                                    "days": [
+                                        "FRIDAY"
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
                 }
             ],
             "actions": [
@@ -317,7 +357,6 @@
                     "type": "create_alarm",
                     "isEnabled": true,
                     "config": {
-                        "alarm_sound_uri": "content://media/alarm/1",
                         "alarm_vibration_enabled": "true"
                     },
                     "fields": []
@@ -329,6 +368,24 @@
                     "config": {
                         "flash_count": "5",
                         "flash_duration_ms": "300"
+                    },
+                    "fields": []
+                },
+                {
+                    "id": "action-read-aloud",
+                    "type": "read_aloud",
+                    "isEnabled": true,
+                    "config": {
+                        "read_aloud_template": "{{title}}: {{field.field-after}}"
+                    },
+                    "fields": []
+                },
+                {
+                    "id": "action-reply",
+                    "type": "send_reply",
+                    "isEnabled": true,
+                    "config": {
+                        "send_reply_template": "On my way, {{title}}"
                     },
                     "fields": []
                 },

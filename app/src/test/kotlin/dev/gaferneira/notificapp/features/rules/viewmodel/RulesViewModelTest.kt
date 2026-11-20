@@ -13,6 +13,7 @@ import dev.gaferneira.notificapp.core.ui.Resource
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
+import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookAuth
@@ -26,6 +27,7 @@ import dev.gaferneira.notificapp.features.rules.contract.RuleFilterChip
 import dev.gaferneira.notificapp.features.rules.contract.RulesEffect
 import dev.gaferneira.notificapp.features.rules.contract.RulesEvent
 import dev.gaferneira.notificapp.testutil.createTestAction
+import dev.gaferneira.notificapp.testutil.createTestField
 import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleFileStore
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
@@ -154,6 +156,50 @@ class RulesViewModelTest {
         }
 
         @Test
+        fun `receiving rule text with an unsupported field method surfaces it as skipped`() {
+            // Given: a rule whose only field uses a method this app version can't run
+            val rule = createTestRule(
+                id = "rule-1",
+                name = "Bank payment",
+                actions = listOf(
+                    createTestAction(
+                        type = ActionType.SAVE_DATA,
+                        fields = listOf(createTestField(name = "Legacy field", method = RuleField.ExtractionMethod.LineExtraction(1))),
+                    ),
+                ),
+            )
+            val json = RuleJsonCodec.encode(rule)
+                .replace(Regex(""""type": "line_extraction",\s*"lineNumber": 1"""), """"type": "fixed_position", "startIndex": 0, "endIndex": 5""")
+
+            // When: the text is received
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived(json))
+
+            // Then: the preview still succeeds and reports the dropped field, cleared again on cancel
+            viewModel.uiState.value.importPreview.shouldNotBeNull()
+            viewModel.uiState.value.importSkippedFields shouldBe listOf("Legacy field")
+            viewModel.onEvent(RulesEvent.OnImportCancelled)
+            viewModel.uiState.value.importSkippedFields shouldBe emptyList()
+        }
+
+        @Test
+        fun `receiving a rule with a target-less webhook action reports it as needing setup`() {
+            // Given: a webhook action exported without its webhook
+            val rule = createTestRule(
+                id = "rule-1",
+                name = "Hook",
+                actions = listOf(createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "src-wh"))),
+            )
+
+            // When: the text is received
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived(RuleJsonCodec.encode(rule)))
+
+            // Then: it is reported, and cleared again on cancel
+            viewModel.uiState.value.importNeedsSetupActions shouldBe listOf("send_webhook")
+            viewModel.onEvent(RulesEvent.OnImportCancelled)
+            viewModel.uiState.value.importNeedsSetupActions shouldBe emptyList()
+        }
+
+        @Test
         fun `receiving malformed rule text sets an import error and no preview`() {
             // When: receiving garbage input
             viewModel.onEvent(RulesEvent.OnRuleTextReceived("not json at all"))
@@ -184,6 +230,12 @@ class RulesViewModelTest {
                 .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_missing_name
             RuleImportFailure.UnknownValue("operator", "fuzzy").toImportErrorText()
                 .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_unknown_value
+            RuleImportFailure.UnknownCombinator("any").toImportErrorText()
+                .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_unknown_combinator
+            RuleImportFailure.InvalidSchedule("25:99").toImportErrorText()
+                .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_invalid_schedule
+            RuleImportFailure.EmptyGroup().toImportErrorText()
+                .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_empty_group
             RuleImportFailure.NestedTooDeeply(5).toImportErrorText()
                 .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_too_deep
             IllegalStateException("boom").toImportErrorText()

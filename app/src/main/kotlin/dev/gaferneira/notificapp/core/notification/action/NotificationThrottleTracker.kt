@@ -25,8 +25,11 @@ class NotificationThrottleTracker @Inject constructor(
     private val ruleExecutionRepository: RuleExecutionRepository,
     private val timeProvider: CurrentTimeProvider,
 ) {
-    // key ("actionId|packageName") -> epoch millis of the delivery that opened its window.
-    private val lastDelivered = mutableMapOf<String, Long>()
+    // key ("actionId|packageName") -> the delivery that opened its window, with that window's length
+    // so cleanup can evict each entry by its own window rather than the current caller's.
+    private data class Delivery(val at: Long, val windowMs: Long)
+
+    private val lastDelivered = mutableMapOf<String, Delivery>()
     private val mutex = Mutex()
 
     /**
@@ -46,15 +49,15 @@ class NotificationThrottleTracker @Inject constructor(
     ): Boolean = mutex.withLock {
         val key = scopeKey(actionId, packageName)
         val now = timeProvider.nowEpochMillis()
-        cleanupOldEntries(now, windowMs)
+        cleanupOldEntries(now)
 
-        val last = lastDelivered[key]
-            ?: dbLastDeliveredAt(actionId, packageName, since = now - windowMs)?.also { lastDelivered[key] = it }
+        val last = lastDelivered[key]?.at
+            ?: dbLastDeliveredAt(actionId, packageName, since = now - windowMs)?.also { lastDelivered[key] = Delivery(it, windowMs) }
         // A delivery recorded before the last edit no longer counts (D5 - window resets on edit).
         val effectiveLast = last?.takeIf { it >= resetAt }
 
         val deliver = effectiveLast == null || (now - effectiveLast) >= windowMs
-        if (deliver) lastDelivered[key] = now
+        if (deliver) lastDelivered[key] = Delivery(now, windowMs)
         deliver
     }
 
@@ -73,15 +76,23 @@ class NotificationThrottleTracker @Inject constructor(
     }
 
     /**
-     * Evict keys whose opening delivery is older than a generous multiple of the current
+     * Forget the delivery just recorded by [shouldDeliver] for this scope, because the action
+     * never actually happened (e.g. the alarm failed to start) and must not consume the window.
+     * Safe because [shouldDeliver] only records when no live window existed.
+     */
+    suspend fun revertDelivery(actionId: String, packageName: String) {
+        mutex.withLock { lastDelivered.remove(scopeKey(actionId, packageName)) }
+    }
+
+    /**
+     * Evict keys whose opening delivery is older than a generous multiple of that entry's own
      * window, mirroring [dev.gaferneira.notificapp.core.notification.NotificationDeduplicator.cleanupOldEntries].
      */
-    private fun cleanupOldEntries(now: Long, windowMs: Long) {
-        val staleThreshold = windowMs * STALE_WINDOW_MULTIPLIER
+    private fun cleanupOldEntries(now: Long) {
         val iterator = lastDelivered.iterator()
         while (iterator.hasNext()) {
-            val (_, timestamp) = iterator.next()
-            if ((now - timestamp) > staleThreshold) {
+            val (_, delivery) = iterator.next()
+            if ((now - delivery.at) > delivery.windowMs * STALE_WINDOW_MULTIPLIER) {
                 iterator.remove()
             }
         }

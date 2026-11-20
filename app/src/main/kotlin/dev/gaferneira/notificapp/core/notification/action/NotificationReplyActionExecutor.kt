@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_TOKEN_REGEX
@@ -27,7 +28,7 @@ class NotificationReplyActionExecutor @Inject constructor(
     private val controllerHolder: SystemNotificationControllerHolder,
 ) : ActionExecutor {
 
-    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): ActionOutcome {
+    override suspend fun execute(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): ActionOutcome {
         val sbnKey = notification.sbnKey
         val text = resolveReplyText(notification, action, extractedFields)
         val controller = controllerHolder.get()
@@ -46,7 +47,7 @@ class NotificationReplyActionExecutor @Inject constructor(
         }
     }
 
-    private fun resolveReplyText(notification: Notification, action: RuleAction, extractedFields: Map<String, String>): String {
+    private fun resolveReplyText(notification: Notification, action: RuleAction, extractedFields: ExtractedFields): String {
         val builtins = builtinTokenValues(notification)
         return WEBHOOK_TOKEN_REGEX.replace(action.getSendReplyTemplate()) { match ->
             resolveTemplateToken(match.groupValues[1], builtins, extractedFields)

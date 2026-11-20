@@ -427,6 +427,8 @@ private fun RulesImportDialogs(
         ImportSelectionDialog(
             pending = pendingImport,
             skippedActionCount = uiState.importSkippedActions.size,
+            skippedFieldCount = uiState.importSkippedFields.size,
+            needsSetupActionCount = uiState.importNeedsSetupActions.size,
             onEvent = onEvent,
         )
     } else {
@@ -434,6 +436,8 @@ private fun RulesImportDialogs(
             ImportPreviewDialog(
                 rule = preview,
                 skippedActionCount = uiState.importSkippedActions.size,
+                skippedFieldCount = uiState.importSkippedFields.size,
+                needsSetupActionCount = uiState.importNeedsSetupActions.size,
                 webhookCount = uiState.pendingImport?.webhooks?.size ?: 0,
                 onConfirm = { onEvent(RulesEvent.OnImportConfirmed) },
                 onDismiss = { onEvent(RulesEvent.OnImportCancelled) },
@@ -463,6 +467,8 @@ private fun RulesImportDialogs(
 private fun ImportSelectionDialog(
     pending: PendingRuleImport,
     skippedActionCount: Int,
+    needsSetupActionCount: Int,
+    skippedFieldCount: Int,
     onEvent: (RulesEvent) -> Unit,
 ) {
     val allSelected = pending.selectedRuleIds.size == pending.rules.size
@@ -494,13 +500,7 @@ private fun ImportSelectionDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (skippedActionCount > 0) {
-                    Text(
-                        text = pluralStringResource(R.plurals.rules_import_skipped_actions, skippedActionCount, skippedActionCount),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                ImportSkippedNotes(skippedActionCount = skippedActionCount, skippedFieldCount = skippedFieldCount, needsSetupActionCount = needsSetupActionCount)
                 Text(
                     text = stringResource(R.string.rules_import_dry_run_note),
                     style = MaterialTheme.typography.bodySmall,
@@ -532,6 +532,8 @@ private fun ImportSelectionDialog(
 private fun ImportPreviewDialog(
     rule: Rule,
     skippedActionCount: Int,
+    needsSetupActionCount: Int,
+    skippedFieldCount: Int,
     webhookCount: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -539,7 +541,7 @@ private fun ImportPreviewDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rules_import_title, rule.name)) },
-        text = { ImportPreviewContent(rule = rule, skippedActionCount = skippedActionCount, webhookCount = webhookCount) },
+        text = { ImportPreviewContent(rule = rule, skippedActionCount = skippedActionCount, skippedFieldCount = skippedFieldCount, needsSetupActionCount = needsSetupActionCount, webhookCount = webhookCount) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.rules_import_confirm))
@@ -553,10 +555,42 @@ private fun ImportPreviewDialog(
     )
 }
 
+/** Warnings for what the import drops because this app version can't run it: unknown actions and unsupported-method fields. */
+@Composable
+private fun ImportSkippedNotes(
+    skippedActionCount: Int,
+    skippedFieldCount: Int,
+    needsSetupActionCount: Int,
+) {
+    if (skippedActionCount > 0) {
+        Text(
+            text = pluralStringResource(R.plurals.rules_import_skipped_actions, skippedActionCount, skippedActionCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    if (skippedFieldCount > 0) {
+        Text(
+            text = pluralStringResource(R.plurals.rules_import_skipped_fields, skippedFieldCount, skippedFieldCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    if (needsSetupActionCount > 0) {
+        Text(
+            text = pluralStringResource(R.plurals.rules_import_needs_setup_actions, needsSetupActionCount, needsSetupActionCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
 @Composable
 private fun ImportPreviewContent(
     rule: Rule,
     skippedActionCount: Int,
+    skippedFieldCount: Int,
+    needsSetupActionCount: Int,
     webhookCount: Int,
 ) {
     val appNames = rule.targetApps?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
@@ -585,18 +619,8 @@ private fun ImportPreviewContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (skippedActionCount > 0) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = pluralStringResource(
-                    R.plurals.rules_import_skipped_actions,
-                    skippedActionCount,
-                    skippedActionCount,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
+        if (skippedActionCount > 0 || skippedFieldCount > 0 || needsSetupActionCount > 0) Spacer(modifier = Modifier.height(8.dp))
+        ImportSkippedNotes(skippedActionCount = skippedActionCount, skippedFieldCount = skippedFieldCount, needsSetupActionCount = needsSetupActionCount)
         ImportFileNotes(webhookCount = webhookCount)
         Spacer(modifier = Modifier.height(8.dp))
         Text(

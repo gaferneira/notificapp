@@ -4,8 +4,11 @@ import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
+import dev.gaferneira.notificapp.core.notification.action.ActionPlan
 import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedField
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleMatch
@@ -20,6 +23,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.time.Instant
+import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
 
@@ -37,7 +42,7 @@ import javax.inject.Inject
  * @property ruleEngine Pure rule evaluation engine
  * @property ruleExecutionRepository Repository for recording rule executions
  * @property actionDispatcher Dispatches enabled rule actions to their registered executors
- * @property timeProvider Seam for "now", threaded into [RuleEngine.evaluate] for day-of-week/time-range conditions
+ * @property timeProvider Seam for the device time zone, used with the notification's timestamp to build the evaluation time for day-of-week/time-range conditions
  * @property userPreferencesRepository Source of the global monitoring-paused kill switch, checked
  * at the top of [invoke] so a paused user's notifications are never captured or processed
  * @property ioDispatcher Coroutine dispatcher for IO operations
@@ -111,18 +116,14 @@ class ProcessNotificationUseCase @Inject constructor(
                 return@withContext Result.success(emptyList())
             }
 
-            val matches = ruleEngine.evaluate(notification, rules, timeProvider.now())
-            val executions = matches.mapNotNull { match ->
-                // Dry-run rules log the match but never reach ActionDispatcher - that's the whole
-                // point of dry-run mode (trial a rule with zero risk of it acting on anything).
-                // Actions execute before the execution record is built/saved (per ADR 010) so the
-                // record reflects what actually happened, not just what was "triggered".
-                val outcomes = if (match.rule.isDryRun) {
-                    emptyMap()
-                } else {
-                    actionDispatcher.executeAll(notification, match.rule.actions, match.extractedFieldsByName())
-                }
-                val execution = match.toExecution(notification.id, outcomes)
+            // Evaluate against the notification's arrival time in the device zone, not "now", so
+            // re-evaluating a stored notification is deterministic.
+            val zone = timeProvider.zone()
+            val arrival = LocalDateTime.ofInstant(Instant.ofEpochMilli(notification.timestamp), zone)
+            val matches = ruleEngine.evaluate(notification, rules, arrival, zone)
+            val outcomesPerMatch = executeActions(notification, matches)
+            val executions = matches.mapIndexedNotNull { index, match ->
+                val execution = match.toExecution(notification.id, outcomesPerMatch[index])
                 // Extraction persistence is gated by the Extract-data (SAVE_DATA) action: without an
                 // enabled one, field values are not saved, even though the execution record (and any
                 // other action outcomes) still are. saveDataFields() is naturally empty in that case.
@@ -151,6 +152,32 @@ class ProcessNotificationUseCase @Inject constructor(
     }
 
     /**
+     * Runs the actions of every matched rule in two phases (ADR 010): all non-terminal actions rule by
+     * rule first, then at most one terminal action (dismiss over snooze) for the whole notification;
+     * the other terminal actions are recorded as [ActionOutcome.SUPPRESSED] without executing. Dry-run
+     * rules never reach the dispatcher and record no outcomes. Returns the outcomes keyed by action id,
+     * one map per match, in match order.
+     */
+    private suspend fun executeActions(notification: Notification, matches: List<RuleMatch>): List<Map<String, ActionOutcome>> {
+        val plan = ActionPlan.of(matches.map { if (it.rule.isDryRun) emptyList() else it.rule.actions })
+        val fields = matches.map { it.toExtractedFields() }
+        val outcomes = matches.map { mutableMapOf<String, ActionOutcome>() }
+        plan.phaseOne.forEachIndexed { index, actions ->
+            if (actions.isNotEmpty()) {
+                outcomes[index] += actionDispatcher.executeAll(notification, actions, fields[index])
+            }
+        }
+        plan.terminal?.let { terminal ->
+            outcomes[terminal.ruleIndex] +=
+                actionDispatcher.executeAll(notification, listOf(terminal.action), fields[terminal.ruleIndex])
+        }
+        plan.suppressed.forEachIndexed { index, actions ->
+            actions.forEach { outcomes[index][it.id] = ActionOutcome.SUPPRESSED }
+        }
+        return outcomes
+    }
+
+    /**
      * Whether any of these matches earns a raw-content scrub: the rule must not be dry-run, must
      * have `deleteRawContentAfterExtraction` enabled, and must have actually extracted data - a
      * rule with the flag on but nothing extracted never qualifies, since there'd be nothing to
@@ -174,15 +201,17 @@ class ProcessNotificationUseCase @Inject constructor(
     /**
      * Resolves this match's id-keyed [RuleMatch.extractedData] to a **name**-keyed map, per
      * [ActionDispatcher.executeAll]'s `extractedFields` contract - `RuleEngine` keys extraction
-     * results by [dev.gaferneira.notificapp.domain.model.RuleField.id], but an executor building a
-     * payload (`SendWebhookActionExecutor`) needs the user-facing field **name**. A field id with
+     * results by [dev.gaferneira.notificapp.domain.model.RuleField.id]; executors need the id (template
+     * tokens) and the user-facing field **name** (webhook payload keys) as well. A field id with
      * no matching definition in `rule.saveDataFields()` (deleted since extraction ran) is dropped.
      */
-    private fun RuleMatch.extractedFieldsByName(): Map<String, String> {
+    private fun RuleMatch.toExtractedFields(): ExtractedFields {
         val fieldsById = rule.saveDataFields().associateBy { it.id }
-        return extractedData.mapNotNull { (fieldId, value) ->
-            fieldsById[fieldId]?.name?.let { name -> name to value }
-        }.toMap()
+        return ExtractedFields(
+            extractedData.mapNotNull { (fieldId, value) ->
+                fieldsById[fieldId]?.let { ExtractedField(id = it.id, name = it.name, value = value) }
+            },
+        )
     }
 
     /**

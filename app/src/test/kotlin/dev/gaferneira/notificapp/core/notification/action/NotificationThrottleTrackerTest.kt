@@ -10,11 +10,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 private class TestClock(var epochMillis: Long = 0L) : CurrentTimeProvider {
     override fun now(): LocalDateTime = LocalDateTime.of(2026, 7, 11, 9, 30)
 
     override fun nowEpochMillis(): Long = epochMillis
+
+    override fun zone(): ZoneId = ZoneId.of("UTC")
 }
 
 private const val WINDOW_MS = 600_000L // 10 minutes
@@ -186,5 +189,22 @@ class NotificationThrottleTrackerTest {
 
         // Then: the mutex-guarded check-and-set lets exactly one through
         results.count { it } shouldBe 1
+    }
+
+    @Test
+    fun `a long-window key survives a cleanup triggered by a short-window call and still suppresses`() = runTest {
+        // Given: a 24h-window key delivered at t=0
+        val clock = TestClock(0L)
+        val tracker = NotificationThrottleTracker(repository(), clock)
+        val dayMs = 86_400_000L
+        tracker.shouldDeliver("snooze-action", PACKAGE_NAME, dayMs, resetAt = 0L)
+
+        // When: a 30s-window call for another action runs well after 10x30s (but inside the 24h window)
+        clock.epochMillis = 3_600_000L
+        tracker.shouldDeliver("flash-action", PACKAGE_NAME, 30_000L, resetAt = 0L)
+        val delivered = tracker.shouldDeliver("snooze-action", PACKAGE_NAME, dayMs, resetAt = 0L)
+
+        // Then: the long-window entry was not evicted and still suppresses
+        delivered shouldBe false
     }
 }

@@ -24,6 +24,15 @@ sealed class RuleImportFailure(
     /** A condition type, operator or field type this app version doesn't recognize. */
     class UnknownValue(val label: String, val value: String) : RuleImportFailure("Unknown $label: \"$value\". This rule may require a newer version of Notificapp.")
 
+    /** A rule's `conditionLogic` or a group's `combinator` isn't `ALL`/`ANY`; guessing would silently change the rule's logic. */
+    class UnknownCombinator(val value: String) : RuleImportFailure("Unknown condition combinator: \"$value\". Expected ALL or ANY.")
+
+    /** A condition group has no children; it can never match, so the rule is rejected instead of imported inert. */
+    class EmptyGroup : RuleImportFailure("A condition group of this rule is empty.")
+
+    /** A day-of-week or time-range condition holds a day name or time that doesn't parse. */
+    class InvalidSchedule(val value: String, cause: Throwable? = null) : RuleImportFailure("A schedule condition of this rule has an invalid day or time: \"$value\".", cause)
+
     /** A content condition has a blank value, which would match everything (or nothing) by accident. */
     class BlankConditionValue : RuleImportFailure("A condition of this rule has no value to match.")
 

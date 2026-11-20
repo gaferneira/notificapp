@@ -2,11 +2,16 @@ package dev.gaferneira.notificapp.core.rulesharing
 
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
+import dev.gaferneira.notificapp.domain.model.ConditionCombinator
 import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
+import dev.gaferneira.notificapp.domain.model.READ_ALOUD_TEMPLATE_KEY
+import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.RuleField.FieldType
+import dev.gaferneira.notificapp.domain.model.SEND_REPLY_TEMPLATE_KEY
+import dev.gaferneira.notificapp.domain.model.ValueComparator
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_PAYLOAD_MODE_KEY
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_REF_KEY
@@ -17,11 +22,16 @@ import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestDayOfWeekCondition
 import dev.gaferneira.notificapp.testutil.createTestField
+import dev.gaferneira.notificapp.testutil.createTestGroupCondition
 import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.createTestTimeRangeCondition
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -31,8 +41,11 @@ import java.time.LocalTime
  * [RuleJsonCodec.encode]'s output - a rename, a default change, a new required field - fails this
  * test instead of silently breaking every rule file already exported by users.
  *
- * The fixture below deliberately exercises every action type, every extraction method, and every
- * condition operator, so a wire-format regression in any one of them shows up here.
+ * The fixture below deliberately exercises every action type, every condition subtype (including a
+ * nested group), ANY logic, every extraction method, and every condition operator, so a wire-format
+ * regression in any one of them shows up here. The coverage tests at the bottom iterate
+ * `ActionType.entries` and `RuleCondition`'s sealed subtypes, so adding a new one without extending
+ * the golden file fails the build.
  */
 class RuleJsonCodecGoldenFileTest {
 
@@ -56,10 +69,11 @@ class RuleJsonCodecGoldenFileTest {
     private val fixtureRule = createTestRule(
         id = "fixture-rule-id",
         name = "Golden Fixture Rule",
-        description = "Exercises every action type, extraction method, and operator",
+        description = "Exercises every action type, condition subtype, extraction method, and operator",
         category = "Testing",
         isActive = true,
         isDryRun = false,
+        conditionLogic = ConditionCombinator.ANY,
         targetApps = listOf(
             AppInfo(packageName = "com.bank.example", name = "Example Bank", category = "Finance"),
             AppInfo(packageName = "com.example.other", name = "Other App"),
@@ -74,6 +88,19 @@ class RuleJsonCodecGoldenFileTest {
             createTestCondition(id = "cond-word", condition = MatchingCondition.TEXT_CONTENT, operator = MatchingOperator.CONTAINS_WORD, value = "pin"),
             createTestDayOfWeekCondition(id = "cond-day-of-week", days = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)),
             createTestTimeRangeCondition(id = "cond-time-range", start = LocalTime.of(22, 0), end = LocalTime.of(6, 0)),
+            RuleCondition.ExtractedValueCondition(id = "cond-extracted", fieldId = "field-after", comparator = ValueComparator.GREATER_THAN, value = "500", negate = true),
+            createTestGroupCondition(
+                id = "cond-group",
+                combinator = ConditionCombinator.ANY,
+                children = listOf(
+                    createTestCondition(id = "cond-group-leaf", condition = MatchingCondition.TITLE, operator = MatchingOperator.EQUALS, value = "Alert"),
+                    createTestGroupCondition(
+                        id = "cond-group-nested",
+                        combinator = ConditionCombinator.ALL,
+                        children = listOf(createTestDayOfWeekCondition(id = "cond-group-nested-day", days = setOf(DayOfWeek.FRIDAY))),
+                    ),
+                ),
+            ),
         ),
         actions = listOf(
             createTestAction(id = "action-save", type = ActionType.SAVE_DATA, fields = fixtureFields),
@@ -82,13 +109,15 @@ class RuleJsonCodecGoldenFileTest {
             createTestAction(
                 id = "action-alarm",
                 type = ActionType.CREATE_ALARM,
-                config = mapOf("alarm_sound_uri" to "content://media/alarm/1", "alarm_vibration_enabled" to "true"),
+                config = mapOf("alarm_vibration_enabled" to "true"),
             ),
             createTestAction(
                 id = "action-flash",
                 type = ActionType.FLASH_ALERT,
                 config = mapOf("flash_count" to "5", "flash_duration_ms" to "300"),
             ),
+            createTestAction(id = "action-read-aloud", type = ActionType.READ_ALOUD, config = mapOf(READ_ALOUD_TEMPLATE_KEY to "{{title}}: {{field.field-after}}")),
+            createTestAction(id = "action-reply", type = ActionType.SEND_REPLY, config = mapOf(SEND_REPLY_TEMPLATE_KEY to "On my way, {{title}}")),
         ),
         createdAt = 1_751_500_000_000L,
         updatedAt = 1_751_500_000_000L,
@@ -155,5 +184,51 @@ class RuleJsonCodecGoldenFileTest {
         listOf("header-secret", "bearer-secret", "query-secret").forEach { secret ->
             readResource(goldenFileResource) shouldNotContain secret
         }
+    }
+
+    @Test
+    fun `the golden file contains no device-local action config keys`() {
+        DeviceLocalActionConfig.allKeys().forEach { key ->
+            readResource(goldenFileResource) shouldNotContain "\"$key\""
+        }
+    }
+
+    @Test
+    fun `the golden file contains every action type`() {
+        // Given: the wire name of every ActionType, taken from the serializer so a new type is picked up automatically
+        val wireNames = ActionType.entries.map { Json.encodeToJsonElement(ActionType.serializer(), it).jsonPrimitive.content }
+
+        // When: reading the types actually present in the golden file
+        val golden = readResource(goldenFileResource)
+
+        // Then: each one appears as an action type, so a future ActionType can't be forgotten here
+        wireNames.forEach { golden shouldContain "\"type\": \"$it\"" }
+    }
+
+    @Test
+    fun `the golden file contains every condition subtype`() {
+        // Given: every permitted subtype of the sealed RuleCondition hierarchy
+        val allSubtypes = RuleCondition::class.java.permittedSubclasses.map { it.kotlin }.toSet()
+        allSubtypes.isNotEmpty() shouldBe true
+
+        // When: decoding the golden file and walking its condition tree (groups included)
+        val decoded = RuleJsonCodec.decode(readResource(goldenFileResource)).getOrThrow().single().rule
+        val present = decoded.conditions.flatMap { it.flatten() }.map { it::class }.toSet()
+
+        // Then: no subtype is missing, so a new RuleCondition subtype fails here until the fixture covers it
+        present shouldContainAll allSubtypes
+    }
+
+    @Test
+    fun `the golden file covers ANY logic and a nested group`() {
+        val decoded = RuleJsonCodec.decode(readResource(goldenFileResource)).getOrThrow().single().rule
+        decoded.conditionLogic shouldBe ConditionCombinator.ANY
+        decoded.conditions.filterIsInstance<RuleCondition.Group>()
+            .any { group -> group.children.any { it is RuleCondition.Group } } shouldBe true
+    }
+
+    private fun RuleCondition.flatten(): List<RuleCondition> = when (this) {
+        is RuleCondition.Group -> listOf(this) + children.flatMap { it.flatten() }
+        else -> listOf(this)
     }
 }

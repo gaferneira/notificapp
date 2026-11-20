@@ -172,20 +172,20 @@ internal interface RuleDao {
     /**
      * Get all conditions for a specific rule.
      */
-    @Query("SELECT * FROM rule_conditions WHERE rule_id = :ruleId")
+    @Query("SELECT * FROM rule_conditions WHERE rule_id = :ruleId ORDER BY position, id")
     suspend fun getConditionsForRule(ruleId: String): List<RuleConditionEntity>
 
     /**
      * Batched form of [getConditionsForRule] for a set of rules - avoids an N+1 fan-out when
      * assembling multiple rules at once (e.g. [observeAll], [getAll], [getRulesForApp]).
      */
-    @Query("SELECT * FROM rule_conditions WHERE rule_id IN (:ruleIds)")
+    @Query("SELECT * FROM rule_conditions WHERE rule_id IN (:ruleIds) ORDER BY position, id")
     suspend fun getConditionsForRules(ruleIds: List<String>): List<RuleConditionEntity>
 
     /**
      * Get all conditions for a specific rule as a Flow.
      */
-    @Query("SELECT * FROM rule_conditions WHERE rule_id = :ruleId")
+    @Query("SELECT * FROM rule_conditions WHERE rule_id = :ruleId ORDER BY position, id")
     fun observeConditionsForRule(ruleId: String): Flow<List<RuleConditionEntity>>
 
     /**
@@ -209,20 +209,20 @@ internal interface RuleDao {
     /**
      * Get all actions for a specific rule.
      */
-    @Query("SELECT * FROM rule_actions WHERE rule_id = :ruleId")
+    @Query("SELECT * FROM rule_actions WHERE rule_id = :ruleId ORDER BY position, id")
     suspend fun getActionsForRule(ruleId: String): List<RuleActionEntity>
 
     /**
      * Batched form of [getActionsForRule] for a set of rules - avoids an N+1 fan-out when
      * assembling multiple rules at once (e.g. [observeAll], [getAll], [getRulesForApp]).
      */
-    @Query("SELECT * FROM rule_actions WHERE rule_id IN (:ruleIds)")
+    @Query("SELECT * FROM rule_actions WHERE rule_id IN (:ruleIds) ORDER BY position, id")
     suspend fun getActionsForRules(ruleIds: List<String>): List<RuleActionEntity>
 
     /**
      * Get all actions for a specific rule as a Flow.
      */
-    @Query("SELECT * FROM rule_actions WHERE rule_id = :ruleId")
+    @Query("SELECT * FROM rule_actions WHERE rule_id = :ruleId ORDER BY position, id")
     fun observeActionsForRule(ruleId: String): Flow<List<RuleActionEntity>>
 
     /**
@@ -256,14 +256,14 @@ internal interface RuleDao {
     /**
      * Get all fields owned by a specific action (the rule's `SAVE_DATA` action, in practice).
      */
-    @Query("SELECT * FROM rule_fields WHERE action_id = :actionId")
+    @Query("SELECT * FROM rule_fields WHERE action_id = :actionId ORDER BY position, id")
     suspend fun getFieldsForAction(actionId: String): List<RuleFieldEntity>
 
     /**
      * Batched form of [getFieldsForAction] for a set of actions - avoids an N+1 fan-out when
      * assembling multiple rules at once (e.g. [observeAll], [getAll], [getRulesForApp]).
      */
-    @Query("SELECT * FROM rule_fields WHERE action_id IN (:actionIds)")
+    @Query("SELECT * FROM rule_fields WHERE action_id IN (:actionIds) ORDER BY position, id")
     suspend fun getFieldsForActions(actionIds: List<String>): List<RuleFieldEntity>
 
     /**

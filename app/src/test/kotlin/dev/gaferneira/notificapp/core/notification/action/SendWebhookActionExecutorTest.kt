@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
@@ -32,7 +33,7 @@ class SendWebhookActionExecutorTest {
         val notification = createTestNotification()
         val action = createTestAction(type = ActionType.SEND_WEBHOOK, config = emptyMap())
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
         coVerify(exactly = 0) { enqueuer.enqueue(any(), any(), any()) }
@@ -42,10 +43,10 @@ class SendWebhookActionExecutorTest {
     fun `happy path builds the payload and enqueues it once, returning SUCCESS`() = runTest {
         val notification = createTestNotification()
         val action = createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "wh-1"))
-        every { payloadBuilder.build(notification, action, emptyMap()) } returns """{"title":"hi"}"""
+        every { payloadBuilder.build(notification, action, ExtractedFields.EMPTY) } returns """{"title":"hi"}"""
         coEvery { enqueuer.enqueue(any(), any(), any()) } returns Unit
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SUCCESS
         coVerify(exactly = 1) {
@@ -64,7 +65,7 @@ class SendWebhookActionExecutorTest {
         val action = createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "wh-1"))
 
         // When: executing the action
-        val outcome = executor.execute(createTestNotification(), action, emptyMap())
+        val outcome = executor.execute(createTestNotification(), action, ExtractedFields.EMPTY)
 
         // Then: it is skipped without sending anything
         outcome shouldBe ActionOutcome.SKIPPED

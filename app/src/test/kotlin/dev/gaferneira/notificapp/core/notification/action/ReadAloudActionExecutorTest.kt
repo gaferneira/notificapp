@@ -2,6 +2,8 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.ExtractedField
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.READ_ALOUD_TEMPLATE_KEY
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestNotification
@@ -28,7 +30,7 @@ class ReadAloudActionExecutorTest {
         val notification = createTestNotification()
         val action = createTestAction(type = ActionType.READ_ALOUD, config = emptyMap())
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
         coVerify(exactly = 0) { ttsController.speak(any()) }
@@ -39,7 +41,7 @@ class ReadAloudActionExecutorTest {
         val notification = createTestNotification()
         val action = createTestAction(type = ActionType.READ_ALOUD, config = mapOf(READ_ALOUD_TEMPLATE_KEY to "   "))
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SKIPPED
         coVerify(exactly = 0) { ttsController.speak(any()) }
@@ -50,11 +52,11 @@ class ReadAloudActionExecutorTest {
         val notification = createTestNotification(appName = "Bank App")
         val action = createTestAction(
             type = ActionType.READ_ALOUD,
-            config = mapOf(READ_ALOUD_TEMPLATE_KEY to "Received {{field.amount}} from {{field.sender}} via {{app_name}}"),
+            config = mapOf(READ_ALOUD_TEMPLATE_KEY to "Received {{field.amount-id}} from {{field.sender-id}} via {{app_name}}"),
         )
         coEvery { ttsController.speak(any()) } returns Unit
 
-        val outcome = executor.execute(notification, action, mapOf("amount" to "45 euros", "sender" to "Maria"))
+        val outcome = executor.execute(notification, action, ExtractedFields(listOf(ExtractedField("amount-id", "Amount", "45 euros"), ExtractedField("sender-id", "Sender", "Maria"))))
 
         outcome shouldBe ActionOutcome.SUCCESS
         coVerify(exactly = 1) { ttsController.speak("Received 45 euros from Maria via Bank App") }
@@ -65,11 +67,11 @@ class ReadAloudActionExecutorTest {
         val notification = createTestNotification()
         val action = createTestAction(
             type = ActionType.READ_ALOUD,
-            config = mapOf(READ_ALOUD_TEMPLATE_KEY to "Amount: {{field.amount}}"),
+            config = mapOf(READ_ALOUD_TEMPLATE_KEY to "Amount: {{field.amount-id}}"),
         )
         coEvery { ttsController.speak(any()) } returns Unit
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.SUCCESS
         coVerify(exactly = 1) { ttsController.speak("Amount: ") }
@@ -84,7 +86,7 @@ class ReadAloudActionExecutorTest {
         )
         coEvery { ttsController.speak(any()) } throws IllegalStateException("tts unavailable")
 
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         outcome shouldBe ActionOutcome.FAILED
     }

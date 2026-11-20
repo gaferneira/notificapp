@@ -125,7 +125,7 @@ The system SHALL run an automatic retry sweep (rows with failure type none, `NET
 - AND the row remains in the failed-delivery queue
 
 ### Requirement: Payload builder supports both modes
-The system SHALL build the webhook payload from the matched notification and its extracted field values, using one of two modes selected on the action's config: a raw field checklist (each checked field emitted as a JSON key/value) or a custom JSON template with `{{field}}` tokens substituted from extracted field values.
+The system SHALL build the webhook payload from the matched notification and its extracted field values, using one of two modes selected on the action's config: a raw field checklist (each checked field emitted as a JSON key/value) or a custom JSON template whose `{{token}}` placeholders are substituted with built-in notification values or, as `{{field.<id>}}`, extracted field values resolved by field id (values are JSON-string-escaped). In field-checklist mode, selections reference fields by id, and extracted fields are emitted under a `fields` object keyed by each field's current name.
 
 #### Scenario: Field-checklist payload includes only checked fields
 - GIVEN a `SEND_WEBHOOK` action configured with field-checklist mode and two fields checked out of four extracted
@@ -133,8 +133,8 @@ The system SHALL build the webhook payload from the matched notification and its
 - THEN the JSON payload contains only the two checked fields
 
 #### Scenario: Template payload substitutes tokens
-- GIVEN a `SEND_WEBHOOK` action configured with a custom JSON template containing `{{amount}}` and `{{merchant}}`
-- WHEN the payload is built from a match with extracted values `amount = "42.00"` and `merchant = "Acme"`
+- GIVEN a `SEND_WEBHOOK` action configured with a custom JSON template containing `{{field.<amountId>}}` and `{{field.<merchantId>}}`
+- WHEN the payload is built from a match where those fields extracted `42.00` and `Acme`
 - THEN the built payload has those tokens replaced with the extracted values
 
 ### Requirement: Local network access is checked before delivery

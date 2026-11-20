@@ -272,6 +272,9 @@
     <string name="rules_import_error_blank_condition_value">Una condición de esta regla no tiene valor para comparar, por lo que no se puede importar.</string>
     <string name="rules_import_error_invalid_extracted_value">Una condición de esta regla compara un valor extraído que no existe o no encaja con su tipo, por lo que no se puede importar.</string>
     <string name="rules_import_error_invalid_regex">Una condición de esta regla usa una expresión regular no válida (\"%1$s\") y no se puede importar.</string>
+    <string name="rules_import_error_unknown_combinator">Esta regla usa una lógica de condiciones desconocida (\"%1$s\"; se esperaba ALL o ANY), por lo que no se puede importar.</string>
+    <string name="rules_import_error_empty_group">Un grupo de condiciones de esta regla está vacío, por lo que no se puede importar.</string>
+    <string name="rules_import_error_invalid_schedule">Una condición de día u hora de esta regla tiene un valor no válido (\"%1$s\"), por lo que no se puede importar.</string>
     <string name="rules_import_error_title">No se pudo importar la regla</string>
     <string name="rules_import_title">¿Importar \"%1$s\"?</string>
     <string name="rules_import_confirm">Importar</string>
@@ -301,6 +304,16 @@
         <item quantity="one">%1$d acción requiere una versión más reciente de Notificapp y se omitirá.</item>
         <item quantity="many">%1$d acciones requieren una versión más reciente de Notificapp y se omitirán.</item>
         <item quantity="other">%1$d acciones requieren una versión más reciente de Notificapp y se omitirán.</item>
+    </plurals>
+    <plurals name="rules_import_skipped_fields">
+        <item quantity="one">%1$d campo usa un método de extracción que esta versión de Notificapp no admite y se omitirá.</item>
+        <item quantity="many">%1$d campos usan un método de extracción que esta versión de Notificapp no admite y se omitirán.</item>
+        <item quantity="other">%1$d campos usan un método de extracción que esta versión de Notificapp no admite y se omitirán.</item>
+    </plurals>
+    <plurals name="rules_import_needs_setup_actions">
+        <item quantity="one">%1$d acción de webhook no tiene webhook (es específico del dispositivo) y se desactivó. Elige un webhook después de importar.</item>
+        <item quantity="many">%1$d acciones de webhook no tienen webhook (es específico del dispositivo) y se desactivaron. Elige un webhook para cada una después de importar.</item>
+        <item quantity="other">%1$d acciones de webhook no tienen webhook (es específico del dispositivo) y se desactivaron. Elige un webhook para cada una después de importar.</item>
     </plurals>
     <string name="rules_import_dry_run_note">Esta regla comenzará en modo de prueba: registrará las coincidencias, pero no descartará, pospondrá ni alertará hasta que revises los resultados y desactives el modo de prueba.</string>
     <string name="dry_run_badge">MODO PRUEBA</string>

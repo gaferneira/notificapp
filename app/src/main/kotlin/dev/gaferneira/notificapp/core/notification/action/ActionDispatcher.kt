@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.notification.action
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import kotlinx.coroutines.CancellationException
@@ -25,14 +26,12 @@ class ActionDispatcher @Inject constructor(
     /**
      * Execute all enabled [actions] against [notification], returning the outcome per action id.
      *
-     * @param extractedFields The matched rule's extracted field values, keyed by field **name**
-     * (resolved by the caller from the id-keyed `RuleMatch.extractedData` via `rule.saveDataFields()`)
-     * - threaded through to every executor so `SendWebhookActionExecutor` can build a payload.
+     * @param extractedFields The matched rule's extracted values (id, name, value), threaded to every executor.
      */
     suspend fun executeAll(
         notification: Notification,
         actions: List<RuleAction>,
-        extractedFields: Map<String, String> = emptyMap(),
+        extractedFields: ExtractedFields = ExtractedFields.EMPTY,
     ): Map<String, ActionOutcome> = actions.filter { it.isEnabled }.associate { action ->
         val outcome = executors[action.type]?.get()?.let { executor ->
             runCatching { executor.execute(notification, action, extractedFields) }

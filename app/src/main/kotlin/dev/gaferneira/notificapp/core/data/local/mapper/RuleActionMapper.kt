@@ -28,12 +28,13 @@ internal object RuleActionMapper {
      */
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun toEntity(domain: RuleAction, ruleId: String): RuleActionEntity = RuleActionEntity(
+    fun toEntity(domain: RuleAction, ruleId: String, position: Int = 0): RuleActionEntity = RuleActionEntity(
         id = domain.id,
         ruleId = ruleId,
         type = domain.type.name,
         isEnabled = domain.isEnabled,
         config = json.encodeToString(domain.config),
+        position = position,
     )
 
     /**
@@ -64,7 +65,7 @@ internal object RuleActionMapper {
      * @param ruleId The parent rule ID for all actions
      * @return The database entities
      */
-    fun toEntityList(domains: List<RuleAction>, ruleId: String): List<RuleActionEntity> = domains.map { toEntity(it, ruleId) }
+    fun toEntityList(domains: List<RuleAction>, ruleId: String): List<RuleActionEntity> = domains.mapIndexed { index, domain -> toEntity(domain, ruleId, index) }
 
     /**
      * Convert a list of RuleActionEntity to domain models, attaching each `SAVE_DATA` action's

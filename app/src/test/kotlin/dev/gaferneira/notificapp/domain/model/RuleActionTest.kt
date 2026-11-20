@@ -211,4 +211,55 @@ class RuleActionTest {
         action.getAlarmBackgroundType() shouldBe AlarmBackgroundType.IMAGE
         action.getAlarmBackgroundImageUri() shouldBe "content://media/bg.jpg"
     }
+
+    @Test
+    fun `getSnoozeSchedule rejects out of range times and non positive intervals`() {
+        fun scheduled(vararg extra: Pair<String, String>) = RuleAction(
+            id = "a",
+            type = ActionType.SNOOZE_NOTIFICATION,
+            config = mapOf(
+                SNOOZE_MODE_KEY to "scheduled",
+                SNOOZE_SCHEDULE_START_HOUR_KEY to "9",
+                SNOOZE_SCHEDULE_START_MINUTE_KEY to "0",
+            ) + extra,
+        )
+
+        scheduled().getSnoozeSchedule() shouldBe SnoozeSchedule(startHour = 9, startMinute = 0)
+        scheduled(SNOOZE_SCHEDULE_START_HOUR_KEY to "24").getSnoozeSchedule() shouldBe null
+        scheduled(SNOOZE_SCHEDULE_START_MINUTE_KEY to "-1").getSnoozeSchedule() shouldBe null
+        scheduled(SNOOZE_SCHEDULE_INTERVAL_MINUTES_KEY to "0").getSnoozeSchedule() shouldBe null
+        scheduled(SNOOZE_SCHEDULE_INTERVAL_MINUTES_KEY to "-10").getSnoozeSchedule() shouldBe null
+        scheduled(SNOOZE_SCHEDULE_WINDOW_END_HOUR_KEY to "30", SNOOZE_SCHEDULE_WINDOW_END_MINUTE_KEY to "0").getSnoozeSchedule() shouldBe null
+    }
+
+    @Test
+    fun `getSnoozeSchedule skips out of range batch times`() {
+        val action = RuleAction(
+            id = "a",
+            type = ActionType.SNOOZE_NOTIFICATION,
+            config = mapOf(
+                SNOOZE_MODE_KEY to "scheduled",
+                SNOOZE_SCHEDULE_START_HOUR_KEY to "9",
+                SNOOZE_SCHEDULE_START_MINUTE_KEY to "0",
+                SNOOZE_SCHEDULE_TIMES_KEY to "08:00|25:00|12:75|18:30",
+            ),
+        )
+
+        action.getSnoozeSchedule()?.times shouldBe listOf(8 to 0, 18 to 30)
+    }
+
+    @Test
+    fun `validSnoozeDurationMinutes is null for zero or negative and falls back to default when absent`() {
+        fun snooze(value: String?) = RuleAction(
+            id = "a",
+            type = ActionType.SNOOZE_NOTIFICATION,
+            config = value?.let { mapOf(SNOOZE_DURATION_MINUTES_KEY to it) } ?: emptyMap(),
+        )
+
+        snooze(null).getValidSnoozeDurationMinutes() shouldBe DEFAULT_SNOOZE_DURATION_MINUTES
+        snooze("20").getValidSnoozeDurationMinutes() shouldBe 20
+        snooze("0").getValidSnoozeDurationMinutes() shouldBe null
+        snooze("-5").getValidSnoozeDurationMinutes() shouldBe null
+        snooze("0").getSnoozeDurationMinutes() shouldBe DEFAULT_SNOOZE_DURATION_MINUTES
+    }
 }

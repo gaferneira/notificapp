@@ -10,6 +10,7 @@ import dev.gaferneira.notificapp.domain.model.AlarmBackgroundPreset
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundType
 import dev.gaferneira.notificapp.domain.model.AlarmOptionsConfig
 import dev.gaferneira.notificapp.domain.model.AlarmSnoozeConfig
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.VibrationPattern
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
@@ -22,11 +23,14 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 private class AlarmFixedTimeProvider(private val fixed: LocalDateTime, var fixedEpochMillis: Long) : CurrentTimeProvider {
     override fun now(): LocalDateTime = fixed
 
     override fun nowEpochMillis(): Long = fixedEpochMillis
+
+    override fun zone(): ZoneId = ZoneId.of("UTC")
 }
 
 private fun noopThrottleTracker(timeProvider: AlarmFixedTimeProvider = AlarmFixedTimeProvider(LocalDateTime.of(2026, 7, 11, 9, 30), 0L)): NotificationThrottleTracker {
@@ -48,7 +52,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1")
 
         // When: executing the action
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the alarm is started with defaults and the triggering notification's content
         outcome shouldBe ActionOutcome.SUCCESS
@@ -74,7 +78,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1")
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the request's sourceKey is the notification's sbnKey, so a later dismissal of that
         // notification can stop this specific alarm
@@ -93,7 +97,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1")
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the app name is used as the title and the text is blank
         verify(exactly = 1) {
@@ -111,7 +115,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1", soundUri = "content://media/custom-alarm")
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the custom sound URI is passed through to the controller
         verify(exactly = 1) {
@@ -129,7 +133,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1", vibrationEnabled = false)
 
         // When: executing the action
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the alarm is started with vibration off
         outcome shouldBe ActionOutcome.SUCCESS
@@ -148,7 +152,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1", options = AlarmOptionsConfig(fullScreenEnabled = false))
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the request carries fullScreenEnabled = false
         verify(exactly = 1) {
@@ -166,7 +170,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1")
 
         // When: executing the action
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the outcome is SKIPPED, not SUCCESS
         outcome shouldBe ActionOutcome.SKIPPED
@@ -191,7 +195,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1", options = AlarmOptionsConfig(soundEnabled = false))
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the request carries soundEnabled = false
         verify(exactly = 1) {
@@ -209,7 +213,7 @@ class AlarmActionExecutorTest {
         val action = RuleAction.createAlarm(id = "action-1", options = AlarmOptionsConfig(vibrationPattern = VibrationPattern.PULSE))
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the request carries the selected pattern
         verify(exactly = 1) {
@@ -230,7 +234,7 @@ class AlarmActionExecutorTest {
         )
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the request carries every snooze field
         verify(exactly = 1) {
@@ -257,7 +261,7 @@ class AlarmActionExecutorTest {
         )
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the request carries the background type and preset id
         verify(exactly = 1) {
@@ -284,7 +288,7 @@ class AlarmActionExecutorTest {
         )
 
         // When: executing the action
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the request carries the background type and image uri
         verify(exactly = 1) {
@@ -306,11 +310,11 @@ class AlarmActionExecutorTest {
         val executor = AlarmActionExecutor(alarmController, throttleTracker)
         val notification = createTestNotification(packageName = "com.test.app")
         val action = RuleAction.createAlarm(id = "action-1", options = AlarmOptionsConfig(cooldownSeconds = 60))
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // When: a second match arrives 30s later, still inside the window
         timeProvider.fixedEpochMillis = 30_000L
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: it is suppressed and the controller is never started again
         outcome shouldBe ActionOutcome.SUPPRESSED
@@ -327,11 +331,11 @@ class AlarmActionExecutorTest {
         val executor = AlarmActionExecutor(alarmController, throttleTracker)
         val notification = createTestNotification(packageName = "com.test.app")
         val action = RuleAction.createAlarm(id = "action-1", options = AlarmOptionsConfig(cooldownSeconds = 60))
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // When: the 60s window has fully elapsed
         timeProvider.fixedEpochMillis = 60_000L
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: it delivers again
         outcome shouldBe ActionOutcome.SUCCESS
@@ -346,13 +350,34 @@ class AlarmActionExecutorTest {
         val executor = AlarmActionExecutor(alarmController, noopThrottleTracker())
         val notification = createTestNotification(packageName = "com.test.app")
         val action = RuleAction.createAlarm(id = "action-1")
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // When: a second immediate match arrives
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: it still delivers - no cooldown was configured
         outcome shouldBe ActionOutcome.SUCCESS
+        verify(exactly = 2) { alarmController.start(any()) }
+    }
+
+    @Test
+    fun `alarm that fails to start does not consume its cooldown`() = runTest {
+        // Given: an alarm action with a 60s cooldown whose first start attempt fails
+        val alarmController = mockk<AlarmController>()
+        every { alarmController.start(any()) } returnsMany listOf(false, true)
+        val timeProvider = AlarmFixedTimeProvider(LocalDateTime.of(2026, 7, 11, 9, 30), 0L)
+        val executor = AlarmActionExecutor(alarmController, noopThrottleTracker(timeProvider))
+        val notification = createTestNotification(packageName = "com.test.app")
+        val action = RuleAction.createAlarm(id = "action-1", options = AlarmOptionsConfig(cooldownSeconds = 60))
+        val first = executor.execute(notification, action, ExtractedFields.EMPTY)
+
+        // When: a second match arrives 10s later, inside the would-be cooldown window
+        timeProvider.fixedEpochMillis = 10_000L
+        val second = executor.execute(notification, action, ExtractedFields.EMPTY)
+
+        // Then: the failed start burned no cooldown, so the retry starts the alarm
+        first shouldBe ActionOutcome.SKIPPED
+        second shouldBe ActionOutcome.SUCCESS
         verify(exactly = 2) { alarmController.start(any()) }
     }
 }

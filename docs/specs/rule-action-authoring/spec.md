@@ -22,14 +22,14 @@ The Rule Editor SHALL let the user add an action by first choosing its type from
 - **AND** the action is added to the rule with no bottom sheet shown
 
 ### Requirement: Each action type owns its configuration surface
-Each action type SHALL own its own configuration surface so per-type logic is isolated, rather than sharing one bottom sheet that branches by type. Types with no configuration (dismiss) SHALL NOT present a bottom sheet. Snooze, alarm, and flash SHALL each present their own type-scoped sheet. Editing an action SHALL open (or, for no-config types, not open) the same surface used when adding it.
+Each action type SHALL own its own configuration surface so per-type logic is isolated, rather than sharing one bottom sheet that branches by type. Types with no configuration (dismiss) SHALL NOT present a bottom sheet. Snooze, alarm, flash, read aloud, and send reply SHALL each present their own type-scoped sheet. Editing an action SHALL open (or, for no-config types, not open) the same surface used when adding it.
 
 #### Scenario: Dismiss has no configuration sheet
 - **WHEN** the user adds or taps a dismiss action
 - **THEN** no configuration bottom sheet is shown
 
 #### Scenario: Configurable types present their own sheet
-- **WHEN** the user adds a snooze, alarm, or flash action
+- **WHEN** the user adds a snooze, alarm, flash, read aloud, or send reply action
 - **THEN** a bottom sheet dedicated to that type is shown
 
 ### Requirement: Alarm requests notification permission on commit
@@ -239,7 +239,7 @@ The Rule Editor SHALL present `SEND_WEBHOOK` as a configurable action type in th
 - THEN the `SEND_WEBHOOK` action is committed to the rule with the selected webhook and payload config
 
 ### Requirement: Payload mode toggle
-The Send Webhook sheet SHALL let the user toggle between two payload modes: a checklist of available extraction fields to include raw, or a custom JSON text template supporting `{{field}}` tokens that are substituted with extracted field values at send time.
+The Send Webhook sheet SHALL let the user toggle between two payload modes: a checklist of available extraction fields to include raw, or a custom JSON text template supporting `{{field.<id>}}` tokens that are substituted with extracted field values at send time.
 
 #### Scenario: Field-checklist mode selects fields to include
 - GIVEN the Send Webhook sheet in field-checklist mode
@@ -270,3 +270,28 @@ The Send Webhook sheet SHALL provide a "Preview payload" action that renders the
 - THEN the sheet opens pre-populated with the previously selected webhook, payload mode, and field/template config
 - AND no option to change the action type is presented
 
+### Requirement: Read-aloud configuration sheet
+The Read aloud sheet SHALL let the user author a spoken-text template with a chip row for inserting `{{token}}` placeholders (built-in notification values and the rule's extraction fields, inserted as `{{field.<id>}}`). The confirm button SHALL be disabled while the template is blank. The template SHALL be committed as `read_aloud_template` only on confirm, and editing an existing action SHALL reopen the sheet with its saved template.
+
+#### Scenario: Confirm disabled for a blank template
+- **GIVEN** the Read aloud sheet with an empty text field
+- **THEN** the confirm button is disabled
+
+#### Scenario: Inserting a field token
+- **WHEN** the user taps an extraction field chip
+- **THEN** that field's `{{field.<id>}}` token is inserted into the template
+
+#### Scenario: Editing reopens with the saved template
+- **WHEN** the user taps an existing `READ_ALOUD` action card
+- **THEN** the sheet opens pre-populated with its template
+
+### Requirement: Send-reply configuration sheet
+The Send reply sheet SHALL present a Beta badge, a notice that the action is best-effort (it only works on apps whose notifications expose a reply action), and a reply-text template editor with the same placeholder chip row as Read aloud. The confirm button SHALL be disabled while the template is blank, and the template SHALL be committed as `send_reply_template` only on confirm.
+
+#### Scenario: Beta notice shown
+- **WHEN** the user adds a Send reply action
+- **THEN** the sheet shows the Beta badge and the best-effort notice
+
+#### Scenario: Confirm disabled for a blank template
+- **GIVEN** the Send reply sheet with an empty text field
+- **THEN** the confirm button is disabled

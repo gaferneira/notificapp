@@ -43,6 +43,7 @@ import timber.log.Timber
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeParseException
 
 private val wireEnumJson = Json { ignoreUnknownKeys = true }
 
@@ -69,6 +70,13 @@ private fun <T> String.fromWireStringOrNull(serializer: KSerializer<T>): T? = tr
 
 private fun <T> String.fromWireStringStrict(serializer: KSerializer<T>, label: String): T = fromWireStringOrNull(serializer)
     ?: throw RuleImportFailure.UnknownValue(label, this)
+
+/**
+ * Import-side combinator parsing. Unlike `ConditionCombinator.fromStorageValue` (kept lenient for
+ * Room), an unknown value rejects the rule: defaulting to ALL would silently change its logic.
+ */
+private fun String.toCombinatorStrict(): ConditionCombinator = ConditionCombinator.entries.firstOrNull { it.name == this }
+    ?: throw RuleImportFailure.UnknownCombinator(this)
 
 /**
  * Builds the wire envelope for [rules] and the [webhooks] they reference. Webhooks are redacted
@@ -178,6 +186,11 @@ private fun RuleDto.toCheckedDomain(requireName: Boolean, knownWebhookRefs: Set<
 private fun RuleDto.toDomain(): RuleImportResult {
     val mappedActions = actions.map { it to it.toDomainOrNull() }
     val skippedActions = mappedActions.filter { (_, action) -> action == null }.map { (dto, _) -> dto.type }
+    // Fields of a dropped action go with it (already reported); only report fields lost from kept actions.
+    val skippedFields = mappedActions.filter { (_, action) -> action != null }
+        .flatMap { (dto, _) -> dto.fields.filterNot { it.isSupported() }.map { it.name } }
+
+    val needsSetupActions = mappedActions.mapNotNull { (dto, action) -> dto.type.takeIf { action?.needsSetupAfterImport() == true } }
 
     val domainRule = Rule(
         id = id,
@@ -189,14 +202,14 @@ private fun RuleDto.toDomain(): RuleImportResult {
         deleteRawContentAfterExtraction = deleteRawContentAfterExtraction,
         targetApps = targetApps?.map { it.toDomain() }?.toImmutableList(),
         isIncludeMode = isIncludeMode,
-        conditionLogic = ConditionCombinator.fromStorageValue(conditionLogic),
+        conditionLogic = conditionLogic.toCombinatorStrict(),
         conditions = conditions.map { it.toDomain(depth = 1) }.toImmutableList(),
         actions = mappedActions.mapNotNull { (_, action) -> action }.toImmutableList(),
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
     requireImportableExtractedConditions(domainRule)
-    return RuleImportResult(rule = domainRule, skippedActions = skippedActions)
+    return RuleImportResult(rule = domainRule, skippedActions = skippedActions, skippedFields = skippedFields, needsSetupActions = needsSetupActions)
 }
 
 /**
@@ -295,19 +308,32 @@ private fun ConditionDto.toDomain(depth: Int): RuleCondition {
         )
         is ConditionDto.DayOfWeek -> RuleCondition.DayOfWeekCondition(
             id = id,
-            days = days.map { DayOfWeek.valueOf(it) }.toSet(),
+            days = days.map { name -> parseOrInvalidSchedule(name) { DayOfWeek.valueOf(name) } }.toSet(),
         )
         is ConditionDto.TimeRange -> RuleCondition.TimeRangeCondition(
             id = id,
-            start = LocalTime.parse(start),
-            end = LocalTime.parse(end),
+            start = parseOrInvalidSchedule(start) { LocalTime.parse(start) },
+            end = parseOrInvalidSchedule(end) { LocalTime.parse(end) },
         )
-        is ConditionDto.Group -> RuleCondition.Group(
-            id = id,
-            combinator = ConditionCombinator.fromStorageValue(combinator),
-            children = children.map { it.toDomain(depth = depth + 1) }.toImmutableList(),
-        )
+        is ConditionDto.Group -> if (children.isEmpty()) {
+            throw RuleImportFailure.EmptyGroup()
+        } else {
+            RuleCondition.Group(
+                id = id,
+                combinator = combinator.toCombinatorStrict(),
+                children = children.map { it.toDomain(depth = depth + 1) }.toImmutableList(),
+            )
+        }
     }
+}
+
+/** Runs a day/time parser, mapping its untyped parse exceptions to [RuleImportFailure.InvalidSchedule]. */
+private inline fun <T> parseOrInvalidSchedule(raw: String, parse: () -> T): T = try {
+    parse()
+} catch (e: IllegalArgumentException) {
+    throw RuleImportFailure.InvalidSchedule(raw, e)
+} catch (e: DateTimeParseException) {
+    throw RuleImportFailure.InvalidSchedule(raw, e)
 }
 
 /** Import-time validation: no values, a blank value or an uncompilable regex (in any value) rejects the rule. */
@@ -334,8 +360,10 @@ private fun RuleField.toDto(): FieldDto = FieldDto(
     source = source.toWireString(ExtractionSource.serializer()),
 )
 
+private fun FieldDto.isSupported(): Boolean = method != ExtractionMethodDto.Unsupported
+
 private fun FieldDto.toDomainOrNull(): RuleField? {
-    if (method == ExtractionMethodDto.Unsupported) {
+    if (!isSupported()) {
         Timber.w("Dropping imported field '$name' ($id): unsupported extraction method")
         return null
     }
@@ -391,13 +419,27 @@ private fun RuleAction.toDto(webhookRefs: Map<String, String>?): ActionDto = Act
     id = id,
     type = type.toWireString(ActionType.serializer()),
     isEnabled = isEnabled,
-    config = if (webhookRefs != null && type == ActionType.SEND_WEBHOOK) config.withWebhookRef(webhookRefs) else config,
+    config = exportedConfig(webhookRefs),
     fields = fields.map { it.toDto() },
 )
 
+/**
+ * Shared export ([webhookRefs] non-null) swaps the webhook id for its file-local ref and strips every
+ * device-local key ([DeviceLocalActionConfig]); a draft ([webhookRefs] null) keeps the config as is.
+ */
+private fun RuleAction.exportedConfig(webhookRefs: Map<String, String>?): Map<String, String> {
+    if (webhookRefs == null) return config
+    val withRef = if (type == ActionType.SEND_WEBHOOK) config.withWebhookRef(webhookRefs) else config
+    return DeviceLocalActionConfig.strip(type, withRef)
+}
+
+/** A webhook action pointing at neither a file-local ref nor a local id has no target: the user must pick one. */
+private fun RuleAction.needsSetupAfterImport(): Boolean = type == ActionType.SEND_WEBHOOK && WEBHOOK_REF_KEY !in config && WEBHOOK_ID_KEY !in config
+
 private fun ActionDto.toDomainOrNull(): RuleAction? {
     val actionType = type.fromWireStringOrNull(ActionType.serializer()) ?: return null
-    return RuleAction(id = id, type = actionType, isEnabled = isEnabled, config = config, fields = fields.mapNotNull { it.toDomainOrNull() }.toImmutableList())
+    val action = RuleAction(id = id, type = actionType, isEnabled = isEnabled, config = config, fields = fields.mapNotNull { it.toDomainOrNull() }.toImmutableList())
+    return if (action.needsSetupAfterImport()) action.copy(isEnabled = false) else action
 }
 
 /** Swaps the database webhook id for its file-local ref (or drops the target when it isn't exported). */

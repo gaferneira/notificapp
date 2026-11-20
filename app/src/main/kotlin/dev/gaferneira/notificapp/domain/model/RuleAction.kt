@@ -300,3 +300,14 @@ val BETA_ACTION_TYPES: Set<ActionType> = setOf(ActionType.SEND_REPLY)
 /** True if this action type is marked BETA - see [BETA_ACTION_TYPES]. */
 val ActionType.isBeta: Boolean
     get() = this in BETA_ACTION_TYPES
+
+/**
+ * Action types that end a notification's life or delay it (dismiss, snooze). They run in a second
+ * phase, after every other action, and at most one of them executes per notification - single source
+ * of truth for the planner (`ActionPlan`). See ADR 010.
+ */
+val TERMINAL_ACTION_TYPES: Set<ActionType> = setOf(ActionType.SNOOZE_NOTIFICATION, ActionType.DISMISS_NOTIFICATION)
+
+/** True if this action type is terminal - see [TERMINAL_ACTION_TYPES]. */
+val ActionType.isTerminal: Boolean
+    get() = this in TERMINAL_ACTION_TYPES

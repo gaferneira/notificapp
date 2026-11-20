@@ -5,11 +5,16 @@ import dev.gaferneira.notificapp.domain.model.Webhook
 
 /**
  * Result of decoding one imported rule: the mapped [Rule], plus the wire names of any actions this
- * app version didn't recognize and therefore dropped (the rest of the rule still imports).
+ * app version didn't recognize and therefore dropped, and the names of extraction fields dropped
+ * because their method is unsupported (the rest of the rule still imports). [needsSetupActions]
+ * are the wire names of imported actions that were switched off because they need a device-local
+ * target the file cannot carry (a `send_webhook` action with no webhook).
  */
 data class RuleImportResult(
     val rule: Rule,
     val skippedActions: List<String>,
+    val skippedFields: List<String> = emptyList(),
+    val needsSetupActions: List<String> = emptyList(),
 )
 
 /**

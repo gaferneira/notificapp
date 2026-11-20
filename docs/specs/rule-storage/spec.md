@@ -25,6 +25,13 @@ The system SHALL persist a rule's `RuleCondition` list as a single JSON-serializ
 - **WHEN** a rule has a `DayOfWeekCondition`, a `TimeRangeCondition`, and a `ContentMatchCondition`, and is saved then loaded
 - **THEN** all three conditions are present after loading with their original types and values preserved
 
+### Requirement: Child order is persisted
+The `rule_conditions`, `rule_actions` and `rule_fields` rows SHALL carry a `position` column holding the item's index in its owning list (rule conditions, rule actions, action fields). Mappers SHALL write the list index as `position`, and every list query SHALL `ORDER BY position, id`, so order never depends on SQLite rowid/insertion order. Saving a rule again with the same ids in a different order SHALL change the order read back.
+
+#### Scenario: Reordered children reload in the new order
+- **WHEN** a saved rule is saved again with the same conditions, actions and fields in a different order
+- **THEN** reloading the rule (single, per-app and list queries) returns them in the new order
+
 ### Requirement: New condition types require no schema migration
 Adding a new `RuleCondition` subtype (including a future device-state condition) SHALL require only a new sealed subtype, its evaluator, and a new `@SerialName` discriminator — no Room schema migration and no new entity/mapper.
 
@@ -61,12 +68,24 @@ The rule-sharing wire format SHALL include the rule's `conditionLogic` field. De
 - **WHEN** a rule JSON payload lacking the combinator field is imported
 - **THEN** the decoded `Rule.conditionLogic` is `ALL`
 
+#### Scenario: Importing an unknown combinator is rejected
+- **WHEN** a rule JSON payload has a `conditionLogic` (or a group `combinator`) other than `ALL`/`ANY`
+- **THEN** the import fails with a typed `UnknownCombinator` failure rather than defaulting to `ALL` (storage loading stays lenient)
+
+#### Scenario: Importing a malformed day or time is rejected
+- **WHEN** an imported `day_of_week` condition has a day name that is not a `DayOfWeek`, or a `time_range` has a `start`/`end` that is not a valid time
+- **THEN** the import fails with a typed `InvalidSchedule` failure, never an untyped exception
+
+#### Scenario: Fields with an unsupported extraction method are dropped and reported
+- **WHEN** an imported `save_data` action has a field whose `method.type` this app version cannot run
+- **THEN** that field is dropped, the rest of the rule imports, and the field's name is listed in the import result's `skippedFields`, which the import dialogs show as a warning (like skipped actions)
+
 #### Scenario: Round-trip through export then import preserves the combinator
 - **WHEN** a rule with `conditionLogic = ANY` is exported and the resulting JSON is immediately re-imported
 - **THEN** the re-imported rule has `conditionLogic = ANY`
 
 ### Requirement: Sharing format v2 carries rules and their redacted webhooks
-The rule-sharing wire format SHALL be an envelope `{ format: "notificapp-rules", schemaVersion: 2, webhooks: [...], rules: [...] }` holding one or more rules plus the webhooks their `send_webhook` actions use. Each exported webhook SHALL carry a file-local `ref`, and each `send_webhook` action SHALL reference it through `webhook_ref` instead of the database `webhook_id`. Exported webhooks SHALL be redacted: the auth value is never written and every header and query-parameter value is replaced by a placeholder (names are kept). See `docs/rule-format.md`.
+The rule-sharing wire format SHALL be an envelope `{ format: "notificapp-rules", schemaVersion: 2, webhooks: [...], rules: [...] }` holding one or more rules plus the webhooks their `send_webhook` actions use. Each exported webhook SHALL carry a file-local `ref`, and each `send_webhook` action SHALL reference it through `webhook_ref` instead of the database `webhook_id`. Exported webhooks SHALL be redacted: the auth value is never written and every header and query-parameter value is replaced by a placeholder (names are kept). Device-local action config SHALL NOT be exported: `webhook_id`, and for `create_alarm` the `alarm_sound_uri` / `alarm_background_image_uri` (a custom-image background type is reset to the default). On import, a `send_webhook` action with no webhook reference SHALL be created disabled and listed in the import result's `needsSetupActions`, which the import dialogs show as a warning; an alarm without custom sound/background uses the defaults. See `docs/rule-format.md`.
 
 #### Scenario: Round trip of several rules sharing a webhook
 - **WHEN** two rules that use the same webhook are encoded together and decoded again

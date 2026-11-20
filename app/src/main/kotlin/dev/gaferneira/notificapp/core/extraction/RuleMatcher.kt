@@ -68,7 +68,9 @@ object RuleMatcher {
         is RuleCondition.ExtractedValueCondition -> ExtractedValueMatcher.matches(condition, extracted, now.toLocalDate())
         is RuleCondition.DayOfWeekCondition -> now.dayOfWeek in condition.days
         is RuleCondition.TimeRangeCondition -> matchesTimeRange(condition, now.toLocalTime().truncatedTo(ChronoUnit.MINUTES))
-        is RuleCondition.Group -> matches(notification, condition.children, now, condition.combinator, extracted)
+        // An empty group is fail-closed (unlike the top-level list, where empty means "global rule").
+        is RuleCondition.Group -> condition.children.isNotEmpty() &&
+            matches(notification, condition.children, now, condition.combinator, extracted)
     }
 
     private fun matchesContent(notification: Notification, condition: RuleCondition.ContentMatchCondition): Boolean {

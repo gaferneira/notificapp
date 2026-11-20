@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.core.notification.action
 
 import java.time.LocalDateTime
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -16,6 +17,9 @@ interface CurrentTimeProvider {
      * [NotificationThrottleTracker]) rather than a calendar-aware [LocalDateTime].
      */
     fun nowEpochMillis(): Long
+
+    /** The device time zone, for converting epoch millis (e.g. a notification's arrival time) to local time. */
+    fun zone(): ZoneId
 }
 
 /**
@@ -26,4 +30,6 @@ class SystemCurrentTimeProvider @Inject constructor() : CurrentTimeProvider {
     override fun now(): LocalDateTime = LocalDateTime.now()
 
     override fun nowEpochMillis(): Long = System.currentTimeMillis()
+
+    override fun zone(): ZoneId = ZoneId.systemDefault()
 }

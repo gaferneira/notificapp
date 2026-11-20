@@ -17,6 +17,7 @@ import kotlinx.serialization.Serializable
  * @property id Unique identifier for this condition
  * @property ruleId Foreign key to the parent rule
  * @property payload JSON-serialized, polymorphically-discriminated `ConditionDto`
+ * @property position Index in the owning list; list queries `ORDER BY position`
  */
 @Entity(
     tableName = "rule_conditions",
@@ -43,4 +44,7 @@ internal data class RuleConditionEntity(
 
     @ColumnInfo(name = "payload")
     val payload: String,
+
+    @ColumnInfo(name = "position", defaultValue = "0")
+    val position: Int = 0,
 )

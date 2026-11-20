@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestNotification
 import io.kotest.matchers.shouldBe
@@ -18,7 +19,7 @@ class SaveDataActionExecutorTest {
         val action = createTestAction(type = ActionType.SAVE_DATA)
 
         // When: executing the action
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the outcome is always SUCCESS
         outcome shouldBe ActionOutcome.SUCCESS

@@ -228,6 +228,39 @@ class RuleJsonCodecTest {
     }
 
     @Test
+    fun `decode reports the names of fields dropped for an unsupported extraction method`() {
+        // Given: a save_data action with one supported and two unsupported-method fields
+        val twoFields = rule.copy(
+            actions = persistentListOf(
+                createTestAction(
+                    id = "a1",
+                    type = ActionType.SAVE_DATA,
+                    fields = listOf(
+                        createTestField(id = "keep", name = "Kept", method = ExtractionMethod.SmartAmountDetection()),
+                        createTestField(id = "old-fixed", name = "Old fixed", method = ExtractionMethod.LineExtraction(1)),
+                        createTestField(id = "old-json", name = "Old json", method = ExtractionMethod.LineExtraction(2)),
+                    ),
+                ),
+            ),
+        )
+        val encoded = RuleJsonCodec.encode(twoFields)
+            .replace(Regex(""""type": "line_extraction",\s*"lineNumber": 1"""), """"type": "fixed_position", "startIndex": 0, "endIndex": 5""")
+            .replace(Regex(""""type": "line_extraction",\s*"lineNumber": 2"""), """"type": "json_path", "path": "amount"""")
+
+        // When: decoding it
+        val result = RuleJsonCodec.decode(encoded).getOrThrow().single()
+
+        // Then: the import succeeds and names the dropped fields; nothing else is reported
+        result.skippedFields shouldBe listOf("Old fixed", "Old json")
+        result.skippedActions shouldBe emptyList()
+    }
+
+    @Test
+    fun `decode reports no skipped fields for a fully supported rule`() {
+        RuleJsonCodec.decode(RuleJsonCodec.encode(rule)).getOrThrow().single().skippedFields shouldBe emptyList()
+    }
+
+    @Test
     fun `encoded JSON embeds the current schema version`() {
         // When: encoding a rule
         val encoded = RuleJsonCodec.encode(rule)
@@ -588,6 +621,78 @@ class RuleJsonCodecTest {
 
         // Then: decoding fails cleanly instead of risking a stack overflow evaluating the rule
         result.exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.NestedTooDeeply>()
+    }
+
+    @Test
+    fun `decode rejects an empty group at the top level and when nested`() {
+        // Given: an empty group, alone and nested inside another group
+        val empty = RuleCondition.Group(id = "g-empty", combinator = ConditionCombinator.ANY, children = persistentListOf())
+        val nested = RuleCondition.Group(id = "g-outer", combinator = ConditionCombinator.ALL, children = persistentListOf(empty))
+
+        listOf(empty, nested).forEach { condition ->
+            // When: decoding a rule holding it
+            val result = RuleJsonCodec.decode(RuleJsonCodec.encode(rule.copy(conditions = persistentListOf(condition))))
+
+            // Then: the import is rejected with a typed failure (it would never match)
+            result.exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.EmptyGroup>()
+        }
+    }
+
+    @Test
+    fun `decode rejects an unknown rule-level combinator instead of defaulting to ALL`() {
+        // Given: a rule whose conditionLogic was typo'd
+        val encoded = RuleJsonCodec.encode(rule.copy(conditionLogic = ConditionCombinator.ANY))
+        val tampered = encoded.replace("\"conditionLogic\": \"ANY\"", "\"conditionLogic\": \"ANYY\"")
+        tampered shouldNotBe encoded
+
+        // When: decoding it
+        val result = RuleJsonCodec.decode(tampered)
+
+        // Then: the import is rejected with a typed failure carrying the bad value
+        result.exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.UnknownCombinator>().value shouldBe "ANYY"
+    }
+
+    @Test
+    fun `decode rejects an unknown group combinator instead of defaulting to ALL`() {
+        // Given: a group whose combinator was typo'd
+        val group = RuleCondition.Group(id = "g1", combinator = ConditionCombinator.ANY, children = persistentListOf(createTestCondition(id = "leaf")))
+        val encoded = RuleJsonCodec.encode(rule.copy(conditions = persistentListOf(group)))
+        val tampered = encoded.replace("\"combinator\": \"ANY\"", "\"combinator\": \"any\"")
+        tampered shouldNotBe encoded
+
+        // When: decoding it
+        val result = RuleJsonCodec.decode(tampered)
+
+        // Then: the import is rejected with a typed failure
+        result.exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.UnknownCombinator>().value shouldBe "any"
+    }
+
+    @Test
+    fun `decode rejects an unknown day of week with a typed failure`() {
+        // Given: a day_of_week condition with a misspelled day
+        val encoded = RuleJsonCodec.encode(rule.copy(conditions = persistentListOf(createTestDayOfWeekCondition(days = setOf(DayOfWeek.MONDAY)))))
+        val tampered = encoded.replace("\"MONDAY\"", "\"MONDYA\"")
+        tampered shouldNotBe encoded
+
+        // When: decoding it
+        val result = RuleJsonCodec.decode(tampered)
+
+        // Then: a typed failure, not an IllegalArgumentException
+        result.exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.InvalidSchedule>().value shouldBe "MONDYA"
+    }
+
+    @Test
+    fun `decode rejects a malformed time range with a typed failure`() {
+        // Given: a time_range condition whose start is not a valid time
+        val encoded = RuleJsonCodec.encode(rule.copy(conditions = persistentListOf(createTestTimeRangeCondition(start = LocalTime.of(9, 0), end = LocalTime.of(17, 0)))))
+        val badStart = encoded.replace("\"09:00\"", "\"25:99\"")
+        val badEnd = encoded.replace("\"17:00\"", "\"soon\"")
+        badStart shouldNotBe encoded
+        badEnd shouldNotBe encoded
+
+        // When / Then: both fail with a typed failure carrying the offending text
+        RuleJsonCodec.decode(badStart).exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.InvalidSchedule>().value shouldBe "25:99"
+        RuleJsonCodec.decode(badEnd).exceptionOrNull().shouldBeInstanceOf<RuleImportFailure.InvalidSchedule>().value shouldBe "soon"
     }
 
     /**

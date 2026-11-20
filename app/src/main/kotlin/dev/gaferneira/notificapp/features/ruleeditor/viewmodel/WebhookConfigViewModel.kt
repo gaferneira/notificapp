@@ -10,6 +10,8 @@ import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.model.ExtractedField
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -153,7 +155,7 @@ class WebhookConfigViewModel @Inject constructor(
     private fun updatePreview() {
         val state = uiState.value
         val action = state.toRuleAction()
-        val sampleExtractedFields = state.ruleFields.associate { it.name to "Sample ${it.name}" }
+        val sampleExtractedFields = ExtractedFields(state.ruleFields.map { ExtractedField(it.id, it.name, "Sample ${it.name}") })
         val json = webhookPayloadBuilder.build(PREVIEW_SAMPLE_NOTIFICATION, action, sampleExtractedFields)
         setState { copy(previewJson = json, previewWarning = previewWarningFor(state, json)) }
     }

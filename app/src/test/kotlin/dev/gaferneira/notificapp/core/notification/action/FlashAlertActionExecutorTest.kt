@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.core.notification.action
 
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.testutil.createTestNotification
@@ -12,11 +13,14 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 private class FlashFixedTimeProvider(private val fixed: LocalDateTime, var fixedEpochMillis: Long) : CurrentTimeProvider {
     override fun now(): LocalDateTime = fixed
 
     override fun nowEpochMillis(): Long = fixedEpochMillis
+
+    override fun zone(): ZoneId = ZoneId.of("UTC")
 }
 
 private fun noopThrottleTracker(timeProvider: FlashFixedTimeProvider = FlashFixedTimeProvider(LocalDateTime.of(2026, 7, 11, 9, 30), 0L)): NotificationThrottleTracker {
@@ -38,7 +42,7 @@ class FlashAlertActionExecutorTest {
         val action = RuleAction.createFlashAlert(id = "action-1")
 
         // When: executing the action
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the outcome is SKIPPED and the torch is never blinked
         outcome shouldBe ActionOutcome.SKIPPED
@@ -56,7 +60,7 @@ class FlashAlertActionExecutorTest {
         val action = RuleAction.createFlashAlert(id = "action-1")
 
         // When: executing the action
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the outcome is SKIPPED and the torch is never blinked
         outcome shouldBe ActionOutcome.SKIPPED
@@ -74,7 +78,7 @@ class FlashAlertActionExecutorTest {
         val action = RuleAction.createFlashAlert(id = "action-1", flashCount = 5, flashDurationMs = 250)
 
         // When: executing the action
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: the torch blinks with the configured count/duration and the outcome is SUCCESS
         outcome shouldBe ActionOutcome.SUCCESS
@@ -92,11 +96,11 @@ class FlashAlertActionExecutorTest {
         val executor = FlashAlertActionExecutor(torchController, throttleTracker)
         val notification = createTestNotification(packageName = "com.test.app")
         val action = RuleAction.createFlashAlert(id = "action-1", cooldownSeconds = 60)
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // When: a second match arrives 30s later, still inside the window
         timeProvider.fixedEpochMillis = 30_000L
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: it is suppressed and the torch is only blinked once
         outcome shouldBe ActionOutcome.SUPPRESSED
@@ -114,11 +118,11 @@ class FlashAlertActionExecutorTest {
         val executor = FlashAlertActionExecutor(torchController, throttleTracker)
         val notification = createTestNotification(packageName = "com.test.app")
         val action = RuleAction.createFlashAlert(id = "action-1", cooldownSeconds = 60)
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // When: the 60s window has fully elapsed
         timeProvider.fixedEpochMillis = 60_000L
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: it blinks again
         outcome shouldBe ActionOutcome.SUCCESS
@@ -134,10 +138,10 @@ class FlashAlertActionExecutorTest {
         val executor = FlashAlertActionExecutor(torchController, noopThrottleTracker())
         val notification = createTestNotification(packageName = "com.test.app")
         val action = RuleAction.createFlashAlert(id = "action-1")
-        executor.execute(notification, action, emptyMap())
+        executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // When: a second immediate match arrives
-        val outcome = executor.execute(notification, action, emptyMap())
+        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
 
         // Then: it still blinks - no cooldown was configured
         outcome shouldBe ActionOutcome.SUCCESS
