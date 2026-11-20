@@ -1,6 +1,13 @@
 package dev.gaferneira.notificapp
 
 import app.cash.turbine.test
+import dev.gaferneira.notificapp.core.backup.ExternalBackupFileInbox
+import dev.gaferneira.notificapp.core.rulesharing.ExternalRuleFileInbox
+import dev.gaferneira.notificapp.core.ui.UiText
+import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
+import dev.gaferneira.notificapp.core.ui.navigation.NavigationCommand
+import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
+import dev.gaferneira.notificapp.core.ui.navigation.Screen
 import dev.gaferneira.notificapp.domain.model.SelectedApp
 import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
 import io.kotest.matchers.shouldBe
@@ -21,12 +28,16 @@ class MainViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val repository: SelectedAppRepository = mockk()
+    private val navigationHandler = NavigationHandler()
+    private val messenger = AppMessenger()
+    private val inbox = ExternalRuleFileInbox()
+    private val backupInbox = ExternalBackupFileInbox()
     private lateinit var viewModel: MainViewModel
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = MainViewModel(repository)
+        viewModel = MainViewModel(repository, navigationHandler, messenger, inbox, backupInbox)
     }
 
     @AfterEach
@@ -117,6 +128,79 @@ class MainViewModelTest {
             viewModel.recheckFlowState(isListenerEnabled = true)
             testDispatcher.scheduler.advanceUntilIdle()
             expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `an external rules file after setup navigates to Rules and reaches the import inbox`() = runTest(testDispatcher) {
+        coEvery { repository.getAllApps() } returns savedApps()
+        viewModel.onExternalRuleFile("content://doc/1")
+        viewModel.recheckFlowState(isListenerEnabled = true)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        navigationHandler.navigationFlow.test {
+            awaitItem() shouldBe NavigationCommand.ClearAndNavigate(Screen.Rules)
+            cancelAndIgnoreRemainingEvents()
+        }
+        inbox.uris.test {
+            awaitItem() shouldBe "content://doc/1"
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an external rules file during onboarding shows a message instead of importing`() = runTest(testDispatcher) {
+        coEvery { repository.getAllApps() } returns Result.success(emptyList())
+        viewModel.onExternalRuleFile("content://doc/1")
+        viewModel.recheckFlowState(isListenerEnabled = false)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        messenger.messages.test {
+            awaitItem() shouldBe UiText.StringResource(R.string.rules_import_finish_setup)
+            cancelAndIgnoreRemainingEvents()
+        }
+        inbox.uris.test {
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an external backup file after setup lands on Backup above Settings and reaches the backup inbox`() = runTest(testDispatcher) {
+        coEvery { repository.getAllApps() } returns savedApps()
+        viewModel.onExternalBackupFile("content://doc/backup")
+        viewModel.recheckFlowState(isListenerEnabled = true)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        navigationHandler.navigationFlow.test {
+            awaitItem() shouldBe NavigationCommand.ClearAndNavigate(Screen.Settings)
+            awaitItem() shouldBe NavigationCommand.Navigate(Screen.Backup)
+            cancelAndIgnoreRemainingEvents()
+        }
+        backupInbox.uris.test {
+            awaitItem() shouldBe "content://doc/backup"
+            cancelAndIgnoreRemainingEvents()
+        }
+        inbox.uris.test {
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an external backup file during onboarding shows a message instead of opening Backup`() = runTest(testDispatcher) {
+        coEvery { repository.getAllApps() } returns Result.success(emptyList())
+        viewModel.onExternalBackupFile("content://doc/backup")
+        viewModel.recheckFlowState(isListenerEnabled = false)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        messenger.messages.test {
+            awaitItem() shouldBe UiText.StringResource(R.string.rules_import_finish_setup)
+            cancelAndIgnoreRemainingEvents()
+        }
+        backupInbox.uris.test {
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 }

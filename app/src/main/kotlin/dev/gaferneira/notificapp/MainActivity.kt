@@ -1,11 +1,14 @@
 package dev.gaferneira.notificapp
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,7 +48,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dagger.hilt.android.AndroidEntryPoint
+import dev.gaferneira.notificapp.core.backup.BackupFile
 import dev.gaferneira.notificapp.core.notification.EnforceRetentionUseCase
+import dev.gaferneira.notificapp.core.rulesharing.IncomingRuleFile
 import dev.gaferneira.notificapp.core.ui.locale.LocaleController
 import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationCommand
@@ -58,6 +64,7 @@ import dev.gaferneira.notificapp.core.ui.theme.isDarkTheme
 import dev.gaferneira.notificapp.domain.model.preferences.ThemePreference
 import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
 import dev.gaferneira.notificapp.features.appselection.ui.AppSelectionScreen
+import dev.gaferneira.notificapp.features.backup.ui.BackupScreen
 import dev.gaferneira.notificapp.features.databrowser.ui.DataBrowserScreen
 import dev.gaferneira.notificapp.features.home.ui.HomeScreen
 import dev.gaferneira.notificapp.features.inbox.ui.InboxScreen
@@ -91,9 +98,18 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var userPreferencesRepository: UserPreferencesRepository
 
+    // Same instance the Notificapp composable gets from hiltViewModel() (activity-scoped).
+    private val mainViewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Only a fresh launch: a recreation (rotation) or a relaunch from recents replays the old
+        // intent and would import the same file again.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            handleIncomingRuleFile(intent)
+        }
 
         // Interim retention sweep: apply the user's retention preference once per process
         // lifetime, driven by their actual setting instead of a hardcoded window. Guarded so
@@ -142,6 +158,23 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingRuleFile(intent)
+    }
+
+    /**
+     * "Open with" / share-target entry: hands the document uri to the rules import flow (see
+     * [MainViewModel.onExternalRuleFile]) or, when it is a backup, to the Backup screen
+     * ([MainViewModel.onExternalBackupFile]).
+     */
+    private fun handleIncomingRuleFile(intent: Intent) {
+        val stream = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        val uri = IncomingRuleFile.uriFrom(intent.action, intent.data?.toString(), stream?.toString()) ?: return
+        if (BackupFile.isBackup(intent.type, uri)) mainViewModel.onExternalBackupFile(uri) else mainViewModel.onExternalRuleFile(uri)
     }
 
     private companion object {
@@ -216,7 +249,10 @@ fun Notificapp(
                 when (command) {
                     is NavigationCommand.Navigate -> navigator.navigate(command.screen)
                     is NavigationCommand.GoBack -> navigator.goBack()
-                    is NavigationCommand.ClearAndNavigate -> navigator.clearAndNavigate(command.screen)
+                    // Already showing that destination (e.g. a file opened while on Rules): keep it
+                    // and its state instead of re-adding it.
+                    is NavigationCommand.ClearAndNavigate ->
+                        if (navigator.currentRoute() != command.screen) navigator.clearAndNavigate(command.screen)
                 }
             }
         }
@@ -317,6 +353,10 @@ private fun notificappEntryProvider(navigator: Navigator, context: Context): (Na
             navigateTo = navigator::navigate,
             navigateBack = navigator::goBack,
         )
+    }
+
+    entry<Screen.Backup> {
+        BackupScreen()
     }
 
     entry<Screen.WebhookList> {

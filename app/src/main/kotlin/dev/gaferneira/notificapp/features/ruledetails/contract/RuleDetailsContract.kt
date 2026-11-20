@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.features.ruledetails.contract
 
+import dev.gaferneira.notificapp.core.rulesharing.PendingRuleExport
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleStats
@@ -31,6 +32,8 @@ object RuleDetailsContract {
         val showGoLiveConfirmation: Boolean = false,
         /** Whether the Go live save is in flight (guards against double taps) */
         val isGoingLive: Boolean = false,
+        /** Export waiting for the user to confirm that its webhooks (URLs) are included; null when none */
+        val pendingExport: PendingRuleExport? = null,
     )
 
     /**
@@ -46,8 +49,28 @@ object RuleDetailsContract {
         /** User toggled the rule's active switch */
         data object OnToggleActiveClicked : UiEvent()
 
-        /** User clicked Share */
+        /** User clicked "Save to file" - picks a location with the system file picker */
+        data object OnSaveToFileClicked : UiEvent()
+
+        /**
+         * The file picker returned. [uri] is the chosen document, or null when the user cancelled.
+         */
+        data class OnSaveLocationChosen(val uri: String?) : UiEvent()
+
+        /** User clicked Share - opens the system share sheet */
         data object OnShareClicked : UiEvent()
+
+        /** User confirmed the webhook warning of the pending export */
+        data object OnExportConfirmed : UiEvent()
+
+        /** User cancelled the webhook warning: nothing is exported */
+        data object OnExportCancelled : UiEvent()
+
+        /**
+         * User clicked "Duplicate". [nameSuffix] is the localized "(copy)" label appended to the
+         * rule name (resources are resolved by the UI, not the ViewModel).
+         */
+        data class OnDuplicateClicked(val nameSuffix: String) : UiEvent()
 
         /** User clicked Delete - shows the confirmation dialog */
         data object OnDeleteClicked : UiEvent()
@@ -75,8 +98,11 @@ object RuleDetailsContract {
      * One-time effects.
      */
     sealed class UiEffect {
-        /** Open the system share sheet with the rule's exported JSON */
-        data class ShareRule(val ruleName: String, val json: String) : UiEffect()
+        /** Open the system file picker (create document) proposing [fileName]; answered by [UiEvent.OnSaveLocationChosen] */
+        data class LaunchSaveFile(val fileName: String) : UiEffect()
+
+        /** Open the system share sheet for the already written file at [uri] */
+        data class ShareFile(val uri: String) : UiEffect()
 
         /** Show a transient message (typically an error) */
         data class ShowMessage(val message: UiText) : UiEffect()

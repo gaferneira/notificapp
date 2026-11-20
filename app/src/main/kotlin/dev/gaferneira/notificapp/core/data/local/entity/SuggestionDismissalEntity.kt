@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.data.local.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity persisting a dismissed recurring-notification suggestion, keyed by app package +
@@ -21,6 +22,7 @@ import androidx.room.Index
         Index(value = ["dismissed_at"]),
     ],
 )
+@Serializable
 internal data class SuggestionDismissalEntity(
     @ColumnInfo(name = "package_name")
     val packageName: String,

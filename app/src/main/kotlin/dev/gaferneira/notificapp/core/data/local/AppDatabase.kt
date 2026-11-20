@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import dev.gaferneira.notificapp.core.data.local.converter.RuleTypeConverters
+import dev.gaferneira.notificapp.core.data.local.dao.BackupDao
 import dev.gaferneira.notificapp.core.data.local.dao.DataBrowserDao
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
@@ -67,11 +68,12 @@ internal abstract class AppDatabase : RoomDatabase() {
     abstract fun webhookDao(): WebhookDao
     abstract fun webhookDeliveryDao(): WebhookDeliveryDao
     abstract fun suggestionDismissalDao(): SuggestionDismissalDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         /**
          * Single source of truth for the `@Database(version = ...)` above, for tests/tooling.
          */
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
     }
 }

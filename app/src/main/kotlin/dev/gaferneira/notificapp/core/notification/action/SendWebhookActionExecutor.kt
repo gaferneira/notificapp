@@ -6,6 +6,8 @@ import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import dev.gaferneira.notificapp.domain.model.getWebhookId
+import dev.gaferneira.notificapp.domain.repository.WebhookRepository
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -20,6 +22,7 @@ import javax.inject.Inject
 class SendWebhookActionExecutor @Inject constructor(
     private val payloadBuilder: WebhookPayloadBuilder,
     private val deliveryEnqueuer: WebhookDeliveryEnqueuer,
+    private val webhookRepository: WebhookRepository,
 ) : ActionExecutor {
 
     override suspend fun execute(
@@ -29,8 +32,14 @@ class SendWebhookActionExecutor @Inject constructor(
     ): ActionOutcome {
         val webhookId = action.getWebhookId() ?: return ActionOutcome.SKIPPED
 
-        val payload = payloadBuilder.build(notification, action, extractedFields)
-        deliveryEnqueuer.enqueue(WebhookDelivery(webhookId = webhookId, payload = payload))
-        return ActionOutcome.SUCCESS
+        // An imported webhook has no credentials until the user finishes its setup: never send to it.
+        return if (webhookRepository.getWebhook(webhookId).getOrNull()?.needsSetup == true) {
+            Timber.w("Skipping send_webhook action ${action.id}: webhook $webhookId still needs setup")
+            ActionOutcome.SKIPPED
+        } else {
+            val payload = payloadBuilder.build(notification, action, extractedFields)
+            deliveryEnqueuer.enqueue(WebhookDelivery(webhookId = webhookId, payload = payload))
+            ActionOutcome.SUCCESS
+        }
     }
 }

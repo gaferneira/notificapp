@@ -54,6 +54,9 @@ class SettingsViewModel @Inject constructor(
             is UiEvent.OnSelectAppsClicked -> {
                 sendEffect(UiEffect.NavigateToAppSelection)
             }
+            is UiEvent.OnBackupClicked -> {
+                sendEffect(UiEffect.NavigateToBackup)
+            }
             is UiEvent.OnWebhooksClicked -> {
                 sendEffect(UiEffect.NavigateToWebhookList)
             }

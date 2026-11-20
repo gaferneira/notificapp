@@ -1,6 +1,9 @@
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [
+  {
     "id": "template-appointment-tracker",
     "name": "Appointment tracker",
     "description": "Saves the date and time of appointment, reservation and booking notifications, so your upcoming visits are in one list. Pick the apps that send them in the next step.",
@@ -28,4 +31,5 @@
     "createdAt": 0,
     "updatedAt": 0
   }
+  ]
 }

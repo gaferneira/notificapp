@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing an app selected by the user for notification monitoring.
@@ -19,6 +20,7 @@ import androidx.room.PrimaryKey
         Index(value = ["is_enabled"]), // For querying enabled apps quickly
     ],
 )
+@Serializable
 internal data class SelectedAppEntity(
     @PrimaryKey
     @ColumnInfo(name = "package_name")

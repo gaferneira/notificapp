@@ -1,0 +1,351 @@
+{
+    "format": "notificapp-rules",
+    "schemaVersion": 2,
+    "webhooks": [
+        {
+            "ref": "webhook-1",
+            "name": "Ops hook",
+            "url": "https://hooks.example.com/notify",
+            "method": "POST",
+            "headers": {
+                "X-Env": "<REDACTED>"
+            },
+            "queryParams": {
+                "key": "<REDACTED>"
+            },
+            "authType": "bearer",
+            "authHeaderName": null
+        }
+    ],
+    "rules": [
+        {
+            "id": "fixture-rule-id",
+            "name": "Golden Fixture Rule",
+            "description": "Exercises every action type, extraction method, and operator",
+            "category": "Testing",
+            "isActive": true,
+            "isDryRun": false,
+            "deleteRawContentAfterExtraction": false,
+            "targetApps": [
+                {
+                    "packageName": "com.bank.example",
+                    "name": "Example Bank",
+                    "category": "Finance"
+                },
+                {
+                    "packageName": "com.example.other",
+                    "name": "Other App",
+                    "category": null
+                }
+            ],
+            "isIncludeMode": true,
+            "conditionLogic": "ALL",
+            "conditions": [
+                {
+                    "type": "content_match",
+                    "id": "cond-contains",
+                    "condition": "text_content",
+                    "operator": "contains",
+                    "values": [
+                        "Total"
+                    ],
+                    "ignoreCase": false,
+                    "negate": false
+                },
+                {
+                    "type": "content_match",
+                    "id": "cond-starts",
+                    "condition": "title",
+                    "operator": "starts_with",
+                    "values": [
+                        "Payment"
+                    ],
+                    "ignoreCase": true,
+                    "negate": false
+                },
+                {
+                    "type": "content_match",
+                    "id": "cond-ends",
+                    "condition": "app_name",
+                    "operator": "ends_with",
+                    "values": [
+                        "Bank"
+                    ],
+                    "ignoreCase": true,
+                    "negate": false
+                },
+                {
+                    "type": "content_match",
+                    "id": "cond-equals",
+                    "condition": "package_name",
+                    "operator": "equals",
+                    "values": [
+                        "com.bank.example"
+                    ],
+                    "ignoreCase": true,
+                    "negate": false
+                },
+                {
+                    "type": "content_match",
+                    "id": "cond-regex",
+                    "condition": "title_or_content",
+                    "operator": "regex_match",
+                    "values": [
+                        "\\d+"
+                    ],
+                    "ignoreCase": true,
+                    "negate": false
+                },
+                {
+                    "type": "content_match",
+                    "id": "cond-not-contains",
+                    "condition": "text_content",
+                    "operator": "contains",
+                    "values": [
+                        "spam"
+                    ],
+                    "ignoreCase": true,
+                    "negate": true
+                },
+                {
+                    "type": "content_match",
+                    "id": "cond-word",
+                    "condition": "text_content",
+                    "operator": "contains_word",
+                    "values": [
+                        "pin"
+                    ],
+                    "ignoreCase": true,
+                    "negate": false
+                },
+                {
+                    "type": "day_of_week",
+                    "id": "cond-day-of-week",
+                    "days": [
+                        "SATURDAY",
+                        "SUNDAY"
+                    ]
+                },
+                {
+                    "type": "time_range",
+                    "id": "cond-time-range",
+                    "start": "22:00",
+                    "end": "06:00"
+                }
+            ],
+            "actions": [
+                {
+                    "id": "action-save",
+                    "type": "save_data",
+                    "isEnabled": true,
+                    "config": {},
+                    "fields": [
+                        {
+                            "id": "field-anchors",
+                            "name": "Between Anchors",
+                            "fieldType": "string",
+                            "isRequired": false,
+                            "method": {
+                                "type": "text_between_anchors",
+                                "startAnchor": "Total: ",
+                                "endAnchor": " kr",
+                                "ignoreCase": true
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-regex",
+                            "name": "Regex",
+                            "fieldType": "string",
+                            "isRequired": false,
+                            "method": {
+                                "type": "regex",
+                                "pattern": "(\\d+)",
+                                "captureGroup": 1
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-after",
+                            "name": "After Keyword",
+                            "fieldType": "currency",
+                            "isRequired": false,
+                            "method": {
+                                "type": "text_after_keyword",
+                                "keyword": "Total: ",
+                                "maxLength": 20,
+                                "ignoreCase": true
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-before",
+                            "name": "Before Keyword",
+                            "fieldType": "string",
+                            "isRequired": false,
+                            "method": {
+                                "type": "text_before_keyword",
+                                "keyword": " kr",
+                                "ignoreCase": true
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-line",
+                            "name": "Line",
+                            "fieldType": "string",
+                            "isRequired": false,
+                            "method": {
+                                "type": "line_extraction",
+                                "lineNumber": 2
+                            },
+                            "unit": null,
+                            "source": "title_and_content"
+                        },
+                        {
+                            "id": "field-split",
+                            "name": "Split",
+                            "fieldType": "number",
+                            "isRequired": false,
+                            "method": {
+                                "type": "split_by_delimiter",
+                                "delimiter": ",",
+                                "takeIndex": 0
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-contains",
+                            "name": "Contains",
+                            "fieldType": "boolean",
+                            "isRequired": false,
+                            "method": {
+                                "type": "contains_text",
+                                "terms": [
+                                    "declined",
+                                    "rejected"
+                                ],
+                                "ignoreCase": false
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-smart-amount",
+                            "name": "Smart Amount",
+                            "fieldType": "currency",
+                            "isRequired": false,
+                            "method": {
+                                "type": "smart_amount",
+                                "occurrence": null
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-smart-date",
+                            "name": "Smart Date",
+                            "fieldType": "date",
+                            "isRequired": false,
+                            "method": {
+                                "type": "smart_date",
+                                "occurrence": 2
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-smart-code",
+                            "name": "Smart Code",
+                            "fieldType": "string",
+                            "isRequired": false,
+                            "method": {
+                                "type": "smart_code"
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-smart-number",
+                            "name": "Smart Number",
+                            "fieldType": "number",
+                            "isRequired": false,
+                            "method": {
+                                "type": "smart_number",
+                                "occurrence": null
+                            },
+                            "unit": null,
+                            "source": "content"
+                        },
+                        {
+                            "id": "field-smart-time",
+                            "name": "Smart Time",
+                            "fieldType": "string",
+                            "isRequired": false,
+                            "method": {
+                                "type": "smart_time",
+                                "occurrence": -1
+                            },
+                            "unit": null,
+                            "source": "content"
+                        }
+                    ]
+                },
+                {
+                    "id": "action-dismiss",
+                    "type": "dismiss_notification",
+                    "isEnabled": true,
+                    "config": {},
+                    "fields": []
+                },
+                {
+                    "id": "action-snooze",
+                    "type": "snooze_notification",
+                    "isEnabled": true,
+                    "config": {
+                        "snooze_duration_minutes": "30"
+                    },
+                    "fields": []
+                },
+                {
+                    "id": "action-alarm",
+                    "type": "create_alarm",
+                    "isEnabled": true,
+                    "config": {
+                        "alarm_sound_uri": "content://media/alarm/1",
+                        "alarm_vibration_enabled": "true"
+                    },
+                    "fields": []
+                },
+                {
+                    "id": "action-flash",
+                    "type": "flash_alert",
+                    "isEnabled": true,
+                    "config": {
+                        "flash_count": "5",
+                        "flash_duration_ms": "300"
+                    },
+                    "fields": []
+                },
+                {
+                    "id": "action-webhook",
+                    "type": "send_webhook",
+                    "isEnabled": true,
+                    "config": {
+                        "webhook_payload_mode": "fields",
+                        "webhook_selected_fields": "title,content",
+                        "webhook_ref": "webhook-1"
+                    },
+                    "fields": []
+                }
+            ],
+            "createdAt": 1751500000000,
+            "updatedAt": 1751500000000
+        }
+    ]
+}

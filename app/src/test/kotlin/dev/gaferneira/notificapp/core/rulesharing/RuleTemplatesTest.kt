@@ -47,7 +47,7 @@ class RuleTemplatesTest {
         RuleTemplates.all.forEach { template ->
             val decoded = RuleJsonCodec.decode(readTemplateAsset(template.assetFileName)).getOrThrow()
 
-            decoded.rule.isDryRun shouldBe false
+            decoded.single().rule.isDryRun shouldBe false
         }
     }
 
@@ -59,7 +59,7 @@ class RuleTemplatesTest {
         files.forEach { file ->
             val decoded = RuleJsonCodec.decode(file.readText()).getOrThrow()
 
-            decoded.rule.isDryRun shouldBe false
+            decoded.single().rule.isDryRun shouldBe false
         }
     }
 
@@ -68,8 +68,8 @@ class RuleTemplatesTest {
         val files = java.io.File("src/main/assets/rules").listFiles { f -> f.extension == "json" }.orEmpty()
         val patterns = files.flatMap { file ->
             val decoded = RuleJsonCodec.decode(file.readText()).getOrThrow()
-            val fromFields = decoded.rule.actions.flatMap { it.fields }.mapNotNull { (it.method as? RuleField.ExtractionMethod.RegexPattern)?.pattern }
-            fromFields + regexConditionValues(decoded.rule.conditions)
+            val fromFields = decoded.single().rule.actions.flatMap { it.fields }.mapNotNull { (it.method as? RuleField.ExtractionMethod.RegexPattern)?.pattern }
+            fromFields + regexConditionValues(decoded.single().rule.conditions)
         }
 
         patterns.forEach { UserRegex.validate(it) shouldBe UserRegex.ValidationResult.Valid }
@@ -97,7 +97,7 @@ class RuleTemplatesTest {
 
     /** Runs [assetFileName] as the editor loads it (fresh ids) on a notification; extracted values keyed by field name, or null when it does not match. */
     private fun runTemplate(assetFileName: String, content: String, title: String = "Notification"): Map<String, String>? {
-        val rule = RuleJsonCodec.decode(readTemplateAsset(assetFileName)).getOrThrow().rule.withFreshIdentityForImport()
+        val rule = RuleJsonCodec.decode(readTemplateAsset(assetFileName)).getOrThrow().single().rule.withFreshIdentityForImport()
         val match = RuleEngine().evaluate(createTestNotification(title = title, content = content), listOf(rule), templateNow).singleOrNull()
         return match?.let { m -> rule.saveDataFields().mapNotNull { f -> m.extractedData[f.id]?.let { f.name to it } }.toMap() }
     }
@@ -150,7 +150,7 @@ class RuleTemplatesTest {
     fun `templates together cover every action type at least once`() {
         val actionTypesInTemplates = RuleTemplates.all
             .map { readTemplateAsset(it.assetFileName) }
-            .map { json -> RuleJsonCodec.decode(json).getOrThrow() }
+            .map { json -> RuleJsonCodec.decode(json).getOrThrow().single() }
             .flatMap { it.rule.actions }
             .map { it.type }
             .toSet()

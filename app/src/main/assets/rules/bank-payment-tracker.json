@@ -1,6 +1,9 @@
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [
+  {
     "id": "template-bank-payment-tracker",
     "name": "Bank payment tracker",
     "description": "Extracts the amount and date from your bank's payment notifications into a searchable dataset. Pick your banking app in the next step and tweak the condition to match its exact wording.",
@@ -35,4 +38,5 @@
     "createdAt": 0,
     "updatedAt": 0
   }
+  ]
 }

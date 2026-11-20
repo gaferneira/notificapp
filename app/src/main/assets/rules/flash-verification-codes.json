@@ -1,6 +1,9 @@
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [
+  {
     "id": "template-flash-verification-codes",
     "name": "Flash alert for verification codes",
     "description": "Flashes the camera torch when a one-time verification code arrives, so you notice it immediately even with the phone face-down.",
@@ -20,4 +23,5 @@
     "createdAt": 0,
     "updatedAt": 0
   }
+  ]
 }

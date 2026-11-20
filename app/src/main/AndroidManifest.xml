@@ -56,11 +56,99 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Notificapp"
             android:enableOnBackInvokedCallback="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Notificapp rules files (.notificapp, application/vnd.notificapp.rules+json), opened from a
+                 file manager, Drive, a mail attachment, ... Handled by MainActivity.handleIncomingRuleFile
+                 (onCreate/onNewIntent; singleTask so an open app gets onNewIntent).
+
+                 There is deliberately NO filter on application/json, text/*, application/octet-stream or a
+                 bare */*: the app would then be offered for every plain .json/.txt file on the device. Files
+                 that arrive with a generic MIME type are matched by the extension (pathPattern) filter below,
+                 and anything opened is content-sniffed (envelope "format" field) before it is imported. -->
+
+            <!-- (a) VIEW with the custom MIME type -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.notificapp.rules+json" />
+            </intent-filter>
+
+            <!-- (b) VIEW by extension, for providers that report a generic or no MIME type. The mimeType
+                 is required for the filter to match content:// URIs; a pathPattern with "*/*" is the only
+                 way to match by name, and the bounded patterns keep it limited to *.notificapp.
+                 pathPattern's ".*" backtracks poorly across dots, so a file name with extra dots
+                 (my.rules.notificapp) needs one pattern per dot count (well-known Android workaround;
+                 up to four extra dots are covered). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.notificapp" />
+                <data android:pathPattern=".*\\..*\\.notificapp" />
+                <data android:pathPattern=".*\\..*\\..*\\.notificapp" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.notificapp" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.notificapp" />
+            </intent-filter>
+
+            <!-- (c) Share target: only the custom MIME type, never a generic one -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.notificapp.rules+json" />
+            </intent-filter>
+
+            <!-- Notificapp backups (.notificapp-backup, application/vnd.notificapp.backup): same three
+                 filters and the same restraint as the rules file above (custom MIME, extension pathPattern
+                 with up to four extra dots, SEND only for the custom MIME; never application/zip,
+                 application/octet-stream or a bare */*). MainActivity routes a backup to the Backup screen
+                 by MIME type or file name (BackupFile.isBackup); the file is content-sniffed (encrypted
+                 container magic) before a password is asked. -->
+
+            <!-- (d) VIEW with the custom MIME type -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.notificapp.backup" />
+            </intent-filter>
+
+            <!-- (e) VIEW by extension, for providers that report a generic or no MIME type -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.notificapp-backup" />
+                <data android:pathPattern=".*\\..*\\.notificapp-backup" />
+                <data android:pathPattern=".*\\..*\\..*\\.notificapp-backup" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.notificapp-backup" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.notificapp-backup" />
+            </intent-filter>
+
+            <!-- (f) Share target: only the custom MIME type -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.notificapp.backup" />
             </intent-filter>
         </activity>
 

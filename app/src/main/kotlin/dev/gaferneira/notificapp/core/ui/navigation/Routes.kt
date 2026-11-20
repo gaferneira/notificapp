@@ -55,6 +55,11 @@ object Routes {
     fun settings(): Screen = Screen.Settings
 
     /**
+     * Backup & restore screen - create an encrypted backup or restore one.
+     */
+    fun backup(): Screen = Screen.Backup
+
+    /**
      * Notification details screen - view a specific notification.
      *
      * @param notificationId The ID of the notification to display

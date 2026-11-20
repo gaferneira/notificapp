@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing a rule execution (when a rule matches a notification).
@@ -44,6 +45,7 @@ import androidx.room.PrimaryKey
         Index(value = ["created_at"]), // Time-only queries without was_dry_run (history list, retention purge)
     ],
 )
+@Serializable
 internal data class RuleExecutionEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")

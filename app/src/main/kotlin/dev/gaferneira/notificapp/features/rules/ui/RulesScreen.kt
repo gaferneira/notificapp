@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.features.rules.ui
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -21,9 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DoNotDisturb
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -47,10 +51,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +72,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.common.Failure
+import dev.gaferneira.notificapp.core.rulesharing.RuleFile
 import dev.gaferneira.notificapp.core.ui.Resource
+import dev.gaferneira.notificapp.core.ui.components.CheckboxRow
+import dev.gaferneira.notificapp.core.ui.components.ExportWebhooksDialog
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.navigation.AppDestinations
 import dev.gaferneira.notificapp.core.ui.navigation.MainBottomNav
@@ -76,22 +83,17 @@ import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.utils.LocalIoDispatcher
 import dev.gaferneira.notificapp.core.ui.utils.getCategoryIcon
+import dev.gaferneira.notificapp.core.ui.utils.shareRuleFile
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.saveDataFields
+import dev.gaferneira.notificapp.features.rules.contract.PendingRuleImport
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilter
 import dev.gaferneira.notificapp.features.rules.contract.RulesEffect
 import dev.gaferneira.notificapp.features.rules.contract.RulesEvent
 import dev.gaferneira.notificapp.features.rules.contract.RulesUiState
 import dev.gaferneira.notificapp.features.rules.viewmodel.RulesViewModel
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
 
 @Composable
 fun RulesScreen(
@@ -102,6 +104,15 @@ fun RulesScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val chooserTitle = stringResource(R.string.rules_share_chooser_title)
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(RuleFile.MIME_TYPE),
+    ) { uri -> viewModel.onEvent(RulesEvent.OnSaveLocationChosen(uri?.toString())) }
+
+    // Files opened from outside the app join the same flow as the picker, only while this screen is shown.
+    LaunchedEffect(viewModel) {
+        viewModel.externalRuleFileUris.collect { viewModel.onEvent(RulesEvent.OnRuleFileChosen(it)) }
+    }
 
     // Handle effects
     CollectOneOffEffects(viewModel.effect) { effect ->
@@ -115,6 +126,10 @@ fun RulesScreen(
             is RulesEffect.ShowError -> snackbarHostState.showSnackbar(effect.message.asString(context))
 
             is RulesEffect.ShowSuccess -> snackbarHostState.showSnackbar(effect.message.asString(context))
+
+            is RulesEffect.LaunchSaveFile -> saveLauncher.launch(effect.fileName)
+
+            is RulesEffect.ShareFile -> shareRuleFile(context = context, uri = effect.uri, chooserTitle = chooserTitle)
         }
     }
 
@@ -141,26 +156,33 @@ fun RulesScreen(
     )
 }
 
-/**
- * A single exported rule is a few KB at most; this is a generous cap against a malicious or
- * corrupt "rule" file blowing up memory on import.
- */
-private const val MAX_IMPORT_FILE_SIZE_BYTES = 1 * 1024 * 1024
-
-/**
- * Reads up to [maxBytes] from this stream, returning null (without buffering the rest of the
- * stream into memory) if it contains more than that.
- */
-private fun InputStream.readUpTo(maxBytes: Int): ByteArray? {
-    val buffer = ByteArrayOutputStream()
-    val chunk = ByteArray(DEFAULT_BUFFER_SIZE)
-    while (true) {
-        val read = read(chunk)
-        if (read == -1) break
-        if (buffer.size() + read > maxBytes) return null
-        buffer.write(chunk, 0, read)
-    }
-    return buffer.toByteArray()
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RulesSelectionTopBar(
+    selectedCount: Int,
+    onEvent: (RulesEvent) -> Unit,
+) {
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = { onEvent(RulesEvent.OnSelectionCleared) }) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.rules_selection_exit_cd))
+            }
+        },
+        title = {
+            Text(
+                text = pluralStringResource(R.plurals.rules_selection_count, selectedCount, selectedCount),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        actions = {
+            IconButton(onClick = { onEvent(RulesEvent.OnSaveSelectedClicked) }) {
+                Icon(Icons.Default.Save, contentDescription = stringResource(R.string.rules_selection_save_cd))
+            }
+            IconButton(onClick = { onEvent(RulesEvent.OnShareSelectedClicked) }) {
+                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.rules_selection_share_cd))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -276,24 +298,25 @@ internal fun RulesScreenContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val clipboardManager = LocalClipboardManager.current
-    val coroutineScope = rememberCoroutineScope()
-    val ioDispatcher = LocalIoDispatcher.current
-    val filePickerLauncher = rememberRuleFilePickerLauncher(onEvent, coroutineScope, ioDispatcher)
+    val filePickerLauncher = rememberRuleFilePickerLauncher(onEvent)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            RulesTopBar(
-                filter = uiState.filter,
-                onShowFilterSheet = onShowFilterSheet,
-                onImportFromFile = { filePickerLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                onImportFromClipboard = {
-                    val text = clipboardManager.getText()?.text.orEmpty()
-                    onEvent(RulesEvent.OnRuleTextReceived(text))
-                },
-                onImportFromTemplates = { navigateTo(Routes.ruleTemplates(), null) },
-            )
+            if (uiState.isSelecting) {
+                RulesSelectionTopBar(selectedCount = uiState.selectedRuleIds.size, onEvent = onEvent)
+            } else {
+                RulesTopBar(
+                    filter = uiState.filter,
+                    onShowFilterSheet = onShowFilterSheet,
+                    // "*/*" + content sniffing (the `format` field): providers that strip the extension
+                    // or report a generic MIME type must still work.
+                    onImportFromFile = { filePickerLauncher.launch(arrayOf("*/*")) },
+                    onImportFromClipboard = { onEvent(RulesEvent.OnRuleTextReceived(clipboardManager.getText()?.text.orEmpty())) },
+                    onImportFromTemplates = { navigateTo(Routes.ruleTemplates(), null) },
+                )
+            }
         },
         bottomBar = {
             MainBottomNav(
@@ -302,11 +325,13 @@ internal fun RulesScreenContent(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { navigateTo(Routes.ruleTemplates(), null) },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.rules_new_rule)) },
-            )
+            if (!uiState.isSelecting) {
+                ExtendedFloatingActionButton(
+                    onClick = { navigateTo(Routes.ruleTemplates(), null) },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.rules_new_rule)) },
+                )
+            }
         },
     ) { innerPadding ->
         RulesBody(
@@ -320,38 +345,38 @@ internal fun RulesScreenContent(
         )
     }
 
+    RulesSelectionDialogs(uiState = uiState, onEvent = onEvent)
     RulesImportDialogs(uiState = uiState, onEvent = onEvent)
+}
+
+/** Back leaves multi-select mode; an export that includes webhooks needs the user's confirmation first. */
+@Composable
+private fun RulesSelectionDialogs(
+    uiState: RulesUiState,
+    onEvent: (RulesEvent) -> Unit,
+) {
+    BackHandler(enabled = uiState.isSelecting) { onEvent(RulesEvent.OnSelectionCleared) }
+
+    uiState.pendingExport?.let { pending ->
+        ExportWebhooksDialog(
+            webhooks = pending.export.webhooks,
+            onConfirm = { onEvent(RulesEvent.OnExportConfirmed) },
+            onDismiss = { onEvent(RulesEvent.OnExportCancelled) },
+        )
+    }
 }
 
 /**
  * Registers the "import from file" [ActivityResultContracts.OpenDocument] launcher and wires its
- * result into [RulesEvent.OnRuleTextReceived], off the main thread.
+ * result into [RulesEvent.OnRuleFileChosen] (the ViewModel reads it off the main thread).
  */
 @Composable
-private fun rememberRuleFilePickerLauncher(
-    onEvent: (RulesEvent) -> Unit,
-    coroutineScope: CoroutineScope,
-    ioDispatcher: CoroutineDispatcher,
-) = run {
-    val context = LocalContext.current
-    rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        // A null uri means the user cancelled the picker - not an import attempt, so don't
-        // surface an error dialog for it.
-        if (uri == null) return@rememberLauncherForActivityResult
-
-        coroutineScope.launch {
-            val text = withContext(ioDispatcher) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        stream.readUpTo(MAX_IMPORT_FILE_SIZE_BYTES)?.decodeToString()
-                    }
-                }.getOrNull()
-            }
-            onEvent(RulesEvent.OnRuleTextReceived(text.orEmpty()))
-        }
-    }
+private fun rememberRuleFilePickerLauncher(onEvent: (RulesEvent) -> Unit) = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.OpenDocument(),
+) { uri ->
+    // A null uri means the user cancelled the picker - not an import attempt, so don't
+    // surface an error dialog for it.
+    if (uri != null) onEvent(RulesEvent.OnRuleFileChosen(uri.toString()))
 }
 
 @Composable
@@ -383,6 +408,7 @@ private fun RulesBody(
                     searchQuery = uiState.searchQuery,
                     filter = uiState.filter,
                     appNames = appNames,
+                    selectedRuleIds = uiState.selectedRuleIds.takeIf { uiState.isSelecting },
                     onEvent = onEvent,
                     onBrowseTemplates = onBrowseTemplates,
                 )
@@ -396,13 +422,23 @@ private fun RulesImportDialogs(
     uiState: RulesUiState,
     onEvent: (RulesEvent) -> Unit,
 ) {
-    uiState.importPreview?.let { preview ->
-        ImportPreviewDialog(
-            rule = preview,
+    val pendingImport = uiState.pendingImport
+    if (pendingImport != null && pendingImport.needsSelection) {
+        ImportSelectionDialog(
+            pending = pendingImport,
             skippedActionCount = uiState.importSkippedActions.size,
-            onConfirm = { onEvent(RulesEvent.OnImportConfirmed) },
-            onDismiss = { onEvent(RulesEvent.OnImportCancelled) },
+            onEvent = onEvent,
         )
+    } else {
+        uiState.importPreview?.let { preview ->
+            ImportPreviewDialog(
+                rule = preview,
+                skippedActionCount = uiState.importSkippedActions.size,
+                webhookCount = uiState.pendingImport?.webhooks?.size ?: 0,
+                onConfirm = { onEvent(RulesEvent.OnImportConfirmed) },
+                onDismiss = { onEvent(RulesEvent.OnImportCancelled) },
+            )
+        }
     }
 
     uiState.importError?.let { error ->
@@ -420,6 +456,75 @@ private fun RulesImportDialogs(
 }
 
 /**
+ * Selection step for a file with several rules: every rule starts checked, only the checked ones are imported
+ * (with just the webhooks they use).
+ */
+@Composable
+private fun ImportSelectionDialog(
+    pending: PendingRuleImport,
+    skippedActionCount: Int,
+    onEvent: (RulesEvent) -> Unit,
+) {
+    val allSelected = pending.selectedRuleIds.size == pending.rules.size
+    AlertDialog(
+        onDismissRequest = { onEvent(RulesEvent.OnImportCancelled) },
+        title = { Text(stringResource(R.string.rules_import_select_title, pending.rules.size)) },
+        text = {
+            Column {
+                CheckboxRow(
+                    label = stringResource(R.string.rules_import_select_all),
+                    checked = allSelected,
+                    onCheckedChange = { onEvent(RulesEvent.OnImportSelectAllChanged(it)) },
+                )
+                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                    items(items = pending.rules, key = { it.id }) { rule ->
+                        CheckboxRow(
+                            label = rule.name,
+                            checked = rule.id in pending.selectedRuleIds,
+                            onCheckedChange = { onEvent(RulesEvent.OnImportRuleToggled(rule.id)) },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                val webhookCount = pending.selectedWebhooks.size
+                if (webhookCount > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.rules_import_webhooks_note, webhookCount, webhookCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (skippedActionCount > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.rules_import_skipped_actions, skippedActionCount, skippedActionCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.rules_import_dry_run_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onEvent(RulesEvent.OnImportConfirmed) },
+                enabled = pending.selectedRuleIds.isNotEmpty(),
+            ) {
+                Text(pluralStringResource(R.plurals.rules_import_selected_confirm, pending.selectedRuleIds.size, pending.selectedRuleIds.size))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onEvent(RulesEvent.OnImportCancelled) }) {
+                Text(stringResource(R.string.rules_cancel))
+            }
+        },
+    )
+}
+
+/**
  * Confirmation dialog shown after a rule file/clipboard text decodes successfully, before it's
  * saved. Always mentions dry-run since imported rules start there regardless of the source file.
  */
@@ -427,13 +532,14 @@ private fun RulesImportDialogs(
 private fun ImportPreviewDialog(
     rule: Rule,
     skippedActionCount: Int,
+    webhookCount: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rules_import_title, rule.name)) },
-        text = { ImportPreviewContent(rule = rule, skippedActionCount = skippedActionCount) },
+        text = { ImportPreviewContent(rule = rule, skippedActionCount = skippedActionCount, webhookCount = webhookCount) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.rules_import_confirm))
@@ -451,6 +557,7 @@ private fun ImportPreviewDialog(
 private fun ImportPreviewContent(
     rule: Rule,
     skippedActionCount: Int,
+    webhookCount: Int,
 ) {
     val appNames = rule.targetApps?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
     val appsSummary = when {
@@ -490,9 +597,22 @@ private fun ImportPreviewContent(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        ImportFileNotes(webhookCount = webhookCount)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.rules_import_dry_run_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ImportFileNotes(webhookCount: Int) {
+    if (webhookCount > 0) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = pluralStringResource(R.plurals.rules_import_webhooks_note, webhookCount, webhookCount),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -543,6 +663,7 @@ private fun SuccessState(
     searchQuery: String,
     filter: RuleFilter,
     appNames: Map<String, String>,
+    selectedRuleIds: Set<String>?,
     onEvent: (RulesEvent) -> Unit,
     onBrowseTemplates: () -> Unit,
 ) {
@@ -562,7 +683,7 @@ private fun SuccessState(
         }
 
         when {
-            rules.isNotEmpty() -> RulesList(rules = rules, filter = filter, onEvent = onEvent)
+            rules.isNotEmpty() -> RulesList(rules = rules, filter = filter, selectedRuleIds = selectedRuleIds, onEvent = onEvent)
             hasAnyRules -> NoResultsState(onClearFilters = { onEvent(RulesEvent.OnClearFilters) })
             else -> EmptyRulesState(onBrowseTemplates = onBrowseTemplates)
         }
@@ -669,6 +790,7 @@ private fun RulesSearchBar(
 private fun RulesList(
     rules: List<Rule>,
     filter: RuleFilter,
+    selectedRuleIds: Set<String>?,
     onEvent: (RulesEvent) -> Unit,
 ) {
     // Determine grouping based on sort option. Keys stay language-neutral; headers are resolved
@@ -709,6 +831,8 @@ private fun RulesList(
                     rule = rule,
                     onClick = { onEvent(RulesEvent.OnRuleClick(rule.id)) },
                     onToggleActive = { onEvent(RulesEvent.OnRuleToggleActive(rule.id)) },
+                    onLongClick = { onEvent(RulesEvent.OnRuleLongClick(rule.id)) },
+                    selected = selectedRuleIds?.let { rule.id in it },
                 )
             }
         }

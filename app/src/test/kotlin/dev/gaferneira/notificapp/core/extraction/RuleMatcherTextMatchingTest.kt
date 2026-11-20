@@ -301,13 +301,13 @@ class RuleMatcherTextMatchingTest {
 
     private fun templateConditions(assetFileName: String): List<RuleCondition> {
         val json = checkNotNull(javaClass.classLoader?.getResourceAsStream("rules/$assetFileName")).bufferedReader().use { it.readText() }
-        return RuleJsonCodec.decode(json).getOrThrow().rule.conditions
+        return RuleJsonCodec.decode(json).getOrThrow().single().rule.conditions
     }
 
     private fun templateMatches(assetFileName: String, content: String, title: String = "Notification"): Boolean {
         val rule = RuleJsonCodec.decode(
             checkNotNull(javaClass.classLoader?.getResourceAsStream("rules/$assetFileName")).bufferedReader().use { it.readText() },
-        ).getOrThrow().rule
+        ).getOrThrow().single().rule
         return RuleMatcher.matches(
             createTestNotification(title = title, content = content),
             templateConditions(assetFileName),

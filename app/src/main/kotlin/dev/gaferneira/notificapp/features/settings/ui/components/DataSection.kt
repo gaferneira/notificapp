@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Storage
@@ -56,6 +57,13 @@ internal fun DataSection(
             subtitle = stringResource(R.string.settings_retention_subtitle),
             value = uiState.retentionPeriod.label(),
             onClick = { showRetentionDialog = true },
+        )
+        SettingsDivider()
+        SettingsNavigationRow(
+            icon = Icons.Default.Backup,
+            title = stringResource(R.string.settings_backup_title),
+            subtitle = stringResource(R.string.settings_backup_subtitle),
+            onClick = { onEvent(UiEvent.OnBackupClicked) },
         )
         SettingsDivider()
         StorageUsage(storageStats = uiState.storageStats)

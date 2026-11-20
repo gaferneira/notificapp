@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing the many-to-many relationship between rules and target apps.
@@ -28,6 +29,7 @@ import androidx.room.Index
         Index(value = ["package_name"]), // For querying rules by app
     ],
 )
+@Serializable
 internal data class RuleTargetAppEntity(
     @ColumnInfo(name = "rule_id")
     val ruleId: String,

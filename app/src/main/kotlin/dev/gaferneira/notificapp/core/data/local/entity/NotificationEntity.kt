@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing a captured notification.
@@ -29,6 +30,7 @@ import androidx.room.PrimaryKey
         Index(value = ["package_name", "content_hash", "timestamp"]), // For dedup existence checks
     ],
 )
+@Serializable
 internal data class NotificationEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")

@@ -22,6 +22,12 @@ data class Webhook(
     val lastDeliveryStatus: WebhookDeliveryStatus = WebhookDeliveryStatus.UNKNOWN,
     /** Timestamp of the most recent delivery attempt, or null if none recorded yet. */
     val lastDeliveryAt: Long? = null,
+    /**
+     * True for a webhook created from an imported rule file: its credentials (auth value, secret
+     * header/query values) were never shared, so it must not deliver anything until the user
+     * completes its setup in the webhook editor (which clears this flag on save).
+     */
+    val needsSetup: Boolean = false,
 ) {
 
     /**
@@ -61,7 +67,7 @@ data class Webhook(
     override fun toString(): String = "Webhook(id=$id, name=$name, url=$url, " +
         "headers=${headers.mapValues { "REDACTED" }}, auth=$auth, method=$method, " +
         "queryParams=$queryParams, createdAt=$createdAt, " +
-        "lastDeliveryStatus=$lastDeliveryStatus, lastDeliveryAt=$lastDeliveryAt)"
+        "lastDeliveryStatus=$lastDeliveryStatus, lastDeliveryAt=$lastDeliveryAt, needsSetup=$needsSetup)"
 
     private companion object {
         fun isWellFormedHttpUrl(url: String): Boolean = try {

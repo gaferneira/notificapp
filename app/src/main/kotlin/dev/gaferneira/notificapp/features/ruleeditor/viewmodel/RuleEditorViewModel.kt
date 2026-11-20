@@ -332,7 +332,8 @@ class RuleEditorViewModel @Inject constructor(
             return Prefill.Failed(LoadError(UiText.StringResource(R.string.rule_editor_error_template_missing), canRetry = false))
         }
         return RuleJsonCodec.decode(text).fold(
-            onSuccess = { result ->
+            onSuccess = { file ->
+                val result = file.rules.first()
                 // Bundled templates are trusted: keep their own dry-run flag, which the import
                 // pipeline would otherwise force on (that safety rule is for untrusted files).
                 val template = result.rule.withFreshIdentityForImport().copy(isDryRun = result.rule.isDryRun)

@@ -228,6 +228,13 @@ private fun WebhookListItem(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (webhook.needsSetup) {
+                    Text(
+                        text = "Needs setup - imported without credentials, inactive until saved",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 DeliveryStatusRow(status = webhook.lastDeliveryStatus, lastDeliveryAt = webhook.lastDeliveryAt)
                 if (queuedCount > 0) {
                     QueuedRow(count = queuedCount, webhookName = webhook.name, onRetry = onRetry)

@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.data.local.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity for a user-defined webhook.
@@ -17,6 +18,7 @@ import androidx.room.PrimaryKey
  * `RuleTypeConverters` mechanism.
  */
 @Entity(tableName = "webhooks")
+@Serializable
 internal data class WebhookEntity(
     @PrimaryKey
     val id: String,
@@ -55,6 +57,10 @@ internal data class WebhookEntity(
 
     @ColumnInfo(name = "last_delivery_at")
     val lastDeliveryAt: Long?,
+
+    /** True for a webhook created by a rule import whose credentials still have to be entered. */
+    @ColumnInfo(name = "needs_setup", defaultValue = "0")
+    val needsSetup: Boolean = false,
 ) {
     /**
      * Redacts [headers] values AND [authValue] so a future maintainer logging this entity
@@ -66,5 +72,5 @@ internal data class WebhookEntity(
         "headers=${headers.mapValues { "REDACTED" }}, authType=$authType, " +
         "authHeaderName=$authHeaderName, authValue=REDACTED, method=$method, " +
         "queryParams=$queryParams, createdAt=$createdAt, " +
-        "lastDeliveryStatus=$lastDeliveryStatus, lastDeliveryAt=$lastDeliveryAt)"
+        "lastDeliveryStatus=$lastDeliveryStatus, lastDeliveryAt=$lastDeliveryAt, needsSetup=$needsSetup)"
 }

@@ -1,8 +1,11 @@
 package dev.gaferneira.notificapp.features.rules.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -45,12 +49,15 @@ import kotlinx.collections.immutable.persistentListOf
  * category | enable switch. Every text line is single-line with ellipsis so long names,
  * descriptions or app names never push the switch off-screen, even at large font scales.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RuleCard(
     rule: Rule,
     onClick: () -> Unit,
     onToggleActive: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean? = null,
 ) {
     val context = LocalContext.current
     // Only a single-app include-mode rule actually targets this one app; in exclude mode a
@@ -71,13 +78,21 @@ internal fun RuleCard(
         ?.let { stringResource(R.string.rules_card_scope_category, scopeLabel, it) }
         ?: scopeLabel
 
+    // selected == null: normal mode (switch); otherwise multi-select mode and the row shows its checkbox.
+    val isSelected = selected == true
     Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+            containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            },
         ),
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Row(
             modifier = Modifier
@@ -92,20 +107,35 @@ internal fun RuleCard(
                 secondaryLabel = secondaryLabel,
                 modifier = Modifier.weight(1f),
             )
-            Switch(
-                checked = rule.isActive,
-                onCheckedChange = onToggleActive,
-                modifier = Modifier.semantics {
-                    contentDescription = toggleDescription
-                },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-            )
+            RuleCardTrailing(rule = rule, selected = selected, onToggleActive = onToggleActive, toggleDescription = toggleDescription)
         }
+    }
+}
+
+/** Enable switch in normal mode, selection checkbox in multi-select mode ([selected] != null). */
+@Composable
+private fun RuleCardTrailing(
+    rule: Rule,
+    selected: Boolean?,
+    onToggleActive: (Boolean) -> Unit,
+    toggleDescription: String,
+) {
+    if (selected != null) {
+        Checkbox(checked = selected, onCheckedChange = null)
+    } else {
+        Switch(
+            checked = rule.isActive,
+            onCheckedChange = onToggleActive,
+            modifier = Modifier.semantics {
+                contentDescription = toggleDescription
+            },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+        )
     }
 }
 

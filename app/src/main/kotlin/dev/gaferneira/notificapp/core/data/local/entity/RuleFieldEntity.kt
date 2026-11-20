@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing a single extraction field owned by a `SAVE_DATA` ("Extract data")
@@ -36,6 +37,7 @@ import androidx.room.PrimaryKey
         Index(value = ["action_id"]), // For querying fields by action
     ],
 )
+@Serializable
 internal data class RuleFieldEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")

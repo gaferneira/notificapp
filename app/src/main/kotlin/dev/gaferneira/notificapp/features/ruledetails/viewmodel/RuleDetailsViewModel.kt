@@ -3,7 +3,14 @@ package dev.gaferneira.notificapp.features.ruledetails.viewmodel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec
+import dev.gaferneira.notificapp.core.di.Dispatcher
+import dev.gaferneira.notificapp.core.di.DispatcherType
+import dev.gaferneira.notificapp.core.rulesharing.PendingRuleExport
+import dev.gaferneira.notificapp.core.rulesharing.RuleExport
+import dev.gaferneira.notificapp.core.rulesharing.RuleExportAction
+import dev.gaferneira.notificapp.core.rulesharing.RuleExporter
+import dev.gaferneira.notificapp.core.rulesharing.RuleFileStore
+import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec.duplicate
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
@@ -13,9 +20,11 @@ import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEffect
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEvent
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiState
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -31,13 +40,19 @@ import javax.inject.Inject
 class RuleDetailsViewModel @Inject constructor(
     private val ruleRepository: RuleRepository,
     private val ruleExecutionRepository: RuleExecutionRepository,
+    private val ruleExporter: RuleExporter,
+    private val ruleFileStore: RuleFileStore,
     private val navigationHandler: NavigationHandler,
+    @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MviViewModel<UiState, UiEvent, UiEffect>(UiState()) {
 
     private var ruleId: String? = null
     private var observeJob: Job? = null
     private var statsJob: Job? = null
     private var hasExited = false
+
+    /** Content waiting for the file picker to return a destination (Save to file flow). */
+    private var exportAwaitingLocation: RuleExport? = null
 
     /**
      * Set the ID of the rule to display and start observing it.
@@ -55,7 +70,13 @@ class RuleDetailsViewModel @Inject constructor(
             UiEvent.OnBackClicked -> exit()
             UiEvent.OnEditClicked -> onEditClicked()
             UiEvent.OnToggleActiveClicked -> onToggleActiveClicked()
-            UiEvent.OnShareClicked -> onShareClicked()
+            UiEvent.OnSaveToFileClicked,
+            is UiEvent.OnSaveLocationChosen,
+            UiEvent.OnShareClicked,
+            UiEvent.OnExportConfirmed,
+            UiEvent.OnExportCancelled,
+            -> onExportEvent(event)
+            is UiEvent.OnDuplicateClicked -> onDuplicateClicked(event.nameSuffix)
             UiEvent.OnDeleteClicked -> setState { copy(showDeleteConfirmation = true) }
             UiEvent.OnDeleteConfirmed -> onDeleteConfirmed()
             UiEvent.OnDeleteDismissed -> setState { copy(showDeleteConfirmation = false) }
@@ -66,6 +87,17 @@ class RuleDetailsViewModel @Inject constructor(
                 observeRule(it)
                 observeStats(it)
             }
+        }
+    }
+
+    private fun onExportEvent(event: UiEvent) {
+        when (event) {
+            UiEvent.OnSaveToFileClicked -> startExport(RuleExportAction.SAVE)
+            is UiEvent.OnSaveLocationChosen -> onSaveLocationChosen(event.uri)
+            UiEvent.OnShareClicked -> startExport(RuleExportAction.SHARE)
+            UiEvent.OnExportConfirmed -> onExportConfirmed()
+            UiEvent.OnExportCancelled -> setState { copy(pendingExport = null) }
+            else -> Unit
         }
     }
 
@@ -123,9 +155,69 @@ class RuleDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun onShareClicked() {
+    /** Builds the file; when it carries webhooks the user must confirm before anything leaves the app. */
+    private fun startExport(action: RuleExportAction) {
         val rule = uiState.value.rule ?: return
-        sendEffect(UiEffect.ShareRule(ruleName = rule.name, json = RuleJsonCodec.encode(rule)))
+        viewModelScope.launch {
+            val export = ruleExporter.prepare(listOf(rule), rule.name)
+            if (export.webhooks.isEmpty()) {
+                deliver(action, export)
+            } else {
+                setState { copy(pendingExport = PendingRuleExport(action, export)) }
+            }
+        }
+    }
+
+    private fun onExportConfirmed() {
+        val pending = uiState.value.pendingExport ?: return
+        setState { copy(pendingExport = null) }
+        viewModelScope.launch { deliver(pending.action, pending.export) }
+    }
+
+    private suspend fun deliver(action: RuleExportAction, export: RuleExport) {
+        when (action) {
+            RuleExportAction.SAVE -> {
+                exportAwaitingLocation = export
+                sendEffect(UiEffect.LaunchSaveFile(export.fileName))
+            }
+            RuleExportAction.SHARE -> {
+                withContext(ioDispatcher) { ruleFileStore.writeToShareCache(export.fileName, export.json) }
+                    .onSuccess { uri -> sendEffect(UiEffect.ShareFile(uri)) }
+                    .onFailure { e ->
+                        Timber.e(e, "Failed to prepare rule file for sharing")
+                        sendEffect(UiEffect.ShowMessage(UiText.StringResource(R.string.rule_details_error_export)))
+                    }
+            }
+        }
+    }
+
+    private fun onSaveLocationChosen(uri: String?) {
+        val export = exportAwaitingLocation
+        exportAwaitingLocation = null
+        // A null uri means the user cancelled the picker.
+        if (uri == null || export == null) return
+        viewModelScope.launch {
+            withContext(ioDispatcher) { ruleFileStore.writeTo(uri, export.json) }
+                .onSuccess { sendEffect(UiEffect.ShowMessage(UiText.StringResource(R.string.rule_details_saved_to_file))) }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to write rule file")
+                    sendEffect(UiEffect.ShowMessage(UiText.StringResource(R.string.rule_details_error_export)))
+                }
+        }
+    }
+
+    /** Same-device copy with fresh IDs; the copy keeps the original's active/dry-run state and webhook. */
+    private fun onDuplicateClicked(nameSuffix: String) {
+        val rule = uiState.value.rule ?: return
+        val copy = rule.duplicate(name = "${rule.name} $nameSuffix".trim())
+        viewModelScope.launch {
+            ruleRepository.saveRule(copy)
+                .onSuccess { navigationHandler.navigate(Routes.ruleDetails(ruleId = copy.id)) }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to duplicate rule: ${rule.id}")
+                    sendEffect(UiEffect.ShowMessage(UiText.StringResource(R.string.rule_details_error_duplicate)))
+                }
+        }
     }
 
     private fun onDeleteConfirmed() {

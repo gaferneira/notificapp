@@ -35,6 +35,7 @@ internal object WebhookMapper {
             createdAt = domain.createdAt,
             lastDeliveryStatus = domain.lastDeliveryStatus.name,
             lastDeliveryAt = domain.lastDeliveryAt,
+            needsSetup = domain.needsSetup,
         )
     }
 
@@ -51,6 +52,7 @@ internal object WebhookMapper {
         lastDeliveryStatus = runCatching { WebhookDeliveryStatus.valueOf(entity.lastDeliveryStatus) }
             .getOrDefault(WebhookDeliveryStatus.UNKNOWN),
         lastDeliveryAt = entity.lastDeliveryAt,
+        needsSetup = entity.needsSetup,
     )
 
     private fun toAuth(entity: WebhookEntity): WebhookAuth = when (entity.authType) {

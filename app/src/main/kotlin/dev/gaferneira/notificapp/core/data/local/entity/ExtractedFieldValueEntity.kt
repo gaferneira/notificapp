@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing a single extracted field value.
@@ -45,6 +46,7 @@ import androidx.room.PrimaryKey
         Index(value = ["rule_field_id", "value_epoch_day"]), // By field and date range queries
     ],
 )
+@Serializable
 internal data class ExtractedFieldValueEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")

@@ -25,6 +25,10 @@ class FakeRuleRepository(initial: List<Rule> = emptyList()) : RuleRepository {
 
     fun currentRules(): List<Rule> = rules.value
 
+    fun setRules(newRules: List<Rule>) {
+        rules.value = newRules
+    }
+
     override fun observeAllRules(): Flow<List<Rule>> = rules.asStateFlow()
 
     override fun observeRule(id: String): Flow<Rule?> = rules.map { list -> list.find { it.id == id } }

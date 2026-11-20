@@ -6,6 +6,13 @@ package dev.gaferneira.notificapp.domain.model
 const val WEBHOOK_ID_KEY = "webhook_id"
 
 /**
+ * Configuration key holding a file-local webhook reference in a rule that was just decoded from a
+ * shared rules file (it replaces [WEBHOOK_ID_KEY] on the wire; `RuleImportResolver` maps it onto a
+ * local webhook id before the rule is saved). Never persisted.
+ */
+const val WEBHOOK_REF_KEY = "webhook_ref"
+
+/**
  * Configuration key for the [WebhookPayloadMode] ("fields" | "template").
  */
 const val WEBHOOK_PAYLOAD_MODE_KEY = "webhook_payload_mode"

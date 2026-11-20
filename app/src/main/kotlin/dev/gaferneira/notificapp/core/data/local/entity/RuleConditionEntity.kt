@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing a single trigger condition within a rule.
@@ -31,6 +32,7 @@ import androidx.room.PrimaryKey
         Index(value = ["rule_id"]), // For querying conditions by rule
     ],
 )
+@Serializable
 internal data class RuleConditionEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")

@@ -4,7 +4,17 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.common.Failure
+import dev.gaferneira.notificapp.core.di.Dispatcher
+import dev.gaferneira.notificapp.core.di.DispatcherType
+import dev.gaferneira.notificapp.core.rulesharing.ExternalRuleFileInbox
+import dev.gaferneira.notificapp.core.rulesharing.PendingRuleExport
+import dev.gaferneira.notificapp.core.rulesharing.ResolvedRuleImport
+import dev.gaferneira.notificapp.core.rulesharing.RuleExport
+import dev.gaferneira.notificapp.core.rulesharing.RuleExportAction
+import dev.gaferneira.notificapp.core.rulesharing.RuleExporter
+import dev.gaferneira.notificapp.core.rulesharing.RuleFileStore
 import dev.gaferneira.notificapp.core.rulesharing.RuleImportFailure
+import dev.gaferneira.notificapp.core.rulesharing.RuleImportResolver
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec.withFreshIdentityForImport
 import dev.gaferneira.notificapp.core.ui.Resource
@@ -13,6 +23,7 @@ import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
+import dev.gaferneira.notificapp.features.rules.contract.PendingRuleImport
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilter
 import dev.gaferneira.notificapp.features.rules.contract.RulesEffect
 import dev.gaferneira.notificapp.features.rules.contract.RulesEvent
@@ -21,13 +32,16 @@ import dev.gaferneira.notificapp.features.rules.contract.filterAndSort
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -41,16 +55,28 @@ import javax.inject.Inject
  * - The applied filter and sort are persisted in [UserPreferencesRepository] (restored on start,
  *   saved whenever they change); the search query is not.
  */
+@Suppress("LongParameterList") // Hilt-injected: two repositories, import/export collaborators, file store, external-file inbox, dispatcher
 @HiltViewModel
 class RulesViewModel @Inject constructor(
     private val ruleRepository: RuleRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val ruleImportResolver: RuleImportResolver,
+    private val ruleExporter: RuleExporter,
+    private val ruleFileStore: RuleFileStore,
+    externalRuleFileInbox: ExternalRuleFileInbox,
+    @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MviViewModel<RulesUiState, RulesEvent, RulesEffect>(RulesUiState()) {
+
+    /** Documents opened from outside the app; the screen forwards each as [RulesEvent.OnRuleFileChosen] while it is shown. */
+    val externalRuleFileUris: Flow<String> = externalRuleFileInbox.uris
 
     private val allRules = MutableStateFlow<ImmutableList<Rule>>(persistentListOf())
     private val searchQuery = MutableStateFlow("")
     private val filter = MutableStateFlow(RuleFilter())
     private var observeRulesJob: Job? = null
+
+    /** Content waiting for the file picker to return a destination (Save to file flow). */
+    private var exportAwaitingLocation: RuleExport? = null
 
     init {
         restoreSavedFilter()
@@ -86,6 +112,20 @@ class RulesViewModel @Inject constructor(
             is RulesEvent.LoadRules -> loadRules()
             is RulesEvent.Refresh -> refreshRules()
             is RulesEvent.OnRuleClick -> onRuleClick(event.ruleId)
+            is RulesEvent.OnRuleLongClick,
+            RulesEvent.OnSelectionCleared,
+            RulesEvent.OnSaveSelectedClicked,
+            RulesEvent.OnShareSelectedClicked,
+            is RulesEvent.OnSaveLocationChosen,
+            RulesEvent.OnExportConfirmed,
+            RulesEvent.OnExportCancelled,
+            -> onSelectionExportEvent(event)
+            is RulesEvent.OnImportRuleToggled,
+            is RulesEvent.OnImportSelectAllChanged,
+            RulesEvent.OnImportConfirmed,
+            RulesEvent.OnImportCancelled,
+            RulesEvent.OnDismissImportError,
+            -> onImportEvent(event)
             is RulesEvent.OnRuleToggleActive -> onRuleToggleActive(event.ruleId)
             is RulesEvent.OnAddRuleClick -> onAddRuleClick()
             is RulesEvent.OnSearchQueryChange -> onSearchQueryChange(event.query)
@@ -93,9 +133,31 @@ class RulesViewModel @Inject constructor(
             is RulesEvent.OnRemoveFilter -> onFilterChange(filter.value.without(event.chip))
             RulesEvent.OnClearFilters -> onClearFilters()
             is RulesEvent.OnRuleTextReceived -> onRuleTextReceived(event.text)
+            is RulesEvent.OnRuleFileChosen -> onRuleFileChosen(event.uri)
+        }
+    }
+
+    private fun onSelectionExportEvent(event: RulesEvent) {
+        when (event) {
+            is RulesEvent.OnRuleLongClick -> toggleSelection(event.ruleId)
+            RulesEvent.OnSelectionCleared -> clearSelection()
+            RulesEvent.OnSaveSelectedClicked -> startExport(RuleExportAction.SAVE)
+            RulesEvent.OnShareSelectedClicked -> startExport(RuleExportAction.SHARE)
+            is RulesEvent.OnSaveLocationChosen -> onSaveLocationChosen(event.uri)
+            RulesEvent.OnExportConfirmed -> onExportConfirmed()
+            RulesEvent.OnExportCancelled -> setState { copy(pendingExport = null) }
+            else -> Unit
+        }
+    }
+
+    private fun onImportEvent(event: RulesEvent) {
+        when (event) {
+            is RulesEvent.OnImportRuleToggled -> onImportRuleToggled(event.ruleId)
+            is RulesEvent.OnImportSelectAllChanged -> onImportSelectAllChanged(event.selectAll)
             RulesEvent.OnImportConfirmed -> onImportConfirmed()
-            RulesEvent.OnImportCancelled -> setState { copy(importPreview = null, importSkippedActions = emptyList()) }
+            RulesEvent.OnImportCancelled -> setState { copy(pendingImport = null, importSkippedActions = emptyList()) }
             RulesEvent.OnDismissImportError -> setState { copy(importError = null) }
+            else -> Unit
         }
     }
 
@@ -169,7 +231,98 @@ class RulesViewModel @Inject constructor(
     }
 
     private fun onRuleClick(ruleId: String) {
-        sendEffect(RulesEffect.NavigateToRuleDetails(ruleId))
+        // While selecting, a tap toggles the row instead of opening it.
+        if (uiState.value.isSelecting) {
+            toggleSelection(ruleId)
+        } else {
+            sendEffect(RulesEffect.NavigateToRuleDetails(ruleId))
+        }
+    }
+
+    /** Toggles [ruleId] in the selection, starting multi-select if needed; emptying it ends the mode. */
+    private fun toggleSelection(ruleId: String) {
+        setState {
+            val selected = if (ruleId in selectedRuleIds) selectedRuleIds - ruleId else selectedRuleIds + ruleId
+            copy(isSelecting = selected.isNotEmpty(), selectedRuleIds = selected)
+        }
+    }
+
+    private fun clearSelection() {
+        setState { copy(isSelecting = false, selectedRuleIds = emptySet()) }
+    }
+
+    /** Builds one file for the selected rules; with webhooks inside, the user confirms first. */
+    private fun startExport(action: RuleExportAction) {
+        val selected = uiState.value.let { state -> state.allRules.filter { it.id in state.selectedRuleIds } }
+        if (selected.isEmpty()) return
+        viewModelScope.launch {
+            val baseName = selected.singleOrNull()?.name ?: MULTI_RULE_FILE_NAME
+            val export = ruleExporter.prepare(selected, baseName)
+            if (export.webhooks.isEmpty()) {
+                deliver(action, export)
+            } else {
+                setState { copy(pendingExport = PendingRuleExport(action, export)) }
+            }
+        }
+    }
+
+    private fun onExportConfirmed() {
+        val pending = uiState.value.pendingExport ?: return
+        setState { copy(pendingExport = null) }
+        viewModelScope.launch { deliver(pending.action, pending.export) }
+    }
+
+    private suspend fun deliver(action: RuleExportAction, export: RuleExport) {
+        when (action) {
+            RuleExportAction.SAVE -> {
+                exportAwaitingLocation = export
+                sendEffect(RulesEffect.LaunchSaveFile(export.fileName))
+            }
+            RuleExportAction.SHARE -> {
+                withContext(ioDispatcher) { ruleFileStore.writeToShareCache(export.fileName, export.json) }
+                    .onSuccess { uri ->
+                        clearSelection()
+                        sendEffect(RulesEffect.ShareFile(uri))
+                    }
+                    .onFailure { e ->
+                        Timber.e(e, "Failed to prepare rules file for sharing")
+                        sendEffect(RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_export)))
+                    }
+            }
+        }
+    }
+
+    private fun onSaveLocationChosen(uri: String?) {
+        val export = exportAwaitingLocation
+        exportAwaitingLocation = null
+        // A null uri means the user cancelled the picker; the selection stays so they can retry.
+        if (uri == null || export == null) return
+        viewModelScope.launch {
+            withContext(ioDispatcher) { ruleFileStore.writeTo(uri, export.json) }
+                .onSuccess {
+                    clearSelection()
+                    sendEffect(RulesEffect.ShowSuccess(UiText.StringResource(R.string.rules_export_saved)))
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to write rules file")
+                    sendEffect(RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_export)))
+                }
+        }
+    }
+
+    private fun onImportRuleToggled(ruleId: String) {
+        setState {
+            val pending = pendingImport ?: return@setState this
+            val selected = if (ruleId in pending.selectedRuleIds) pending.selectedRuleIds - ruleId else pending.selectedRuleIds + ruleId
+            copy(pendingImport = pending.copy(selectedRuleIds = selected))
+        }
+    }
+
+    private fun onImportSelectAllChanged(selectAll: Boolean) {
+        setState {
+            val pending = pendingImport ?: return@setState this
+            copy(pendingImport = pending.copy(selectedRuleIds = if (selectAll) pending.rules.map { it.id }.toSet() else emptySet()))
+        }
     }
 
     private fun onRuleToggleActive(ruleId: String) {
@@ -189,13 +342,28 @@ class RulesViewModel @Inject constructor(
         sendEffect(RulesEffect.NavigateToRuleEditor())
     }
 
+    private fun onRuleFileChosen(uri: String) {
+        viewModelScope.launch {
+            val text = withContext(ioDispatcher) { ruleFileStore.read(uri) }
+                .onFailure { Timber.w(it, "Failed to read the file to import") }
+                .getOrElse {
+                    setState { copy(importError = UiText.StringResource(R.string.rules_import_error_read)) }
+                    return@launch
+                }
+            onRuleTextReceived(text)
+        }
+    }
+
     private fun onRuleTextReceived(text: String) {
         RuleJsonCodec.decode(text)
-            .onSuccess { result ->
+            .onSuccess { file ->
                 setState {
                     copy(
-                        importPreview = result.rule.withFreshIdentityForImport(),
-                        importSkippedActions = result.skippedActions,
+                        pendingImport = PendingRuleImport(
+                            rules = file.rules.map { it.rule.withFreshIdentityForImport() },
+                            webhooks = file.webhooks,
+                        ),
+                        importSkippedActions = file.rules.flatMap { it.skippedActions },
                         importError = null,
                     )
                 }
@@ -207,21 +375,39 @@ class RulesViewModel @Inject constructor(
     }
 
     private fun onImportConfirmed() {
-        val rule = uiState.value.importPreview ?: return
+        val pending = uiState.value.pendingImport ?: return
+        // Nothing checked: keep the selection step open rather than "importing" zero rules.
+        if (pending.selectedRules.isEmpty()) return
         viewModelScope.launch {
-            setState { copy(importPreview = null, importSkippedActions = emptyList()) }
-            ruleRepository.saveRule(rule)
-                .onSuccess {
-                    Timber.d("Imported rule: ${rule.id}")
-                    sendEffect(RulesEffect.ShowSuccess(UiText.StringResource(R.string.rules_imported_dry_run, arrayOf(rule.name))))
-                }
-                .onFailure { e ->
+            setState { copy(pendingImport = null, importSkippedActions = emptyList()) }
+            val resolved = ruleImportResolver.resolve(pending.selectedRules, pending.selectedWebhooks).getOrElse { e ->
+                Timber.e(e, "Failed to resolve imported webhooks")
+                sendEffect(RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_import)))
+                return@launch
+            }
+            for (rule in resolved.rules) {
+                ruleRepository.saveRule(rule).onFailure { e ->
                     Timber.e(e, "Failed to save imported rule")
                     sendEffect(RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_import)))
+                    return@launch
                 }
+                Timber.d("Imported rule: ${rule.id}")
+            }
+            sendEffect(RulesEffect.ShowSuccess(importSuccessText(resolved)))
         }
     }
+
+    private fun importSuccessText(resolved: ResolvedRuleImport): UiText = when {
+        resolved.webhooksNeedingSetup > 0 -> UiText.StringResource(
+            R.string.rules_imported_webhooks_need_setup,
+            arrayOf(resolved.rules.size, resolved.webhooksNeedingSetup),
+        )
+        resolved.rules.size > 1 -> UiText.StringResource(R.string.rules_imported_many_dry_run, arrayOf(resolved.rules.size))
+        else -> UiText.StringResource(R.string.rules_imported_dry_run, arrayOf(resolved.rules.first().name))
+    }
 }
+
+private const val MULTI_RULE_FILE_NAME = "notificapp-rules"
 
 /**
  * Maps a [RuleJsonCodec.decode] failure to a localized message. The codec's English `message` is
@@ -236,6 +422,8 @@ internal fun Throwable.toImportErrorText(): UiText = when (this) {
     is RuleImportFailure.InvalidExtractedValueCondition -> UiText.StringResource(R.string.rules_import_error_invalid_extracted_value)
     is RuleImportFailure.BlankConditionValue -> UiText.StringResource(R.string.rules_import_error_blank_condition_value)
     is RuleImportFailure.InvalidRegex -> UiText.StringResource(R.string.rules_import_error_invalid_regex, arrayOf(pattern))
+    is RuleImportFailure.WrongFormat -> UiText.StringResource(R.string.rules_import_error_wrong_format)
+    is RuleImportFailure.DanglingWebhookRef, is RuleImportFailure.InvalidWebhook -> UiText.StringResource(R.string.rules_import_error_webhook)
     is RuleImportFailure.UnsupportedRegex -> UiText.StringResource(R.string.rules_import_error_unsupported_regex, arrayOf(pattern))
     else -> UiText.StringResource(R.string.rules_import_invalid)
 }

@@ -107,7 +107,7 @@ Additive and migration-safe by design (new action types use schemaless config; n
 
 ### Backup & data model
 
-- **Local backup/restore** — export/import rules (and optionally extracted data) to a local file; people won't invest in rules that vanish with a lost phone. Stays local-first — keep the backup file format stable from the first version.
+- **Local backup/restore** — shipped as a password-encrypted `.notificapp-backup` file (rules, webhooks, settings, apps, optional history; see `docs/specs/backup/spec.md`). Stays local-first; keep the container and archive format stable from the first release. Follow-ups: scheduled backup to a persisted folder, merge restore.
 - **Optional `value_currency` column** — only if cross-currency grouping is ever built; additive nullable column, back-fillable from `value_text`.
 
 ### Community Rules Gallery

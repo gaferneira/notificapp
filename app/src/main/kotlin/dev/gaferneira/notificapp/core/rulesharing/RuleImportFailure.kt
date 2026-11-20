@@ -38,4 +38,13 @@ sealed class RuleImportFailure(
 
     /** Conditions are nested deeper than [maxDepth]. */
     class NestedTooDeeply(val maxDepth: Int) : RuleImportFailure("This rule's conditions are nested too deeply (max $maxDepth levels) and can't be imported.")
+
+    /** The source is valid JSON but is not a Notificapp rules file (missing or different `format`). */
+    class WrongFormat : RuleImportFailure("This file is not a Notificapp rules file.")
+
+    /** A `send_webhook` action references a webhook ref that the file doesn't define. */
+    class DanglingWebhookRef(val ref: String) : RuleImportFailure("A rule references the webhook \"$ref\", which is missing from this file.")
+
+    /** A webhook in the file is malformed (blank name, bad URL, auth header collision). */
+    class InvalidWebhook(val ref: String) : RuleImportFailure("The webhook \"$ref\" in this file is invalid.")
 }

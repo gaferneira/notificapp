@@ -1,6 +1,8 @@
 package dev.gaferneira.notificapp.features.ruledetails.ui
 
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,11 +40,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.rulesharing.RuleFile
 import dev.gaferneira.notificapp.core.ui.UiText
+import dev.gaferneira.notificapp.core.ui.components.ExportWebhooksDialog
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.utils.LocalIoDispatcher
-import dev.gaferneira.notificapp.core.ui.utils.shareRuleJson
+import dev.gaferneira.notificapp.core.ui.utils.shareRuleFile
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEffect
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEvent
@@ -57,9 +60,12 @@ fun RuleDetailsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val ioDispatcher = LocalIoDispatcher.current
     val snackbarHostState = remember { SnackbarHostState() }
     val chooserTitle = stringResource(R.string.rule_details_share_chooser_title)
+
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(RuleFile.MIME_TYPE),
+    ) { uri -> viewModel.onEvent(UiEvent.OnSaveLocationChosen(uri?.toString())) }
 
     LaunchedEffect(ruleId) {
         viewModel.setRuleId(ruleId)
@@ -67,13 +73,9 @@ fun RuleDetailsScreen(
 
     CollectOneOffEffects(viewModel.effect) { effect ->
         when (effect) {
-            is UiEffect.ShareRule -> shareRuleJson(
-                context = context,
-                ioDispatcher = ioDispatcher,
-                ruleName = effect.ruleName,
-                json = effect.json,
-                chooserTitle = chooserTitle,
-            )
+            is UiEffect.LaunchSaveFile -> saveLauncher.launch(effect.fileName)
+
+            is UiEffect.ShareFile -> shareRuleFile(context = context, uri = effect.uri, chooserTitle = chooserTitle)
 
             is UiEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message.asString(context))
         }
@@ -134,6 +136,14 @@ internal fun RuleDetailsScreenContent(
         )
     }
 
+    uiState.pendingExport?.let { pending ->
+        ExportWebhooksDialog(
+            webhooks = pending.export.webhooks,
+            onConfirm = { onEvent(UiEvent.OnExportConfirmed) },
+            onDismiss = { onEvent(UiEvent.OnExportCancelled) },
+        )
+    }
+
     if (uiState.showDeleteConfirmation) {
         DeleteRuleDialog(
             ruleName = uiState.rule?.name.orEmpty(),
@@ -173,31 +183,55 @@ private fun RuleDetailsTopBar(
                             contentDescription = stringResource(R.string.rule_details_more_options),
                         )
                     }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.rule_details_share)) },
-                            onClick = {
-                                menuExpanded = false
-                                onEvent(UiEvent.OnShareClicked)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.rule_details_delete),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onEvent(UiEvent.OnDeleteClicked)
-                            },
-                        )
-                    }
+                    RuleDetailsMenu(expanded = menuExpanded, onDismiss = { menuExpanded = false }, onEvent = onEvent)
                 }
             }
         },
     )
+}
+
+@Composable
+private fun RuleDetailsMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onEvent: (UiEvent) -> Unit,
+) {
+    val copySuffix = stringResource(R.string.rule_details_copy_suffix)
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.rule_details_save_to_file)) },
+            onClick = {
+                onDismiss()
+                onEvent(UiEvent.OnSaveToFileClicked)
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.rule_details_share)) },
+            onClick = {
+                onDismiss()
+                onEvent(UiEvent.OnShareClicked)
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.rule_details_duplicate)) },
+            onClick = {
+                onDismiss()
+                onEvent(UiEvent.OnDuplicateClicked(copySuffix))
+            },
+        )
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = stringResource(R.string.rule_details_delete),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
+            onClick = {
+                onDismiss()
+                onEvent(UiEvent.OnDeleteClicked)
+            },
+        )
+    }
 }
 
 @Composable

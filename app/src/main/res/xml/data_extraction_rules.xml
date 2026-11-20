@@ -1,19 +1,29 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android 12+ cloud backup and device-to-device transfer rules (docs/specs/backup/spec.md).
+
+   Nothing Notificapp stores is included in Android's automatic backup or transfer:
+   - database: the Room database holds webhook secrets and captured notification content, and it is
+     encrypted with SQLCipher under a passphrase wrapped by an Android Keystore key. The key never
+     leaves the device, so a copy restored elsewhere could not be opened (the app would fail on
+     start), and shipping the data to cloud storage unprotected is not acceptable either.
+   - sharedpref: holds the wrapped database passphrase (useless without the Keystore key).
+   - file: the DataStore preferences. They contain no secrets, but restoring them without the
+     database they describe (retention window, per-rule summary fields) would leave the app in a
+     state that matches neither device.
+
+   Moving data to a new phone is done with Settings > Backup & restore, which writes a
+   password-encrypted file the user controls.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="." />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="." />
     </device-transfer>
-    -->
 </data-extraction-rules>

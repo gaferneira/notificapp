@@ -2,20 +2,34 @@ package dev.gaferneira.notificapp.features.ruledetails.viewmodel
 
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.rulesharing.ExportedWebhook
+import dev.gaferneira.notificapp.core.rulesharing.RuleExportAction
+import dev.gaferneira.notificapp.core.rulesharing.RuleExporter
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleStats
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
+import dev.gaferneira.notificapp.domain.model.Webhook
+import dev.gaferneira.notificapp.domain.model.WebhookAuth
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEffect
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEvent
+import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleExecutionRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeRuleFileStore
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookRepository
 import io.kotest.matchers.comparables.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -40,6 +54,8 @@ class RuleDetailsViewModelTest {
     private lateinit var ruleRepository: FakeRuleRepository
     private lateinit var navigationHandler: NavigationHandler
     private lateinit var executionRepository: FakeRuleExecutionRepository
+    private lateinit var webhookRepository: FakeWebhookRepository
+    private lateinit var fileStore: FakeRuleFileStore
     private lateinit var viewModel: RuleDetailsViewModel
 
     private val rule = createTestRule(id = "rule-1", name = "Bank payment", isActive = true)
@@ -52,7 +68,9 @@ class RuleDetailsViewModelTest {
         navigationHandler = mockk()
         coEvery { navigationHandler.goBack() } returns Unit
         coEvery { navigationHandler.navigate(any()) } returns Unit
-        viewModel = RuleDetailsViewModel(ruleRepository, executionRepository, navigationHandler)
+        webhookRepository = FakeWebhookRepository()
+        fileStore = FakeRuleFileStore()
+        viewModel = RuleDetailsViewModel(ruleRepository, executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
         viewModel.setRuleId("rule-1")
         testDispatcher.scheduler.advanceUntilIdle()
     }
@@ -91,7 +109,7 @@ class RuleDetailsViewModelTest {
             // Given: a repository whose stream throws
             val failing = mockk<RuleRepository>()
             coEvery { failing.observeRule(any()) } returns flow { throw IllegalStateException("boom") }
-            val vm = RuleDetailsViewModel(failing, executionRepository, navigationHandler)
+            val vm = RuleDetailsViewModel(failing, executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
 
             // When: observing
             vm.setRuleId("rule-1")
@@ -147,14 +165,234 @@ class RuleDetailsViewModelTest {
     inner class ShareTests {
 
         @Test
-        fun `share sends a ShareRule effect with the rule's encoded JSON`() = runTest(testDispatcher) {
+        fun `share writes the rule file to the share cache and sends a ShareFile effect`() = runTest(testDispatcher) {
             viewModel.effect.test {
                 // When
                 viewModel.onEvent(UiEvent.OnShareClicked)
                 testDispatcher.scheduler.advanceUntilIdle()
 
+                // Then: custom extension, encoded JSON, no confirmation needed (no webhooks)
+                awaitItem() shouldBe UiEffect.ShareFile("content://fake/Bank_payment.notificapp")
+                fileStore.shared["Bank_payment.notificapp"] shouldBe RuleJsonCodec.encode(rule)
+                viewModel.uiState.value.pendingExport shouldBe null
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `a failing cache write sends an error message instead of sharing`() = runTest(testDispatcher) {
+            fileStore.fail = true
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnShareClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem().shouldBeInstanceOf<UiEffect.ShowMessage>().message
+                    .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rule_details_error_export
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Nested
+    inner class SaveToFileTests {
+
+        @Test
+        fun `save to file asks the picker for a file name with the custom extension`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnSaveToFileClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.LaunchSaveFile("Bank_payment.notificapp")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `the chosen location receives the encoded rule and a success message is sent`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnSaveToFileClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                awaitItem()
+
+                // When: the picker returns a destination
+                viewModel.onEvent(UiEvent.OnSaveLocationChosen("content://docs/1"))
+                testDispatcher.scheduler.advanceUntilIdle()
+
                 // Then
-                awaitItem() shouldBe UiEffect.ShareRule(ruleName = "Bank payment", json = RuleJsonCodec.encode(rule))
+                fileStore.saved["content://docs/1"] shouldBe RuleJsonCodec.encode(rule)
+                awaitItem().shouldBeInstanceOf<UiEffect.ShowMessage>().message
+                    .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rule_details_saved_to_file
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `cancelling the picker writes nothing`() = runTest(testDispatcher) {
+            viewModel.onEvent(UiEvent.OnSaveToFileClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(UiEvent.OnSaveLocationChosen(null))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            fileStore.saved shouldBe emptyMap()
+        }
+
+        @Test
+        fun `a failing write sends an error message`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnSaveToFileClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                awaitItem().shouldBeInstanceOf<UiEffect.LaunchSaveFile>()
+                fileStore.fail = true
+
+                viewModel.onEvent(UiEvent.OnSaveLocationChosen("content://docs/1"))
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem().shouldBeInstanceOf<UiEffect.ShowMessage>().message
+                    .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rule_details_error_export
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Nested
+    inner class ExportWithWebhookTests {
+
+        private fun webhookViewModel(): RuleDetailsViewModel {
+            val webhook = Webhook(id = "wh-1", name = "Hook", url = "https://example.com/hook", auth = WebhookAuth.BearerToken("top-secret"), headers = mapOf("X-Token" to "hdr-secret"))
+            webhookRepository.setWebhooks(listOf(webhook))
+            val webhookRule = createTestRule(
+                id = "rule-1",
+                name = "Bank payment",
+                actions = listOf(createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "wh-1"))),
+            )
+            val vm = RuleDetailsViewModel(FakeRuleRepository(listOf(webhookRule)), executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
+            vm.setRuleId("rule-1")
+            testDispatcher.scheduler.advanceUntilIdle()
+            return vm
+        }
+
+        @Test
+        fun `share with a webhook asks for confirmation and writes nothing yet`() {
+            val vm = webhookViewModel()
+
+            vm.onEvent(UiEvent.OnShareClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val pending = vm.uiState.value.pendingExport.shouldNotBeNull()
+            pending.action shouldBe RuleExportAction.SHARE
+            pending.export.webhooks shouldBe listOf(ExportedWebhook("Hook", "https://example.com/hook"))
+            fileStore.shared shouldBe emptyMap()
+        }
+
+        @Test
+        fun `confirming shares the file, which carries the webhook redacted with a file-local ref`() = runTest(testDispatcher) {
+            val vm = webhookViewModel()
+            vm.onEvent(UiEvent.OnShareClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            vm.effect.test {
+                // When: the user confirms the warning
+                vm.onEvent(UiEvent.OnExportConfirmed)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                // Then: the dialog closes and the JSON has the URL but no secret
+                awaitItem().shouldBeInstanceOf<UiEffect.ShareFile>()
+                vm.uiState.value.pendingExport shouldBe null
+                val json = fileStore.shared.values.single()
+                json shouldContain "\"webhook_ref\": \"webhook-1\""
+                json shouldContain "https://example.com/hook"
+                json shouldNotContain "top-secret"
+                json shouldNotContain "hdr-secret"
+                json shouldNotContain "wh-1"
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `save with a webhook only opens the picker after confirmation`() = runTest(testDispatcher) {
+            val vm = webhookViewModel()
+            vm.effect.test {
+                vm.onEvent(UiEvent.OnSaveToFileClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                vm.uiState.value.pendingExport.shouldNotBeNull().action shouldBe RuleExportAction.SAVE
+                expectNoEvents()
+
+                vm.onEvent(UiEvent.OnExportConfirmed)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.LaunchSaveFile("Bank_payment.notificapp")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `cancelling the warning aborts the export`() = runTest(testDispatcher) {
+            val vm = webhookViewModel()
+            vm.effect.test {
+                vm.onEvent(UiEvent.OnShareClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                vm.onEvent(UiEvent.OnExportCancelled)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                vm.uiState.value.pendingExport shouldBe null
+                fileStore.shared shouldBe emptyMap()
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Nested
+    inner class DuplicateTests {
+
+        @Test
+        fun `duplicating saves a copy with fresh ids and the suffix, keeping the original's state, then opens it`() {
+            // Given: a live (not dry-run) rule with an action
+            val original = createTestRule(
+                id = "rule-1",
+                name = "Bank payment",
+                isActive = true,
+                isDryRun = false,
+                actions = listOf(createTestAction(id = "action-1", type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "wh-1"))),
+            )
+            val repository = FakeRuleRepository(listOf(original))
+            val vm = RuleDetailsViewModel(repository, executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
+            vm.setRuleId("rule-1")
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            // When
+            vm.onEvent(UiEvent.OnDuplicateClicked("(copy)"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            // Then: a second rule exists with new ids, same webhook, same live state
+            val copy = repository.currentRules().single { it.id != "rule-1" }
+            copy.name shouldBe "Bank payment (copy)"
+            copy.isDryRun shouldBe false
+            copy.isActive shouldBe true
+            copy.actions.single().id shouldNotBe "action-1"
+            copy.actions.single().config[WEBHOOK_ID_KEY] shouldBe "wh-1"
+            repository.currentRules().first { it.id == "rule-1" } shouldBe original
+            coVerify(exactly = 1) { navigationHandler.navigate(Routes.ruleDetails(ruleId = copy.id)) }
+        }
+
+        @Test
+        fun `a failed duplicate sends an error message and does not navigate`() = runTest(testDispatcher) {
+            val failing = mockk<RuleRepository>()
+            coEvery { failing.observeRule(any()) } returns FakeRuleRepository(listOf(rule)).observeRule("rule-1")
+            coEvery { failing.saveRule(any()) } returns Result.failure(IllegalStateException("db"))
+            val vm = RuleDetailsViewModel(failing, executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
+            vm.setRuleId("rule-1")
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            vm.effect.test {
+                vm.onEvent(UiEvent.OnDuplicateClicked("(copy)"))
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem().shouldBeInstanceOf<UiEffect.ShowMessage>().message
+                    .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rule_details_error_duplicate
+                coVerify(exactly = 0) { navigationHandler.navigate(any()) }
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -207,7 +445,7 @@ class RuleDetailsViewModelTest {
             val failing = mockk<RuleRepository>()
             coEvery { failing.observeRule(any()) } returns FakeRuleRepository(listOf(rule)).observeRule("rule-1")
             coEvery { failing.deleteRule(any()) } returns Result.failure(IllegalStateException("db"))
-            val vm = RuleDetailsViewModel(failing, executionRepository, navigationHandler)
+            val vm = RuleDetailsViewModel(failing, executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
             vm.setRuleId("rule-1")
             testDispatcher.scheduler.advanceUntilIdle()
 
@@ -243,7 +481,7 @@ class RuleDetailsViewModelTest {
         @Test
         fun `opening a rule id that does not exist pops the screen`() = runTest(testDispatcher) {
             // Given: a fresh ViewModel
-            val vm = RuleDetailsViewModel(ruleRepository, executionRepository, navigationHandler)
+            val vm = RuleDetailsViewModel(ruleRepository, executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
 
             // When: it is pointed at a missing rule
             vm.setRuleId("missing")
@@ -260,7 +498,7 @@ class RuleDetailsViewModelTest {
         private val dryRunRule = createTestRule(id = "rule-1", name = "Bank payment", isDryRun = true)
 
         private fun dryRunViewModel(repository: RuleRepository = ruleRepository): RuleDetailsViewModel {
-            val vm = RuleDetailsViewModel(repository, executionRepository, navigationHandler)
+            val vm = RuleDetailsViewModel(repository, executionRepository, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
             vm.setRuleId("rule-1")
             testDispatcher.scheduler.advanceUntilIdle()
             return vm
@@ -392,7 +630,7 @@ class RuleDetailsViewModelTest {
             repo.saveExecution(execution("e3", now - 40 * DAY_MS, wasDryRun = false), emptyMap(), emptyList())
 
             // When: the screen opens
-            val vm = RuleDetailsViewModel(ruleRepository, repo, navigationHandler)
+            val vm = RuleDetailsViewModel(ruleRepository, repo, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
             vm.setRuleId("rule-1")
             testDispatcher.scheduler.advanceUntilIdle()
 
@@ -430,7 +668,7 @@ class RuleDetailsViewModelTest {
             val repo = FakeRuleExecutionRepository().apply { statsError = IllegalStateException("db") }
 
             // When: the screen opens
-            val vm = RuleDetailsViewModel(ruleRepository, repo, navigationHandler)
+            val vm = RuleDetailsViewModel(ruleRepository, repo, RuleExporter(webhookRepository), fileStore, navigationHandler, testDispatcher)
             vm.setRuleId("rule-1")
             testDispatcher.scheduler.advanceUntilIdle()
 

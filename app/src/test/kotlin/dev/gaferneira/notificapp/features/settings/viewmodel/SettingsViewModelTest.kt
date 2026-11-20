@@ -155,6 +155,20 @@ class SettingsViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+        @Test
+        fun `backup clicked emits NavigateToBackup`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns MutableSharedFlow()
+            val viewModel = createViewModel()
+
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnBackupClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.NavigateToBackup
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
     }
 
     @Nested

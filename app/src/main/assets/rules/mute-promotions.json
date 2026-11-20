@@ -1,6 +1,9 @@
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [
+  {
     "id": "template-mute-promotions",
     "name": "Mute promotional notifications",
     "description": "Automatically dismisses notifications that look like sales or promotions, so your notification shade stays for things that matter.",
@@ -20,4 +23,5 @@
     "createdAt": 0,
     "updatedAt": 0
   }
+  ]
 }

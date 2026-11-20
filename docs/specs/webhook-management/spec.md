@@ -166,3 +166,16 @@ The system MUST NOT write `authValue` to logs at any point (creation, edit, test
 - WHEN a request is sent
 - THEN logcat shows the request and response bodies
 - AND the `Authorization` header value is redacted
+
+### Requirement: Needs-setup state for imported webhooks
+A webhook created from an imported rules file SHALL be marked `needsSetup` (persisted in the `webhooks` table): its credentials were never shared, so it MUST NOT deliver anything. The webhook list SHALL flag it, and saving it from the webhook editor SHALL clear the flag. `SEND_WEBHOOK` actions targeting a needs-setup webhook SHALL be skipped (`ActionOutcome.SKIPPED`, logged with the reason) and SHALL enqueue no delivery. The redacting `toString()` of the webhook and its entity SHALL remain in place.
+
+#### Scenario: Action targeting a needs-setup webhook does not fire
+- **GIVEN** a `SEND_WEBHOOK` action whose webhook has `needsSetup = true`
+- **WHEN** the rule matches
+- **THEN** the action outcome is `SKIPPED` and no payload is built or enqueued
+
+#### Scenario: Completing setup re-enables delivery
+- **GIVEN** a needs-setup webhook
+- **WHEN** the user enters its credentials and saves it in the editor
+- **THEN** `needsSetup` is `false` and matching actions deliver normally

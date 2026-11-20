@@ -2,7 +2,6 @@ package dev.gaferneira.notificapp.core.rulesharing
 
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec.withFreshIdentityForImport
 import dev.gaferneira.notificapp.core.rulesharing.dto.RULE_EXPORT_SCHEMA_VERSION
-import dev.gaferneira.notificapp.core.rulesharing.dto.RuleExportDto
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ConditionCombinator
@@ -28,8 +27,6 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -66,7 +63,7 @@ class RuleJsonCodecTest {
 
         // Then: decoding succeeds and every field survives the round trip
         decoded.isSuccess shouldBe true
-        val decodedRule = decoded.getOrThrow().rule
+        val decodedRule = decoded.getOrThrow().single().rule
         decodedRule.name shouldBe rule.name
         decodedRule.category shouldBe rule.category
         decodedRule.isIncludeMode shouldBe rule.isIncludeMode
@@ -93,7 +90,7 @@ class RuleJsonCodecTest {
 
         // Then: the re-imported rule's conditions match the originals in type and value
         decoded.isSuccess shouldBe true
-        decoded.getOrThrow().rule.conditions shouldBe mixedRule.conditions
+        decoded.getOrThrow().single().rule.conditions shouldBe mixedRule.conditions
     }
 
     @Test
@@ -113,10 +110,10 @@ class RuleJsonCodecTest {
 
         val encoded = RuleJsonCodec.encode(unitRule)
         Regex(""""unit"\s*:\s*"SEK"""").containsMatchIn(encoded) shouldBe true
-        val decoded = RuleJsonCodec.decode(encoded).getOrThrow().rule
+        val decoded = RuleJsonCodec.decode(encoded).getOrThrow().single().rule
         decoded.saveDataFields().map { it.defaultUnit } shouldBe listOf("SEK", "km")
 
-        val lowercased = RuleJsonCodec.decode(encoded.replace(Regex(""""unit"(\s*):(\s*)"SEK""""), """"unit"$1:$2" sek """")).getOrThrow().rule
+        val lowercased = RuleJsonCodec.decode(encoded.replace(Regex(""""unit"(\s*):(\s*)"SEK""""), """"unit"$1:$2" sek """")).getOrThrow().single().rule
         lowercased.saveDataFields().first().defaultUnit shouldBe "SEK"
     }
 
@@ -137,7 +134,7 @@ class RuleJsonCodecTest {
         val encoded = RuleJsonCodec.encode(sourceRule)
         encoded shouldContain "\"source\": \"title_and_content\""
 
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.saveDataFields().map { it.source } shouldBe ExtractionSource.entries
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.saveDataFields().map { it.source } shouldBe ExtractionSource.entries
     }
 
     @Test
@@ -150,10 +147,10 @@ class RuleJsonCodecTest {
         val encoded = RuleJsonCodec.encode(sourceRule)
 
         val absent = encoded.replace(Regex(""",\s*"source"\s*:\s*"title""""), "")
-        RuleJsonCodec.decode(absent).getOrThrow().rule.saveDataFields().single().source shouldBe ExtractionSource.CONTENT
+        RuleJsonCodec.decode(absent).getOrThrow().single().rule.saveDataFields().single().source shouldBe ExtractionSource.CONTENT
 
         val unknown = encoded.replace("\"title\"", "\"banana\"")
-        RuleJsonCodec.decode(unknown).getOrThrow().rule.saveDataFields().single().source shouldBe ExtractionSource.CONTENT
+        RuleJsonCodec.decode(unknown).getOrThrow().single().rule.saveDataFields().single().source shouldBe ExtractionSource.CONTENT
     }
 
     @Test
@@ -172,10 +169,10 @@ class RuleJsonCodecTest {
         val encoded = RuleJsonCodec.encode(smartRule)
         Regex(""""occurrence"\s*:\s*2""").containsMatchIn(encoded) shouldBe true
 
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.saveDataFields().map { it.method } shouldBe methods
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.saveDataFields().map { it.method } shouldBe methods
 
-        val legacy = """{"schemaVersion":1,"rule":{"id":"r","name":"R","description":"","category":"","isActive":true,"isDryRun":false,"targetApps":[],"conditions":[],"actions":[{"id":"a","type":"save_data","isEnabled":true,"config":{},"fields":[{"id":"f1","name":"A","fieldType":"currency","isRequired":false,"method":{"type":"smart_amount"}},{"id":"f2","name":"D","fieldType":"date","isRequired":false,"method":{"type":"smart_date"}}]}],"createdAt":0,"updatedAt":0}}"""
-        RuleJsonCodec.decode(legacy).getOrThrow().rule.saveDataFields().map { it.method } shouldBe
+        val legacy = """{"format":"notificapp-rules","schemaVersion":2,"rules":[{"id":"r","name":"R","description":"","category":"","isActive":true,"isDryRun":false,"targetApps":[],"conditions":[],"actions":[{"id":"a","type":"save_data","isEnabled":true,"config":{},"fields":[{"id":"f1","name":"A","fieldType":"currency","isRequired":false,"method":{"type":"smart_amount"}},{"id":"f2","name":"D","fieldType":"date","isRequired":false,"method":{"type":"smart_date"}}]}],"createdAt":0,"updatedAt":0}]}"""
+        RuleJsonCodec.decode(legacy).getOrThrow().single().rule.saveDataFields().map { it.method } shouldBe
             listOf(ExtractionMethod.SmartAmountDetection(), ExtractionMethod.SmartDateDetection())
     }
 
@@ -194,10 +191,10 @@ class RuleJsonCodecTest {
         val encoded = RuleJsonCodec.encode(caseRule)
         encoded shouldContain "\"ignoreCase\": false"
 
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.saveDataFields().map { it.method } shouldBe methods
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.saveDataFields().map { it.method } shouldBe methods
 
         val absent = encoded.replace(Regex(""",\s*"ignoreCase"\s*:\s*false"""), "")
-        RuleJsonCodec.decode(absent).getOrThrow().rule.saveDataFields().map { it.method } shouldBe
+        RuleJsonCodec.decode(absent).getOrThrow().single().rule.saveDataFields().map { it.method } shouldBe
             listOf(
                 ExtractionMethod.TextAfterKeyword("Total:"),
                 ExtractionMethod.TextBeforeKeyword("EUR"),
@@ -227,7 +224,7 @@ class RuleJsonCodecTest {
         val result = RuleJsonCodec.decode(encoded)
 
         result.isSuccess shouldBe true
-        result.getOrThrow().rule.saveDataFields().map { it.id } shouldBe listOf("keep")
+        result.getOrThrow().single().rule.saveDataFields().map { it.id } shouldBe listOf("keep")
     }
 
     @Test
@@ -253,7 +250,7 @@ class RuleJsonCodecTest {
 
         // Then: the mode and target apps survive the round trip
         decoded.isSuccess shouldBe true
-        val decodedRule = decoded.getOrThrow().rule
+        val decodedRule = decoded.getOrThrow().single().rule
         decodedRule.isIncludeMode shouldBe false
         decodedRule.targetApps shouldBe excludeRule.targetApps
     }
@@ -269,7 +266,7 @@ class RuleJsonCodecTest {
 
         // Then: the flag survives the round trip
         decoded.isSuccess shouldBe true
-        decoded.getOrThrow().rule.deleteRawContentAfterExtraction shouldBe true
+        decoded.getOrThrow().single().rule.deleteRawContentAfterExtraction shouldBe true
     }
 
     @Test
@@ -283,14 +280,13 @@ class RuleJsonCodecTest {
 
         // Then: decoding still succeeds and the field defaults to false (backward-tolerant)
         result.isSuccess shouldBe true
-        result.getOrThrow().rule.deleteRawContentAfterExtraction shouldBe false
+        result.getOrThrow().single().rule.deleteRawContentAfterExtraction shouldBe false
     }
 
     @Test
     fun `decode rejects a schema version newer than this app understands`() {
         // Given: an envelope claiming a future schema version
-        val futureExport = RuleExportDto(schemaVersion = RULE_EXPORT_SCHEMA_VERSION + 1, rule = rule.toDto().rule)
-        val json = Json.encodeToString(futureExport)
+        val json = RuleJsonCodec.encode(rule).replace("\"schemaVersion\": $RULE_EXPORT_SCHEMA_VERSION", "\"schemaVersion\": ${RULE_EXPORT_SCHEMA_VERSION + 1}")
 
         // When: decoding it
         val result = RuleJsonCodec.decode(json)
@@ -334,7 +330,7 @@ class RuleJsonCodecTest {
 
         // Then: decoding succeeds, the unrecognized action is dropped and reported
         result.isSuccess shouldBe true
-        val importResult = result.getOrThrow()
+        val importResult = result.getOrThrow().single()
         importResult.rule.actions shouldBe emptyList()
         importResult.skippedActions shouldBe listOf("some_future_action_type")
     }
@@ -358,7 +354,7 @@ class RuleJsonCodecTest {
 
         // Then: the action, its type, and its config survive the round trip unchanged
         decoded.isSuccess shouldBe true
-        val decodedRule = decoded.getOrThrow().rule
+        val decodedRule = decoded.getOrThrow().single().rule
         decodedRule.actions shouldBe readAloudRule.actions
         encoded shouldContain "\"read_aloud\""
     }
@@ -382,7 +378,7 @@ class RuleJsonCodecTest {
 
         // Then: the action, its type, and its config survive the round trip unchanged
         decoded.isSuccess shouldBe true
-        val decodedRule = decoded.getOrThrow().rule
+        val decodedRule = decoded.getOrThrow().single().rule
         decodedRule.actions shouldBe sendReplyRule.actions
         encoded shouldContain "\"send_reply\""
     }
@@ -395,10 +391,10 @@ class RuleJsonCodecTest {
         val encoded = RuleJsonCodec.encode(caseRule)
         encoded shouldContain "\"ignoreCase\": false"
 
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe caseRule.conditions
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe caseRule.conditions
 
         val absent = encoded.replace(Regex(""",\s*"ignoreCase"\s*:\s*false"""), "")
-        RuleJsonCodec.decode(absent).getOrThrow().rule.conditions shouldBe
+        RuleJsonCodec.decode(absent).getOrThrow().single().rule.conditions shouldBe
             listOf(createTestCondition(id = "c1", value = "Paid", ignoreCase = true))
     }
 
@@ -407,11 +403,11 @@ class RuleJsonCodecTest {
         val negated = rule.copy(conditions = persistentListOf(createTestCondition(id = "c1", value = "spam", negate = true)))
         val encoded = RuleJsonCodec.encode(negated)
         encoded shouldContain "\"negate\": true"
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe negated.conditions
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe negated.conditions
 
         val legacy = RuleJsonCodec.encode(negated.copy(conditions = persistentListOf(createTestCondition(id = "c1", value = "spam"))))
             .replace("\"contains\"", "\"not_contains\"")
-        RuleJsonCodec.decode(legacy).getOrThrow().rule.conditions shouldBe negated.conditions
+        RuleJsonCodec.decode(legacy).getOrThrow().single().rule.conditions shouldBe negated.conditions
     }
 
     @Test
@@ -421,9 +417,9 @@ class RuleJsonCodecTest {
         )
         val encoded = RuleJsonCodec.encode(combined)
         encoded shouldContain "\"title_or_content\""
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe combined.conditions
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe combined.conditions
 
-        RuleJsonCodec.decode(encoded.replace("title_or_content", "raw_content")).getOrThrow().rule.conditions shouldBe combined.conditions
+        RuleJsonCodec.decode(encoded.replace("title_or_content", "raw_content")).getOrThrow().single().rule.conditions shouldBe combined.conditions
     }
 
     private fun encodeWithConditionValue(value: String, operator: MatchingOperator = MatchingOperator.CONTAINS): String = RuleJsonCodec.encode(rule.copy(conditions = persistentListOf(createTestCondition(id = "c1", operator = operator, value = value))))
@@ -449,14 +445,14 @@ class RuleJsonCodecTest {
 
         encoded shouldContain "\"values\""
         encoded shouldNotContain "\"value\":"
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe several.conditions
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe several.conditions
     }
 
     @Test
     fun `a legacy single value decodes to a one-element list`() {
         val legacy = withContentValues("[]").replace("\"values\": []", "\"value\": \"otp\"")
 
-        (RuleJsonCodec.decode(legacy).getOrThrow().rule.conditions.single() as RuleCondition.ContentMatchCondition).values shouldBe listOf("otp")
+        (RuleJsonCodec.decode(legacy).getOrThrow().single().rule.conditions.single() as RuleCondition.ContentMatchCondition).values shouldBe listOf("otp")
     }
 
     @Test
@@ -564,7 +560,7 @@ class RuleJsonCodecTest {
 
         // Then: the group tree survives the round trip exactly, at every nesting level
         decoded.isSuccess shouldBe true
-        decoded.getOrThrow().rule.conditions shouldBe groupedRule.conditions
+        decoded.getOrThrow().single().rule.conditions shouldBe groupedRule.conditions
     }
 
     @Test

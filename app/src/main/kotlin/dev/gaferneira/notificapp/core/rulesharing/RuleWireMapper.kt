@@ -10,10 +10,13 @@ import dev.gaferneira.notificapp.core.rulesharing.dto.FieldDto
 import dev.gaferneira.notificapp.core.rulesharing.dto.RULE_EXPORT_SCHEMA_VERSION
 import dev.gaferneira.notificapp.core.rulesharing.dto.RuleDto
 import dev.gaferneira.notificapp.core.rulesharing.dto.RuleExportDto
+import dev.gaferneira.notificapp.core.rulesharing.dto.WEBHOOK_REDACTED_PLACEHOLDER
+import dev.gaferneira.notificapp.core.rulesharing.dto.WebhookDto
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ConditionCombinator
 import dev.gaferneira.notificapp.domain.model.ExtractionSource
+import dev.gaferneira.notificapp.domain.model.HttpMethod
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.Rule
@@ -22,7 +25,12 @@ import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_REF_KEY
+import dev.gaferneira.notificapp.domain.model.Webhook
+import dev.gaferneira.notificapp.domain.model.WebhookAuth
 import dev.gaferneira.notificapp.domain.model.extractedValueConditions
+import dev.gaferneira.notificapp.domain.model.getWebhookId
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -63,11 +71,115 @@ private fun <T> String.fromWireStringStrict(serializer: KSerializer<T>, label: S
     ?: throw RuleImportFailure.UnknownValue(label, this)
 
 /**
- * Maps a domain [Rule] to its wire representation, ready to be encoded as JSON.
+ * Builds the wire envelope for [rules] and the [webhooks] they reference. Webhooks are redacted
+ * (no auth value, header/query values replaced by a placeholder) and each `send_webhook` action
+ * points at its webhook through a file-local `webhook_ref` instead of the database id. Webhooks no
+ * rule uses are left out; an action whose webhook isn't in [webhooks] simply loses its target.
  */
-fun Rule.toDto(): RuleExportDto = RuleExportDto(
-    schemaVersion = RULE_EXPORT_SCHEMA_VERSION,
-    rule = RuleDto(
+fun exportDto(rules: List<Rule>, webhooks: List<Webhook>): RuleExportDto {
+    val usedIds = rules.flatMap { it.actions }.mapNotNull { it.getWebhookId() }.toSet()
+    val exported = webhooks.filter { it.id in usedIds }.distinctBy { it.id }
+    val refs = exported.withIndex().associate { (index, webhook) -> webhook.id to "webhook-${index + 1}" }
+    return RuleExportDto(
+        schemaVersion = RULE_EXPORT_SCHEMA_VERSION,
+        webhooks = exported.map { it.toDto(refs.getValue(it.id)) },
+        rules = rules.map { it.toDto(refs) },
+    )
+}
+
+/** Envelope for a single in-progress draft: no webhook indirection, the action config is kept as is. */
+internal fun draftDto(rule: Rule): RuleExportDto = RuleExportDto(rules = listOf(rule.toDto(webhookRefs = null)))
+
+private fun Webhook.toDto(ref: String): WebhookDto {
+    val (authType, authHeaderName) = when (val a = auth) {
+        is WebhookAuth.None -> WebhookDto.AUTH_NONE to null
+        is WebhookAuth.ApiKeyHeader -> WebhookDto.AUTH_API_KEY to a.headerName
+        is WebhookAuth.BearerToken -> WebhookDto.AUTH_BEARER to null
+    }
+    return WebhookDto(
+        ref = ref,
+        name = name,
+        url = url,
+        method = method.name,
+        headers = headers.mapValues { WEBHOOK_REDACTED_PLACEHOLDER },
+        queryParams = queryParams.mapValues { WEBHOOK_REDACTED_PLACEHOLDER },
+        authType = authType,
+        authHeaderName = authHeaderName,
+    )
+}
+
+/**
+ * Maps a wire [WebhookDto] to a `needsSetup` [Webhook] with a fresh id and empty credentials.
+ * Throws [RuleImportFailure.InvalidWebhook] / [RuleImportFailure.UnknownValue] for a malformed one.
+ */
+private fun WebhookDto.toDomain(): Webhook {
+    val httpMethod = HttpMethod.entries.firstOrNull { it.name == method.uppercase() }
+        ?: throw RuleImportFailure.UnknownValue("HTTP method", method)
+    val webhook = Webhook(
+        name = name,
+        url = url.trim(),
+        headers = headers,
+        auth = credentiallessAuth(),
+        method = httpMethod,
+        queryParams = queryParams,
+        needsSetup = true,
+    )
+    if (webhook.validate().isNotEmpty()) throw RuleImportFailure.InvalidWebhook(ref)
+    return webhook
+}
+
+/** The auth the webhook needs, with an empty credential: secrets never travel in a shared file. */
+private fun WebhookDto.credentiallessAuth(): WebhookAuth = when (authType) {
+    WebhookDto.AUTH_NONE -> WebhookAuth.None
+    WebhookDto.AUTH_API_KEY -> WebhookAuth.ApiKeyHeader(headerName = authHeaderName?.takeIf { it.isNotBlank() } ?: WebhookAuth.DEFAULT_API_KEY_HEADER_NAME, value = "")
+    WebhookDto.AUTH_BEARER -> WebhookAuth.BearerToken(value = "")
+    else -> throw RuleImportFailure.UnknownValue("webhook auth type", authType)
+}
+
+private fun Rule.toDto(webhookRefs: Map<String, String>?): RuleDto = RuleDto(
+    id = id,
+    name = name,
+    description = description,
+    category = category,
+    isActive = isActive,
+    isDryRun = isDryRun,
+    deleteRawContentAfterExtraction = deleteRawContentAfterExtraction,
+    targetApps = targetApps?.map { it.toDto() },
+    isIncludeMode = isIncludeMode,
+    conditionLogic = conditionLogic.name,
+    conditions = conditions.map { it.toDto() },
+    actions = actions.map { it.toDto(webhookRefs) },
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+/**
+ * Maps a decoded wire envelope back to its domain form, dropping any actions this app version
+ * doesn't recognize. Throws a [RuleImportFailure] if a condition or extraction method is
+ * unrecognized (unlike actions, those can't be meaningfully dropped without changing what the
+ * rule does, so the whole import fails), if a webhook is malformed, or if an action references a
+ * webhook the file doesn't define.
+ */
+fun RuleExportDto.toDomain(requireName: Boolean = true): RuleFileImport {
+    if (rules.isEmpty()) throw RuleImportFailure.InvalidFile()
+    val requirements = webhooks.map { WebhookRequirement(ref = it.ref, webhook = it.toDomain()) }
+    val knownRefs = requirements.map { it.ref }.toSet()
+    return RuleFileImport(rules = rules.map { it.toCheckedDomain(requireName, knownRefs) }, webhooks = requirements)
+}
+
+private fun RuleDto.toCheckedDomain(requireName: Boolean, knownWebhookRefs: Set<String>): RuleImportResult {
+    if (requireName && name.isBlank()) throw RuleImportFailure.MissingName()
+    val result = toDomain()
+    val dangling = result.rule.actions.mapNotNull { it.config[WEBHOOK_REF_KEY] }.firstOrNull { it !in knownWebhookRefs }
+    if (dangling != null) throw RuleImportFailure.DanglingWebhookRef(dangling)
+    return result
+}
+
+private fun RuleDto.toDomain(): RuleImportResult {
+    val mappedActions = actions.map { it to it.toDomainOrNull() }
+    val skippedActions = mappedActions.filter { (_, action) -> action == null }.map { (dto, _) -> dto.type }
+
+    val domainRule = Rule(
         id = id,
         name = name,
         description = description,
@@ -75,41 +187,13 @@ fun Rule.toDto(): RuleExportDto = RuleExportDto(
         isActive = isActive,
         isDryRun = isDryRun,
         deleteRawContentAfterExtraction = deleteRawContentAfterExtraction,
-        targetApps = targetApps?.map { it.toDto() },
+        targetApps = targetApps?.map { it.toDomain() }?.toImmutableList(),
         isIncludeMode = isIncludeMode,
-        conditionLogic = conditionLogic.name,
-        conditions = conditions.map { it.toDto() },
-        actions = actions.map { it.toDto() },
+        conditionLogic = ConditionCombinator.fromStorageValue(conditionLogic),
+        conditions = conditions.map { it.toDomain(depth = 1) }.toImmutableList(),
+        actions = mappedActions.mapNotNull { (_, action) -> action }.toImmutableList(),
         createdAt = createdAt,
         updatedAt = updatedAt,
-    ),
-)
-
-/**
- * Maps a decoded wire envelope back to a domain [Rule], dropping any actions this app version
- * doesn't recognize. Throws [IllegalArgumentException] if a condition or extraction method is
- * unrecognized - unlike actions, those can't be meaningfully dropped without changing what the
- * rule does, so the whole import fails instead.
- */
-fun RuleExportDto.toDomain(): RuleImportResult {
-    val mappedActions = rule.actions.map { it to it.toDomainOrNull() }
-    val skippedActions = mappedActions.filter { (_, action) -> action == null }.map { (dto, _) -> dto.type }
-
-    val domainRule = Rule(
-        id = rule.id,
-        name = rule.name,
-        description = rule.description,
-        category = rule.category,
-        isActive = rule.isActive,
-        isDryRun = rule.isDryRun,
-        deleteRawContentAfterExtraction = rule.deleteRawContentAfterExtraction,
-        targetApps = rule.targetApps?.map { it.toDomain() }?.toImmutableList(),
-        isIncludeMode = rule.isIncludeMode,
-        conditionLogic = ConditionCombinator.fromStorageValue(rule.conditionLogic),
-        conditions = rule.conditions.map { it.toDomain(depth = 1) }.toImmutableList(),
-        actions = mappedActions.mapNotNull { (_, action) -> action }.toImmutableList(),
-        createdAt = rule.createdAt,
-        updatedAt = rule.updatedAt,
     )
     requireImportableExtractedConditions(domainRule)
     return RuleImportResult(rule = domainRule, skippedActions = skippedActions)
@@ -303,15 +387,21 @@ internal fun ExtractionMethodDto.toDomain(): ExtractionMethod = when (this) {
     ExtractionMethodDto.SmartCodeDetection -> ExtractionMethod.SmartCodeDetection
 }
 
-private fun RuleAction.toDto(): ActionDto = ActionDto(
+private fun RuleAction.toDto(webhookRefs: Map<String, String>?): ActionDto = ActionDto(
     id = id,
     type = type.toWireString(ActionType.serializer()),
     isEnabled = isEnabled,
-    config = config,
+    config = if (webhookRefs != null && type == ActionType.SEND_WEBHOOK) config.withWebhookRef(webhookRefs) else config,
     fields = fields.map { it.toDto() },
 )
 
 private fun ActionDto.toDomainOrNull(): RuleAction? {
     val actionType = type.fromWireStringOrNull(ActionType.serializer()) ?: return null
     return RuleAction(id = id, type = actionType, isEnabled = isEnabled, config = config, fields = fields.mapNotNull { it.toDomainOrNull() }.toImmutableList())
+}
+
+/** Swaps the database webhook id for its file-local ref (or drops the target when it isn't exported). */
+private fun Map<String, String>.withWebhookRef(refs: Map<String, String>): Map<String, String> {
+    val ref = this[WEBHOOK_ID_KEY]?.let { refs[it] }
+    return (this - WEBHOOK_ID_KEY) + listOfNotNull(ref?.let { WEBHOOK_REF_KEY to it })
 }

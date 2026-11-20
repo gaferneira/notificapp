@@ -3,9 +3,11 @@ package dev.gaferneira.notificapp.core.notification.action
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
+import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestNotification
+import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -22,7 +24,8 @@ class SendWebhookActionExecutorTest {
 
     private val payloadBuilder: WebhookPayloadBuilder = mockk()
     private val enqueuer: WebhookDeliveryEnqueuer = mockk()
-    private val executor = SendWebhookActionExecutor(payloadBuilder, enqueuer)
+    private val webhookRepository = FakeWebhookRepository(listOf(Webhook(id = "wh-1", name = "Hook", url = "https://example.com/hook")))
+    private val executor = SendWebhookActionExecutor(payloadBuilder, enqueuer, webhookRepository)
 
     @Test
     fun `missing webhook_id yields SKIPPED and never builds a payload or enqueues`() = runTest {
@@ -52,5 +55,20 @@ class SendWebhookActionExecutorTest {
                 any(),
             )
         }
+    }
+
+    @Test
+    fun `a webhook that still needs setup yields SKIPPED and never builds a payload or enqueues`() = runTest {
+        // Given: an imported webhook awaiting its credentials
+        webhookRepository.setWebhooks(listOf(Webhook(id = "wh-1", name = "Hook", url = "https://example.com/hook", needsSetup = true)))
+        val action = createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "wh-1"))
+
+        // When: executing the action
+        val outcome = executor.execute(createTestNotification(), action, emptyMap())
+
+        // Then: it is skipped without sending anything
+        outcome shouldBe ActionOutcome.SKIPPED
+        coVerify(exactly = 0) { payloadBuilder.build(any(), any(), any()) }
+        coVerify(exactly = 0) { enqueuer.enqueue(any(), any()) }
     }
 }

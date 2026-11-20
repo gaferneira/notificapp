@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing an extraction rule.
@@ -30,6 +31,7 @@ import androidx.room.PrimaryKey
         Index(value = ["updated_at"]),
     ],
 )
+@Serializable
 internal data class RuleEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")

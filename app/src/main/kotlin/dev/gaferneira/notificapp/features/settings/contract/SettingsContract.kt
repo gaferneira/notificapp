@@ -55,6 +55,9 @@ object SettingsContract {
         /** User clicked to select/monitor apps */
         data object OnSelectAppsClicked : UiEvent()
 
+        /** User clicked to open backup & restore */
+        data object OnBackupClicked : UiEvent()
+
         /** User clicked to manage webhooks */
         data object OnWebhooksClicked : UiEvent()
 
@@ -92,6 +95,9 @@ object SettingsContract {
     sealed class UiEffect {
         /** Navigate to app selection screen */
         data object NavigateToAppSelection : UiEffect()
+
+        /** Navigate to the backup & restore screen */
+        data object NavigateToBackup : UiEffect()
 
         /** Navigate to the webhook list screen */
         data object NavigateToWebhookList : UiEffect()

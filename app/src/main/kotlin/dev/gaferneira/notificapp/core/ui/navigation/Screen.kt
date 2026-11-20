@@ -111,6 +111,12 @@ sealed class Screen : NavKey {
     data object Onboarding : Screen()
 
     /**
+     * Backup & restore screen - create an encrypted backup or restore one.
+     */
+    @Serializable
+    data object Backup : Screen()
+
+    /**
      * Webhook list screen - view, edit, and delete user-defined webhooks.
      */
     @Serializable

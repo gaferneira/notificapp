@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.gaferneira.notificapp.BuildConfig
 import dev.gaferneira.notificapp.core.data.local.AppDatabase
+import dev.gaferneira.notificapp.core.data.local.dao.BackupDao
 import dev.gaferneira.notificapp.core.data.local.dao.DataBrowserDao
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
@@ -148,4 +149,13 @@ internal object DatabaseModule {
      */
     @Provides
     fun provideSuggestionDismissalDao(database: AppDatabase): SuggestionDismissalDao = database.suggestionDismissalDao()
+
+    /**
+     * Provides the BackupDao.
+     *
+     * @param database AppDatabase instance
+     * @return BackupDao
+     */
+    @Provides
+    fun provideBackupDao(database: AppDatabase): BackupDao = database.backupDao()
 }

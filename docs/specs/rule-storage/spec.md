@@ -64,3 +64,81 @@ The rule-sharing wire format SHALL include the rule's `conditionLogic` field. De
 #### Scenario: Round-trip through export then import preserves the combinator
 - **WHEN** a rule with `conditionLogic = ANY` is exported and the resulting JSON is immediately re-imported
 - **THEN** the re-imported rule has `conditionLogic = ANY`
+
+### Requirement: Sharing format v2 carries rules and their redacted webhooks
+The rule-sharing wire format SHALL be an envelope `{ format: "notificapp-rules", schemaVersion: 2, webhooks: [...], rules: [...] }` holding one or more rules plus the webhooks their `send_webhook` actions use. Each exported webhook SHALL carry a file-local `ref`, and each `send_webhook` action SHALL reference it through `webhook_ref` instead of the database `webhook_id`. Exported webhooks SHALL be redacted: the auth value is never written and every header and query-parameter value is replaced by a placeholder (names are kept). See `docs/rule-format.md`.
+
+#### Scenario: Round trip of several rules sharing a webhook
+- **WHEN** two rules that use the same webhook are encoded together and decoded again
+- **THEN** both rules are returned and the webhook appears once, as a needs-setup requirement
+
+#### Scenario: Secrets never appear in the output
+- **WHEN** a rule using a webhook with a bearer token, a secret header value and a secret query value is encoded
+- **THEN** none of those strings appears anywhere in the encoded JSON
+
+#### Scenario: Dangling webhook reference is rejected
+- **WHEN** an action's `webhook_ref` is not defined in the file's `webhooks`
+- **THEN** decoding fails with a typed dangling-reference failure
+
+#### Scenario: Foreign or newer files are rejected
+- **WHEN** the JSON lacks `format: "notificapp-rules"`, or declares a newer `schemaVersion`
+- **THEN** decoding fails with a wrong-format, respectively unsupported-version, failure
+
+### Requirement: Import resolves webhooks and reports setup needs
+On import, each file webhook SHALL be matched to an existing local webhook with the same URL and HTTP method, which is reused unchanged; otherwise it SHALL be created in the "needs setup" state. Rule actions SHALL be re-pointed at the resolved local webhook ids, imported rules SHALL keep receiving fresh identities and forced dry-run, and the result SHALL report how many used webhooks still need setup.
+
+#### Scenario: Existing webhook is reused
+- **WHEN** a file's webhook has the same URL and method as a local webhook
+- **THEN** no webhook is created and the imported action targets the local one
+
+#### Scenario: Unknown webhook is created as needs-setup
+- **WHEN** a file's webhook matches no local webhook
+- **THEN** a webhook with empty credentials and `needsSetup = true` is created and the success message reports it
+
+### Requirement: Export saves to a file or shares, for one or many rules
+Rule Details SHALL offer "Save to file" (system create-document picker) and "Share" (share sheet) as separate actions, and the Rules list SHALL offer the same two actions for a multi-selection (long press starts selection; tapping toggles; emptying the selection or Back leaves the mode), exporting all selected rules and the webhooks they use into one file. Both paths SHALL write `<sanitized rule name>.notificapp` (`notificapp-rules.notificapp` for several rules) with MIME `application/vnd.notificapp.rules+json`; the file is written off the main thread through an injected IO dispatcher.
+
+#### Scenario: Save to file writes the chosen document
+- **WHEN** the user taps "Save to file" and picks a location
+- **THEN** the encoded rule is written to that URI and a confirmation is shown; cancelling the picker writes nothing
+
+#### Scenario: Multi-select export
+- **WHEN** the user selects several rules and taps Save or Share
+- **THEN** one file containing all of them (and their webhooks) is written and the selection mode ends
+
+### Requirement: Exports that include webhooks need confirmation
+When the file to export includes at least one webhook, the app SHALL show a confirmation dialog listing each webhook (name and URL) and warning that URLs are shared as-is (they can embed tokens) and that auth and header values are never included. Cancelling SHALL abort the export without writing anything.
+
+#### Scenario: Cancelling the webhook warning
+- **WHEN** the user cancels the confirmation
+- **THEN** no file is picked, written or shared
+
+### Requirement: Importing a multi-rule file selects which rules to import
+When a decoded file holds more than one rule, the app SHALL show a selection step listing the rules (all checked by default, with select all) before importing, importing only the checked rules and only the webhooks those rules use. Confirming with nothing checked SHALL do nothing. A single-rule file keeps the preview-and-confirm flow.
+
+#### Scenario: Partial import
+- **WHEN** a three-rule file is opened and one rule is unchecked
+- **THEN** only the two checked rules are saved, and a webhook used only by the unchecked rule is not created
+
+### Requirement: Rules files open from outside the app
+Notificapp SHALL register as a handler for its own file type only: `VIEW` for MIME `application/vnd.notificapp.rules+json` and for names ending in `.notificapp` (content and file schemes, including names with extra dots), and `SEND` for that MIME type. It SHALL NOT register for `application/json`, `text/*`, `application/octet-stream` or `*/*` without that name restriction, so it is never offered for a plain `.json` file. An incoming file's uri (`VIEW` data, `SEND` `EXTRA_STREAM`) SHALL be read off the main thread and fed into the same import flow as the in-app picker (preview, or selection for several rules, forced dry-run), after navigating to the Rules screen. While the user has not finished onboarding the file SHALL NOT be imported and a message SHALL ask to finish setup and open it again. Every opened file is content-sniffed through the envelope `format` field: a file without it fails with the "not a Notificapp rules file" message, and an unreadable or oversized file (over 1 MB) fails with a read error message. The in-app "Import from file" picker SHALL accept any file type (`*/*`) and rely on the same sniffing.
+
+#### Scenario: Open a rules file from a file manager
+- **WHEN** the user opens `weekly.notificapp` with Notificapp after setup
+- **THEN** the Rules screen shows the import preview (or selection) for its rules
+
+#### Scenario: Plain JSON is not offered, and not accepted
+- **WHEN** the user opens a plain `.json` file
+- **THEN** Notificapp is not listed as a handler; and if the same content is picked in-app without the `format` field, the import fails with the wrong-format message
+
+#### Scenario: Opened before onboarding is complete
+- **WHEN** a rules file is opened while onboarding is unfinished
+- **THEN** nothing is imported and a message asks the user to finish setup and open the file again
+
+### Requirement: Duplicate rule
+Rule Details SHALL offer "Duplicate", which saves a same-device copy named "<name> (copy)" with fresh IDs for the rule and all nested conditions/fields/actions, keeping the original's active and dry-run state and its `webhook_id` references, and then opens the copy.
+
+#### Scenario: Duplicating a live rule
+- **WHEN** a live rule is duplicated
+- **THEN** the copy is live too, uses the same webhook, and shares no ID with the original
+

@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Room entity representing a single action within a rule.
@@ -30,6 +31,7 @@ import androidx.room.PrimaryKey
         Index(value = ["rule_id"]), // For querying actions by rule
     ],
 )
+@Serializable
 internal data class RuleActionEntity(
     @PrimaryKey
     @ColumnInfo(name = "id")

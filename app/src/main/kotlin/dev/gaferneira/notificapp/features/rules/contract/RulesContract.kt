@@ -1,8 +1,11 @@
 package dev.gaferneira.notificapp.features.rules.contract
 
+import dev.gaferneira.notificapp.core.rulesharing.PendingRuleExport
+import dev.gaferneira.notificapp.core.rulesharing.WebhookRequirement
 import dev.gaferneira.notificapp.core.ui.Resource
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.Rule
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_REF_KEY
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -19,13 +22,45 @@ data class RulesUiState(
     val allRules: ImmutableList<Rule> = persistentListOf(),
     val searchQuery: String = "",
     val filter: RuleFilter = RuleFilter(),
-    /** A successfully decoded, not-yet-saved imported rule awaiting user confirmation */
-    val importPreview: Rule? = null,
-    /** Wire names of actions dropped from [importPreview] because this app version doesn't recognize them */
+    /** A successfully decoded, not-yet-saved import (rules with fresh identities + the webhooks they need) awaiting user confirmation */
+    val pendingImport: PendingRuleImport? = null,
+    /** Wire names of actions dropped from the pending import because this app version doesn't recognize them */
     val importSkippedActions: List<String> = emptyList(),
     /** Message to show when decoding an imported rule fails */
     val importError: UiText? = null,
-)
+    /** True while the list is in multi-select mode (started with a long press) */
+    val isSelecting: Boolean = false,
+    /** IDs of the rules selected for export; only meaningful while [isSelecting] */
+    val selectedRuleIds: Set<String> = emptySet(),
+    /** Export waiting for the user to confirm that its webhooks (URLs) are included; null when none */
+    val pendingExport: PendingRuleExport? = null,
+) {
+    /** The rule shown in the import confirmation dialog: the first one of the pending import. */
+    val importPreview: Rule? get() = pendingImport?.rules?.firstOrNull()
+}
+
+/**
+ * Decoded import awaiting confirmation: [rules] are ready to save once [webhooks] are resolved against
+ * local ones. A file with several rules goes through a selection step; [selectedRuleIds] (all by default)
+ * says which of them will be imported.
+ */
+data class PendingRuleImport(
+    val rules: List<Rule>,
+    val webhooks: List<WebhookRequirement>,
+    val selectedRuleIds: Set<String> = rules.map { it.id }.toSet(),
+) {
+    /** More than one rule: the user picks which ones to import. */
+    val needsSelection: Boolean get() = rules.size > 1
+
+    val selectedRules: List<Rule> get() = rules.filter { it.id in selectedRuleIds }
+
+    /** Only the webhooks the selected rules actually use. */
+    val selectedWebhooks: List<WebhookRequirement>
+        get() {
+            val refs = selectedRules.flatMap { rule -> rule.actions.mapNotNull { it.config[WEBHOOK_REF_KEY] } }.toSet()
+            return webhooks.filter { it.ref in refs }
+        }
+}
 
 /**
  * UI Events for RulesScreen.
@@ -35,6 +70,27 @@ sealed interface RulesEvent {
     data object Refresh : RulesEvent
     data class OnRuleClick(val ruleId: String) : RulesEvent
     data class OnRuleToggleActive(val ruleId: String) : RulesEvent
+
+    /** Long press on a rule: starts multi-select with it selected (or toggles it when already selecting). */
+    data class OnRuleLongClick(val ruleId: String) : RulesEvent
+
+    /** Leaves multi-select mode, dropping the selection. */
+    data object OnSelectionCleared : RulesEvent
+
+    /** Exports the selected rules to a user-chosen file. */
+    data object OnSaveSelectedClicked : RulesEvent
+
+    /** Exports the selected rules through the share sheet. */
+    data object OnShareSelectedClicked : RulesEvent
+
+    /** The file picker returned; [uri] is null when the user cancelled it. */
+    data class OnSaveLocationChosen(val uri: String?) : RulesEvent
+
+    /** User confirmed the webhook warning of the pending export. */
+    data object OnExportConfirmed : RulesEvent
+
+    /** User cancelled the webhook warning: nothing is exported. */
+    data object OnExportCancelled : RulesEvent
     data object OnAddRuleClick : RulesEvent
     data class OnSearchQueryChange(val query: String) : RulesEvent
     data class OnFilterChange(val filter: RuleFilter) : RulesEvent
@@ -48,6 +104,13 @@ sealed interface RulesEvent {
      */
     data object OnClearFilters : RulesEvent
     data class OnRuleTextReceived(val text: String) : RulesEvent
+
+    /** A document was chosen to import: from the in-app picker or opened from outside the app. It is read off the main thread. */
+    data class OnRuleFileChosen(val uri: String) : RulesEvent
+    data class OnImportRuleToggled(val ruleId: String) : RulesEvent
+
+    /** Checks or unchecks every rule of the multi-rule import selection. */
+    data class OnImportSelectAllChanged(val selectAll: Boolean) : RulesEvent
     data object OnImportConfirmed : RulesEvent
     data object OnImportCancelled : RulesEvent
     data object OnDismissImportError : RulesEvent
@@ -61,6 +124,12 @@ sealed interface RulesEffect {
     data class NavigateToRuleEditor(val ruleId: String? = null) : RulesEffect
     data class ShowError(val message: UiText) : RulesEffect
     data class ShowSuccess(val message: UiText) : RulesEffect
+
+    /** Open the system file picker (create document) proposing [fileName]; answered by [RulesEvent.OnSaveLocationChosen] */
+    data class LaunchSaveFile(val fileName: String) : RulesEffect
+
+    /** Open the system share sheet for the already written file at [uri] */
+    data class ShareFile(val uri: String) : RulesEffect
 }
 
 /**

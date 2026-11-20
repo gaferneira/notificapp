@@ -7,6 +7,12 @@ import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.RuleField.FieldType
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_PAYLOAD_MODE_KEY
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_REF_KEY
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_SELECTED_FIELDS_KEY
+import dev.gaferneira.notificapp.domain.model.Webhook
+import dev.gaferneira.notificapp.domain.model.WebhookAuth
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestDayOfWeekCondition
@@ -14,12 +20,14 @@ import dev.gaferneira.notificapp.testutil.createTestField
 import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.createTestTimeRangeCondition
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
 import java.time.LocalTime
 
 /**
- * Locks the rule export wire format to a checked-in golden file. Any change to
+ * Locks the rules export wire format (v2) to a checked-in golden file. Any change to
  * [RuleJsonCodec.encode]'s output - a rename, a default change, a new required field - fails this
  * test instead of silently breaking every rule file already exported by users.
  *
@@ -28,7 +36,7 @@ import java.time.LocalTime
  */
 class RuleJsonCodecGoldenFileTest {
 
-    private val goldenFileResourceV1 = "/rule-export-v1.json"
+    private val goldenFileResource = "/rule-export-v2.json"
 
     private val fixtureFields = listOf(
         createTestField(id = "field-anchors", name = "Between Anchors", fieldType = FieldType.STRING, method = ExtractionMethod.TextBetweenAnchors(startAnchor = "Total: ", endAnchor = " kr")),
@@ -86,6 +94,28 @@ class RuleJsonCodecGoldenFileTest {
         updatedAt = 1_751_500_000_000L,
     )
 
+    private val fixtureWebhook = Webhook(
+        id = "wh-db-id",
+        name = "Ops hook",
+        url = "https://hooks.example.com/notify",
+        headers = mapOf("X-Env" to "header-secret"),
+        auth = WebhookAuth.BearerToken("bearer-secret"),
+        queryParams = mapOf("key" to "query-secret"),
+        createdAt = 1_751_500_000_000L,
+    )
+
+    private val fixtureWebhookAction = createTestAction(
+        id = "action-webhook",
+        type = ActionType.SEND_WEBHOOK,
+        config = mapOf(
+            WEBHOOK_ID_KEY to "wh-db-id",
+            WEBHOOK_PAYLOAD_MODE_KEY to "fields",
+            WEBHOOK_SELECTED_FIELDS_KEY to "title,content",
+        ),
+    )
+
+    private val fixtureRuleWithWebhook = fixtureRule.copy(actions = (fixtureRule.actions + fixtureWebhookAction).toImmutableList())
+
     private fun readResource(name: String): String = checkNotNull(javaClass.getResource(name)) {
         "Golden file resource not found: $name"
     }.readText()
@@ -93,21 +123,37 @@ class RuleJsonCodecGoldenFileTest {
     @Test
     fun `encoding the fixture rule matches the checked-in golden file`() {
         // When: encoding the fixture rule
-        val encoded = RuleJsonCodec.encode(fixtureRule)
+        val encoded = RuleJsonCodec.encode(listOf(fixtureRuleWithWebhook), listOf(fixtureWebhook))
 
         // Then: it matches the golden file byte-for-byte
-        encoded shouldBe readResource(goldenFileResourceV1)
+        encoded shouldBe readResource(goldenFileResource)
     }
 
     @Test
     fun `decoding the golden file round-trips back to the fixture rule`() {
         // When: decoding the golden file
-        val decoded = RuleJsonCodec.decode(readResource(goldenFileResourceV1))
+        val decoded = RuleJsonCodec.decode(readResource(goldenFileResource))
 
-        // Then: it reconstructs the fixture rule exactly, with no actions skipped
+        // Then: it reconstructs the fixture rule, its webhook action now pointing at the file-local ref
         decoded.isSuccess shouldBe true
-        val result = decoded.getOrThrow()
+        val file = decoded.getOrThrow()
+        val result = file.single()
         result.skippedActions shouldBe emptyList()
-        result.rule shouldBe fixtureRule
+        val expectedWebhookAction = fixtureWebhookAction.copy(
+            config = mapOf(
+                WEBHOOK_PAYLOAD_MODE_KEY to "fields",
+                WEBHOOK_SELECTED_FIELDS_KEY to "title,content",
+                WEBHOOK_REF_KEY to "webhook-1",
+            ),
+        )
+        result.rule shouldBe fixtureRule.copy(actions = (fixtureRule.actions + expectedWebhookAction).toImmutableList())
+        file.webhooks.single().ref shouldBe "webhook-1"
+    }
+
+    @Test
+    fun `the golden file contains none of the webhook secrets`() {
+        listOf("header-secret", "bearer-secret", "query-secret").forEach { secret ->
+            readResource(goldenFileResource) shouldNotContain secret
+        }
     }
 }

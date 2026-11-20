@@ -1,6 +1,9 @@
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [
+  {
     "id": "template-package-delivery-tracker",
     "name": "Package delivery tracker",
     "description": "Catches delivery notifications and pulls out the tracking number, the expected date and whether the package has arrived, so every package ends up in one searchable place. Select your carrier apps in the next step.",
@@ -40,4 +43,5 @@
     "createdAt": 0,
     "updatedAt": 0
   }
+  ]
 }

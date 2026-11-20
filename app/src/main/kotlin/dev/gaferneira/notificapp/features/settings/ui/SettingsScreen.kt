@@ -80,6 +80,8 @@ fun SettingsScreen(
         when (effect) {
             is UiEffect.NavigateToAppSelection ->
                 navigateTo(Routes.appSelection(isInitialSetup = false), null)
+            is UiEffect.NavigateToBackup ->
+                navigateTo(Routes.backup(), null)
             is UiEffect.NavigateToWebhookList ->
                 navigateTo(Routes.webhookList(), null)
             is UiEffect.OpenBatteryOptimizationSettings ->

@@ -1,6 +1,9 @@
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [
+  {
     "id": "template-bill-due-today",
     "name": "Bills due today",
     "description": "Reads out bill reminders whose due date is today, and keeps the amount and due date of every bill reminder. Pick your billing apps in the next step.",
@@ -37,4 +40,5 @@
     "createdAt": 0,
     "updatedAt": 0
   }
+  ]
 }

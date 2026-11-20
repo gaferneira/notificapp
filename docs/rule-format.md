@@ -1,8 +1,8 @@
 # Rule Export Format
 
-Notificapp rules can be exported to a JSON file (or clipboard text) and imported back — by you, on another device, or by anyone using a rule you shared. This document specifies that format.
+Notificapp rules (one or many, together with the webhooks they use) can be exported to a JSON file (or clipboard text) and imported back — by you, on another device, or by anyone using a rule you shared. This document specifies that format.
 
-This format is a **wire format only** — the source of truth is the normalized Room tables (`rules`, `rule_conditions`, `rule_fields`, `rule_actions`, `rule_target_apps`). The DTOs in `core/rulesharing/dto/` (not the domain models) are the canonical definition of this format: every field carries an explicit `@SerialName`, so a domain-model rename never changes exported JSON. `core/rulesharing/RuleWireMapper.kt` maps between the two; `core/rulesharing/RuleJsonCodec.kt` encodes/decodes. A golden-file test (`app/src/test/resources/rule-export-v1.json`) locks this exact shape — any change to it that isn't a deliberate `schemaVersion` bump is normally a test failure, not a silent break for every rule file already exported by users. The move of `fields` from the rule level onto the `save_data` action (below) is an exception made while the app has no real users yet: it's a deliberate breaking change to the shape without a version bump, and no back-compat decoding for the old shape exists — see "No back-compat" below.
+This format is a **wire format only** — the source of truth is the normalized Room tables (`rules`, `rule_conditions`, `rule_fields`, `rule_actions`, `rule_target_apps`). The DTOs in `core/rulesharing/dto/` (not the domain models) are the canonical definition of this format: every field carries an explicit `@SerialName`, so a domain-model rename never changes exported JSON. `core/rulesharing/RuleWireMapper.kt` maps between the two; `core/rulesharing/RuleJsonCodec.kt` encodes/decodes. A golden-file test (`app/src/test/resources/rule-export-v2.json`) locks this exact shape — any change to it that isn't a deliberate `schemaVersion` bump is normally a test failure, not a silent break for every rule file already exported by users. The move of `fields` from the rule level onto the `save_data` action (below) is an exception made while the app has no real users yet: it's a deliberate breaking change to the shape without a version bump, and no back-compat decoding for the old shape exists — see "No back-compat" below.
 
 ## Envelope
 
@@ -10,15 +10,29 @@ Every exported file is a single JSON object:
 
 ```json
 {
-  "schemaVersion": 1,
-  "rule": { ... }
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [ { ... } ],
+  "rules": [ { ... } ]
 }
 ```
 
-- `schemaVersion` — an integer, currently `1`. A future breaking change to the `rule` shape should bump this; `RuleJsonCodec.decode` rejects any `schemaVersion` newer than the app understands with a clear error, rather than silently misinterpreting it.
-- `rule` — the exported rule, matching the `Rule` domain model (`domain/model/Rule.kt`) field-for-field.
+- `format` — the constant `"notificapp-rules"`. Importers sniff it (a file picker or share target can't rely on extension or MIME type): a missing or different value fails the import with a "not a Notificapp rules file" error, before anything else is parsed.
+- `schemaVersion` — an integer, currently `2`. A future breaking change should bump this; `RuleJsonCodec.decode` rejects any `schemaVersion` newer than the app understands with a clear error, rather than silently misinterpreting it. Version 1 (one `rule` object, no webhooks) is not supported: it never shipped in a release.
+- `webhooks` — the redacted webhooks used by the rules' `send_webhook` actions (see "`webhooks[]`" below). May be empty.
+- `rules` — one or more exported rules, each matching the `Rule` domain model (`domain/model/Rule.kt`) field-for-field. An empty array is rejected.
 
-## `rule` object
+## File type
+
+| | |
+|---|---|
+| Extension | `.notificapp` |
+| MIME type | `application/vnd.notificapp.rules+json` |
+| Content | the JSON envelope above (UTF-8), at most 1 MB |
+
+Save and Share both write `<name>.notificapp` with that MIME type. Notificapp opens such files from file managers, Drive, mail attachments and share targets (`VIEW`/`SEND` intent filters on the MIME type and on the `.notificapp` name). It deliberately does **not** register for `application/json`, `text/*` or generic binary types, so it is never offered for ordinary `.json` files. Because providers sometimes strip extensions or report generic types, every opened or picked file (the in-app picker accepts `*/*`) is content-sniffed with the `format` field described below. Encrypted app backups (a separate feature, see `docs/specs/backup/spec.md`) use `.notificapp-backup` / `application/vnd.notificapp.backup`.
+
+## `rules[]` — a rule object
 
 | Field                     | Type                                     | Notes                                                                                                                                                                                                                                                                                                                                                                    |
 |---------------------------|------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -35,6 +49,29 @@ Every exported file is a single JSON object:
 | `conditions`              | array of condition objects               | See below. IDs are regenerated on import.                                                                                                                                                                                                                                                                                                                                |
 | `actions`                 | array of action objects                  | See below. IDs are regenerated on import. Extraction fields are nested under the `save_data` action (see below) - there is no rule-level `fields` array.                                                                                                                                                                                                                 |
 | `createdAt` / `updatedAt` | number (epoch ms)                        | Ignored on import — reset to the import time.                                                                                                                                                                                                                                                                                                                            |
+
+## `webhooks[]` — redacted webhooks
+
+```json
+{
+  "ref": "webhook-1",
+  "name": "Ops hook",
+  "url": "https://hooks.example.com/notify",
+  "method": "POST",
+  "headers": { "X-Env": "<REDACTED>" },
+  "queryParams": { "key": "<REDACTED>" },
+  "authType": "bearer",
+  "authHeaderName": null
+}
+```
+
+Webhooks are exported **without secrets**: the auth value is never written, and every header and query-parameter *value* is replaced by the placeholder `<REDACTED>` (names are kept, so the importer knows what to fill in). `authType` is `none`, `api_key` or `bearer`; `authHeaderName` is the API-key header name. Only webhooks actually used by an exported rule are included.
+
+`ref` is a file-local identifier (`webhook-1`, `webhook-2`, ...) unrelated to the database id. A `send_webhook` action points at its webhook with the config entry `"webhook_ref": "<ref>"` instead of `webhook_id`. If the exporter could not load a rule's webhook, the action is exported without a target and does nothing.
+
+**Import.** Decoding fails with a typed error when an action's `webhook_ref` is not defined in `webhooks` (dangling ref), or when a webhook has a blank name, a non-http(s) URL or an unknown `method`/`authType`. Resolution against local data (`core/rulesharing/RuleImportResolver`) then maps each ref: an existing local webhook with the same **URL and method** is reused untouched; otherwise the webhook is created in the **needs setup** state (empty credentials, placeholder header/query values). A needs-setup webhook never delivers: `SendWebhookActionExecutor` skips the action (`SKIPPED`, logged) until the user opens the webhook, enters the credentials and saves it. The import result reports how many webhooks still need setup.
+
+Note: the URL itself is exported as-is (it is needed to find an existing webhook to reuse). A webhook whose URL embeds a secret (e.g. a token in the path) therefore shares that part.
 
 ## `conditions[]` — `RuleCondition`
 
@@ -143,8 +180,10 @@ A rule that extracts a payment amount from bank notifications and saves it, expo
 
 ```json
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [{
     "id": "b3f1e2b0-6c7b-4b8e-9b0a-000000000000",
     "name": "Bank payment received",
     "description": null,
@@ -179,15 +218,16 @@ A rule that extracts a payment amount from bank notifications and saves it, expo
     ],
     "createdAt": 1751500000000,
     "updatedAt": 1751500000000
-  }
+  }]
 }
 ```
 
 ## Import safety
 
-Three rules apply on every import, regardless of what the source file contains:
+These rules apply on every import, regardless of what the source file contains:
 
 1. **Fresh identity** — the rule and every nested condition/action (and its fields) get a newly generated ID. Importing the same file twice creates two independent rules, never a collision.
 2. **Dry-run by default** — `isDryRun` is always forced to `true`. You get to see what an imported rule would have matched and extracted before it can dismiss, snooze, alert, or otherwise act on a real notification.
 3. **Schema version check** — if `schemaVersion` is newer than this app version understands, import is rejected with an explicit error rather than guessing at an unfamiliar shape. This does **not** protect against the pre-`save_data`-nesting shape (see "No back-compat" above) since that change didn't bump the version.
-4. **Unrecognized actions are skipped, not fatal** — see the `actions[]` section above. Everything else in the rule (conditions, remaining actions and their fields) still imports.
+4. **Webhooks arrive without credentials** — reused by URL+method or created as "needs setup" and inactive until configured (see `webhooks[]`).
+5. **Unrecognized actions are skipped, not fatal** — see the `actions[]` section above. Everything else in the rule (conditions, remaining actions and their fields) still imports.

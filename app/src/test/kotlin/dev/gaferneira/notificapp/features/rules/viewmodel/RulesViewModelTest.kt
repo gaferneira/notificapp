@@ -2,12 +2,20 @@ package dev.gaferneira.notificapp.features.rules.viewmodel
 
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.rulesharing.ExportedWebhook
+import dev.gaferneira.notificapp.core.rulesharing.ExternalRuleFileInbox
+import dev.gaferneira.notificapp.core.rulesharing.RuleExportAction
+import dev.gaferneira.notificapp.core.rulesharing.RuleExporter
 import dev.gaferneira.notificapp.core.rulesharing.RuleImportFailure
+import dev.gaferneira.notificapp.core.rulesharing.RuleImportResolver
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec
 import dev.gaferneira.notificapp.core.ui.Resource
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
+import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
+import dev.gaferneira.notificapp.domain.model.Webhook
+import dev.gaferneira.notificapp.domain.model.WebhookAuth
 import dev.gaferneira.notificapp.domain.model.preferences.RulesFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.RulesSort
 import dev.gaferneira.notificapp.domain.model.preferences.RulesStatusFilter
@@ -19,8 +27,10 @@ import dev.gaferneira.notificapp.features.rules.contract.RulesEffect
 import dev.gaferneira.notificapp.features.rules.contract.RulesEvent
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestRule
+import dev.gaferneira.notificapp.testutil.fakes.FakeRuleFileStore
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookRepository
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -47,6 +57,9 @@ class RulesViewModelTest {
 
     private lateinit var ruleRepository: FakeRuleRepository
     private lateinit var preferences: FakeUserPreferencesRepository
+    private lateinit var webhookRepository: FakeWebhookRepository
+    private lateinit var fileStore: FakeRuleFileStore
+    private lateinit var inbox: ExternalRuleFileInbox
     private lateinit var viewModel: RulesViewModel
 
     @BeforeEach
@@ -54,7 +67,10 @@ class RulesViewModelTest {
         Dispatchers.setMain(testDispatcher)
         ruleRepository = FakeRuleRepository()
         preferences = FakeUserPreferencesRepository()
-        viewModel = RulesViewModel(ruleRepository, preferences)
+        webhookRepository = FakeWebhookRepository()
+        fileStore = FakeRuleFileStore()
+        inbox = ExternalRuleFileInbox()
+        viewModel = RulesViewModel(ruleRepository, preferences, RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
         testDispatcher.scheduler.advanceUntilIdle()
     }
 
@@ -152,7 +168,7 @@ class RulesViewModelTest {
         fun `a rule exported from a newer schema version sets a localized import error`() {
             // Given: an envelope from a future schema version
             val json = RuleJsonCodec.encode(createTestRule(name = "Bank payment"))
-                .replace("\"schemaVersion\": 1", "\"schemaVersion\": 999")
+                .replace("\"schemaVersion\": 2", "\"schemaVersion\": 999")
 
             // When: the text is received
             viewModel.onEvent(RulesEvent.OnRuleTextReceived(json))
@@ -191,6 +207,57 @@ class RulesViewModelTest {
             ruleRepository.currentRules().single().name shouldBe "Bank payment"
         }
 
+        private fun webhookRule() = createTestRule(
+            id = "rule-1",
+            name = "Hook rule",
+            actions = listOf(createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "src-wh"))),
+        )
+
+        private val sourceWebhook = Webhook(id = "src-wh", name = "Hook", url = "https://example.com/hook", auth = WebhookAuth.BearerToken("secret"))
+
+        @Test
+        fun `confirming an import with a webhook creates it as needs-setup and links the rule to it`() = runTest(testDispatcher) {
+            // Given: a received file whose rule uses a webhook this device doesn't have
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived(RuleJsonCodec.encode(listOf(webhookRule()), listOf(sourceWebhook))))
+
+            viewModel.effect.test {
+                // When: confirming
+                viewModel.onEvent(RulesEvent.OnImportConfirmed)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                // Then: a needs-setup webhook exists, the saved rule points at it, and the result reports it
+                val created = webhookRepository.currentWebhooks().single()
+                created.needsSetup shouldBe true
+                created.auth shouldBe WebhookAuth.BearerToken("")
+                ruleRepository.currentRules().single().actions.single().config[WEBHOOK_ID_KEY] shouldBe created.id
+                awaitItem().shouldBeInstanceOf<RulesEffect.ShowSuccess>().message
+                    .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_imported_webhooks_need_setup
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `a file with a missing format is rejected with a wrong-format error`() {
+            // When: receiving JSON that is not a Notificapp rules file
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived("""{"schemaVersion": 2, "rules": []}"""))
+
+            // Then
+            viewModel.uiState.value.importPreview shouldBe null
+            viewModel.uiState.value.importError.shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_wrong_format
+        }
+
+        @Test
+        fun `a file with a dangling webhook ref is rejected`() {
+            // Given: a file whose action references a webhook the file doesn't define
+            val json = RuleJsonCodec.encode(listOf(webhookRule()), listOf(sourceWebhook)).replace("\"ref\": \"webhook-1\"", "\"ref\": \"other\"")
+
+            // When
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived(json))
+
+            // Then
+            viewModel.uiState.value.importError.shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_import_error_webhook
+        }
+
         @Test
         fun `cancelling import clears the preview without saving`() {
             // Given: a decoded import preview
@@ -216,6 +283,316 @@ class RulesViewModelTest {
 
             // Then: it clears
             viewModel.uiState.value.importError shouldBe null
+        }
+    }
+
+    @Nested
+    inner class ImportFromFileTests {
+
+        @Test
+        fun `a chosen file with a valid rule opens the import preview`() = runTest(testDispatcher) {
+            // Given: a readable document holding a rules file
+            fileStore.documents["content://doc/1"] = RuleJsonCodec.encode(createTestRule(name = "Shared"))
+
+            // When: it is chosen (picker) or opened from outside the app
+            viewModel.onEvent(RulesEvent.OnRuleFileChosen("content://doc/1"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            // Then: same preview as the clipboard import, nothing saved yet
+            viewModel.uiState.value.importPreview?.name shouldBe "Shared"
+            viewModel.uiState.value.importError shouldBe null
+            ruleRepository.currentRules() shouldBe emptyList()
+        }
+
+        @Test
+        fun `a chosen file that is not a Notificapp file shows the wrong format error`() = runTest(testDispatcher) {
+            // Given: valid JSON without the envelope format field (e.g. a plain .json file)
+            fileStore.documents["content://doc/2"] = """{"schemaVersion": 2, "rules": []}"""
+
+            viewModel.onEvent(RulesEvent.OnRuleFileChosen("content://doc/2"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.importError shouldBe UiText.StringResource(R.string.rules_import_error_wrong_format)
+            viewModel.uiState.value.pendingImport shouldBe null
+        }
+
+        @Test
+        fun `a chosen file that cannot be read shows the read error`() = runTest(testDispatcher) {
+            // Given: a uri the store can't open
+            viewModel.onEvent(RulesEvent.OnRuleFileChosen("content://doc/missing"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.importError shouldBe UiText.StringResource(R.string.rules_import_error_read)
+            viewModel.uiState.value.pendingImport shouldBe null
+        }
+
+        @Test
+        fun `a uri posted to the inbox is exposed for the screen to forward`() = runTest(testDispatcher) {
+            viewModel.externalRuleFileUris.test {
+                inbox.offer("content://doc/3")
+                awaitItem() shouldBe "content://doc/3"
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Nested
+    inner class ImportSelectionTests {
+
+        private val hookA = Webhook(id = "wh-a", name = "A", url = "https://example.com/a")
+        private val hookB = Webhook(id = "wh-b", name = "B", url = "https://example.com/b")
+
+        private fun hookRule(id: String, name: String, webhookId: String) = createTestRule(
+            id = id,
+            name = name,
+            actions = listOf(createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to webhookId))),
+        )
+
+        private fun receiveThreeRules() {
+            val rules = listOf(hookRule("r1", "One", "wh-a"), hookRule("r2", "Two", "wh-b"), createTestRule(id = "r3", name = "Three"))
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived(RuleJsonCodec.encode(rules, listOf(hookA, hookB))))
+        }
+
+        private fun pendingIdOf(name: String) = viewModel.uiState.value.pendingImport!!.rules.first { it.name == name }.id
+
+        @Test
+        fun `a file with several rules needs a selection step with every rule checked`() {
+            receiveThreeRules()
+
+            val pending = viewModel.uiState.value.pendingImport.shouldNotBeNull()
+            pending.needsSelection shouldBe true
+            pending.selectedRuleIds shouldBe pending.rules.map { it.id }.toSet()
+        }
+
+        @Test
+        fun `a single-rule file keeps the plain preview flow`() {
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived(RuleJsonCodec.encode(createTestRule(name = "Solo"))))
+
+            viewModel.uiState.value.pendingImport.shouldNotBeNull().needsSelection shouldBe false
+        }
+
+        @Test
+        fun `toggling a rule unchecks it and toggling again checks it back`() {
+            receiveThreeRules()
+            val id = pendingIdOf("Two")
+
+            viewModel.onEvent(RulesEvent.OnImportRuleToggled(id))
+            (id in viewModel.uiState.value.pendingImport!!.selectedRuleIds) shouldBe false
+
+            viewModel.onEvent(RulesEvent.OnImportRuleToggled(id))
+            (id in viewModel.uiState.value.pendingImport!!.selectedRuleIds) shouldBe true
+        }
+
+        @Test
+        fun `select all unchecks everything when set to false and re-checks when true`() {
+            receiveThreeRules()
+
+            viewModel.onEvent(RulesEvent.OnImportSelectAllChanged(false))
+            viewModel.uiState.value.pendingImport!!.selectedRuleIds shouldBe emptySet()
+
+            viewModel.onEvent(RulesEvent.OnImportSelectAllChanged(true))
+            viewModel.uiState.value.pendingImport!!.selectedRuleIds.size shouldBe 3
+        }
+
+        @Test
+        fun `confirming imports only the selected rules and only the webhooks they use`() = runTest(testDispatcher) {
+            receiveThreeRules()
+            viewModel.onEvent(RulesEvent.OnImportRuleToggled(pendingIdOf("Two")))
+            viewModel.onEvent(RulesEvent.OnImportRuleToggled(pendingIdOf("Three")))
+            viewModel.uiState.value.pendingImport!!.selectedWebhooks.map { it.webhook.url } shouldBe listOf("https://example.com/a")
+
+            viewModel.onEvent(RulesEvent.OnImportConfirmed)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            ruleRepository.currentRules().map { it.name } shouldBe listOf("One")
+            webhookRepository.currentWebhooks().map { it.url } shouldBe listOf("https://example.com/a")
+        }
+
+        @Test
+        fun `confirming with nothing selected does nothing and keeps the selection step open`() = runTest(testDispatcher) {
+            receiveThreeRules()
+            viewModel.onEvent(RulesEvent.OnImportSelectAllChanged(false))
+
+            viewModel.onEvent(RulesEvent.OnImportConfirmed)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.pendingImport.shouldNotBeNull()
+            ruleRepository.currentRules() shouldBe emptyList()
+        }
+    }
+
+    @Nested
+    inner class MultiSelectAndExportTests {
+
+        private val hook = Webhook(id = "wh-1", name = "Hook", url = "https://example.com/hook", auth = WebhookAuth.BearerToken("secret"))
+        private val plain = createTestRule(id = "r1", name = "Plain rule")
+        private val withHook = createTestRule(
+            id = "r2",
+            name = "Hook rule",
+            actions = listOf(createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "wh-1"))),
+        )
+
+        @BeforeEach
+        fun seed() {
+            webhookRepository.setWebhooks(listOf(hook))
+            ruleRepository.setRules(listOf(plain, withHook))
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+
+        private fun select(vararg ids: String) {
+            ids.forEach { viewModel.onEvent(RulesEvent.OnRuleLongClick(it)) }
+        }
+
+        @Test
+        fun `long press starts selection with that rule selected`() {
+            select("r1")
+
+            val state = viewModel.uiState.value
+            state.isSelecting shouldBe true
+            state.selectedRuleIds shouldBe setOf("r1")
+        }
+
+        @Test
+        fun `tapping while selecting toggles instead of navigating, and emptying the selection exits the mode`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1")
+
+                viewModel.onEvent(RulesEvent.OnRuleClick("r2"))
+                viewModel.uiState.value.selectedRuleIds shouldBe setOf("r1", "r2")
+
+                viewModel.onEvent(RulesEvent.OnRuleClick("r1"))
+                viewModel.onEvent(RulesEvent.OnRuleClick("r2"))
+                viewModel.uiState.value.isSelecting shouldBe false
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `clearing the selection exits the mode`() {
+            select("r1", "r2")
+
+            viewModel.onEvent(RulesEvent.OnSelectionCleared)
+
+            viewModel.uiState.value.isSelecting shouldBe false
+            viewModel.uiState.value.selectedRuleIds shouldBe emptySet()
+        }
+
+        @Test
+        fun `saving selected rules without webhooks opens the picker with the multi-rule file name`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1")
+                viewModel.onEvent(RulesEvent.OnSaveSelectedClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe RulesEffect.LaunchSaveFile("Plain_rule.notificapp")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `the chosen location receives one file with all selected rules and the selection is cleared`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1", "r2")
+                viewModel.onEvent(RulesEvent.OnSaveSelectedClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                // With a webhook in the selection the user has to confirm first
+                viewModel.onEvent(RulesEvent.OnExportConfirmed)
+                testDispatcher.scheduler.advanceUntilIdle()
+                awaitItem() shouldBe RulesEffect.LaunchSaveFile("notificapp-rules.notificapp")
+
+                viewModel.onEvent(RulesEvent.OnSaveLocationChosen("content://docs/1"))
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                val decoded = RuleJsonCodec.decode(fileStore.saved.getValue("content://docs/1")).getOrThrow()
+                decoded.rules.map { it.rule.name }.toSet() shouldBe setOf("Plain rule", "Hook rule")
+                decoded.webhooks.size shouldBe 1
+                awaitItem().shouldBeInstanceOf<RulesEffect.ShowSuccess>().message
+                    .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_export_saved
+                viewModel.uiState.value.isSelecting shouldBe false
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `cancelling the picker keeps the selection and writes nothing`() = runTest(testDispatcher) {
+            select("r1")
+            viewModel.onEvent(RulesEvent.OnSaveSelectedClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(RulesEvent.OnSaveLocationChosen(null))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            fileStore.saved shouldBe emptyMap()
+            viewModel.uiState.value.selectedRuleIds shouldBe setOf("r1")
+        }
+
+        @Test
+        fun `a failing write reports an error and keeps the selection`() = runTest(testDispatcher) {
+            select("r1")
+            viewModel.effect.test {
+                viewModel.onEvent(RulesEvent.OnSaveSelectedClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                awaitItem().shouldBeInstanceOf<RulesEffect.LaunchSaveFile>()
+                fileStore.fail = true
+
+                viewModel.onEvent(RulesEvent.OnSaveLocationChosen("content://docs/1"))
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem().shouldBeInstanceOf<RulesEffect.ShowError>().message
+                    .shouldBeInstanceOf<UiText.StringResource>().id shouldBe R.string.rules_error_export
+                viewModel.uiState.value.isSelecting shouldBe true
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `sharing selected rules writes the cache file and sends a ShareFile effect`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1")
+                viewModel.onEvent(RulesEvent.OnShareSelectedClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe RulesEffect.ShareFile("content://fake/Plain_rule.notificapp")
+                viewModel.uiState.value.isSelecting shouldBe false
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `a selection with a webhook asks for confirmation listing it before exporting`() {
+            select("r2")
+
+            viewModel.onEvent(RulesEvent.OnShareSelectedClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val pending = viewModel.uiState.value.pendingExport.shouldNotBeNull()
+            pending.action shouldBe RuleExportAction.SHARE
+            pending.export.webhooks shouldBe listOf(ExportedWebhook("Hook", "https://example.com/hook"))
+            fileStore.shared shouldBe emptyMap()
+        }
+
+        @Test
+        fun `cancelling the webhook warning aborts the export and keeps the selection`() = runTest(testDispatcher) {
+            select("r2")
+            viewModel.onEvent(RulesEvent.OnShareSelectedClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(RulesEvent.OnExportCancelled)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.pendingExport shouldBe null
+            viewModel.uiState.value.selectedRuleIds shouldBe setOf("r2")
+            fileStore.shared shouldBe emptyMap()
+        }
+
+        @Test
+        fun `exporting with an empty selection does nothing`() {
+            viewModel.onEvent(RulesEvent.OnShareSelectedClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.pendingExport shouldBe null
+            fileStore.shared shouldBe emptyMap()
         }
     }
 
@@ -373,7 +750,7 @@ class RulesViewModelTest {
             )
 
             // When: a new ViewModel starts
-            val restored = RulesViewModel(ruleRepository, FakeUserPreferencesRepository(UserPreferences(rulesFilterSettings = saved)))
+            val restored = RulesViewModel(ruleRepository, FakeUserPreferencesRepository(UserPreferences(rulesFilterSettings = saved)), RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
             testDispatcher.scheduler.advanceUntilIdle()
 
             // Then
@@ -440,7 +817,7 @@ class RulesViewModelTest {
             // Given: a repository whose stream fails
             val repository = mockk<RuleRepository>()
             every { repository.observeAllRules() } returns flow { throw IllegalStateException("boom") }
-            val vm = RulesViewModel(repository, FakeUserPreferencesRepository())
+            val vm = RulesViewModel(repository, FakeUserPreferencesRepository(), RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
             testDispatcher.scheduler.advanceUntilIdle()
             vm.uiState.value.rules.shouldBeInstanceOf<Resource.Error<*>>()
 

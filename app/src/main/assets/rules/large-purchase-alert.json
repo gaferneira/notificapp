@@ -1,6 +1,9 @@
 {
-  "schemaVersion": 1,
-  "rule": {
+  "format": "notificapp-rules",
+  "schemaVersion": 2,
+  "webhooks": [],
+  "rules": [
+  {
     "id": "template-large-purchase-alert",
     "name": "Large purchase alert",
     "description": "Flashes the torch and records the amount when a card purchase is over 200. Pick your banking app in the next step and change the limit in the amount condition.",
@@ -29,4 +32,5 @@
     "createdAt": 0,
     "updatedAt": 0
   }
+  ]
 }

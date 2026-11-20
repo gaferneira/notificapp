@@ -14,12 +14,12 @@ internal object RuleDraftCodec {
 
     private const val NEW_RULE_ID = "__draft__"
 
-    fun encode(draft: RuleUiModel): String = RuleJsonCodec.encode(draft.toEntity().copy(id = draft.id ?: NEW_RULE_ID))
+    fun encode(draft: RuleUiModel): String = RuleJsonCodec.encodeDraft(draft.toEntity().copy(id = draft.id ?: NEW_RULE_ID))
 
     /** Returns null when [text] cannot be parsed, so a corrupt saved state falls back to a normal load. */
     fun decode(text: String): RuleUiModel? = RuleJsonCodec.decode(text, requireName = false)
-        .map { result ->
-            val model = RuleUiModel.fromDomain(result.rule)
+        .mapCatching { file ->
+            val model = RuleUiModel.fromDomain(file.rules.single().rule)
             if (model.id == NEW_RULE_ID) model.copy(id = null) else model
         }
         .getOrNull()

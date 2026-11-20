@@ -59,7 +59,7 @@ class ExtractedValueConditionCodecTest {
         encoded shouldContain "\"type\": \"extracted_value\""
         encoded shouldContain "\"fieldId\": \"f-amount\""
         encoded shouldContain "\"comparator\": \"greater_than\""
-        RuleJsonCodec.decode(encoded).getOrThrow().rule.conditions shouldBe rule.conditions
+        RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe rule.conditions
     }
 
     @Test
@@ -122,7 +122,7 @@ class ExtractedValueConditionCodecTest {
         val group = createTestGroupCondition(
             children = listOf(condition(id = "c2", fieldId = "f-date", comparator = ValueComparator.IS_TODAY, value = "")),
         )
-        val imported = decode(ruleWith(condition(), group)).getOrThrow().rule.withFreshIdentityForImport()
+        val imported = decode(ruleWith(condition(), group)).getOrThrow().single().rule.withFreshIdentityForImport()
 
         val fieldIds = imported.saveDataFields().associate { it.name to it.id }
         val top = imported.conditions[0].shouldBeInstanceOf<RuleCondition.ExtractedValueCondition>()
@@ -136,7 +136,7 @@ class ExtractedValueConditionCodecTest {
 
     @Test
     fun `an imported rule with extracted conditions keeps the persistent field ids in sync`() {
-        val imported = decode(ruleWith(condition())).getOrThrow().rule.withFreshIdentityForImport()
+        val imported = decode(ruleWith(condition())).getOrThrow().single().rule.withFreshIdentityForImport()
 
         // Re-encoding must still pass import validation: the condition points at an existing field
         RuleJsonCodec.decode(RuleJsonCodec.encode(imported)).isSuccess shouldBe true

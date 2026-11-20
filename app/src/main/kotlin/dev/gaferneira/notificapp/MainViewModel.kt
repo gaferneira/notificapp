@@ -3,10 +3,18 @@ package dev.gaferneira.notificapp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gaferneira.notificapp.core.backup.ExternalBackupFileInbox
+import dev.gaferneira.notificapp.core.rulesharing.ExternalRuleFileInbox
+import dev.gaferneira.notificapp.core.ui.UiText
+import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
+import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
+import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -22,6 +30,10 @@ import javax.inject.Inject
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val repository: SelectedAppRepository,
+    private val navigationHandler: NavigationHandler,
+    private val appMessenger: AppMessenger,
+    private val externalRuleFileInbox: ExternalRuleFileInbox,
+    private val externalBackupFileInbox: ExternalBackupFileInbox,
 ) : ViewModel() {
 
     private val _appFlowState = MutableStateFlow<AppFlowState?>(null) // null = still checking
@@ -35,6 +47,42 @@ class MainViewModel @Inject constructor(
     fun recheckFlowState(isListenerEnabled: Boolean) {
         viewModelScope.launch {
             _appFlowState.value = determineAppFlowState(isListenerEnabled)
+        }
+    }
+
+    /**
+     * A rules file was opened from outside the app (VIEW/SEND intent). Once the app flow resolves: a
+     * user who finished setup lands on Rules with the file going through the regular import flow; anyone
+     * still onboarding gets a message instead (the uri is dropped, not held, because its read grant only
+     * lives as long as the receiving task and the user can simply open the file again).
+     */
+    fun onExternalRuleFile(uri: String) {
+        viewModelScope.launch {
+            val flowState = appFlowState.filterNotNull().first()
+            if (flowState == AppFlowState.MAIN_APP) {
+                navigationHandler.clearAndNavigate(Routes.rules())
+                externalRuleFileInbox.offer(uri)
+            } else {
+                appMessenger.post(UiText.StringResource(R.string.rules_import_finish_setup))
+            }
+        }
+    }
+
+    /**
+     * A backup file was opened from outside the app. Same gating as [onExternalRuleFile]: a user who
+     * finished setup lands on the Backup screen (with Settings underneath) holding the file as the one
+     * to restore; anyone still onboarding gets a message instead.
+     */
+    fun onExternalBackupFile(uri: String) {
+        viewModelScope.launch {
+            val flowState = appFlowState.filterNotNull().first()
+            if (flowState == AppFlowState.MAIN_APP) {
+                navigationHandler.clearAndNavigate(Routes.settings())
+                navigationHandler.navigate(Routes.backup())
+                externalBackupFileInbox.offer(uri)
+            } else {
+                appMessenger.post(UiText.StringResource(R.string.rules_import_finish_setup))
+            }
         }
     }
 

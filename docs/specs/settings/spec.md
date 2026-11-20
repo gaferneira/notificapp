@@ -34,7 +34,7 @@ Settings SHALL offer Theme (System / Light / Dark) and Language (System / Englis
 
 ### Requirement: Data management
 
-Settings SHALL offer notification retention (30 days / 90 days / Forever), enforced on app start and immediately when the setting changes; a storage usage summary; and "Clear all data" (see `data-deletion`).
+Settings SHALL offer notification retention (30 days / 90 days / Forever), enforced on app start and immediately when the setting changes; a "Backup & restore" row opening the encrypted backup screen (see `backup`); a storage usage summary; and "Clear all data" (see `data-deletion`).
 
 ### Requirement: About
 

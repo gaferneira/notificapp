@@ -1,0 +1,80 @@
+# backup Specification
+
+## Purpose
+
+Defines the encrypted full-app backup file and its restore: what it contains, how it is protected, how it is created and restored from Settings, how it opens from outside the app, and what Android's automatic backup does and does not take. It is separate from rule sharing (`rule-storage`): a shared rules file is untrusted input with fresh IDs and no secrets, a backup is trusted input restored as-is, secrets included. Scheduled automatic backups and merge restore are out of scope (follow-ups).
+
+## Requirements
+
+### Requirement: Backup file format
+
+A backup SHALL be one file with the extension `.notificapp-backup` and MIME type `application/vnd.notificapp.backup`. It SHALL start with a plaintext header (magic `NOTIFICAPP-BACKUP`, container format version, KDF id and iteration count, random 16-byte salt, random nonce prefix, chunk size), followed by the AES-256-GCM encrypted content. The content SHALL be a zip with `manifest.json` as its first entry, then `webhooks.json` (including secrets), `rules.json` (rules with their target apps, conditions, actions and fields), `selected_apps.json`, `settings.json` (user preferences and dismissed suggestions) and, only when history is included, `history/notifications.json`, `history/executions.json` and `history/extracted_values.json`. Rows are the Room entities as stored, so IDs, active and dry-run state and webhook secrets are preserved. Queued webhook deliveries, the monitoring-paused flag (a device-level kill switch) and anything permission-related are NOT included.
+
+The manifest SHALL record the archive format version, app version, Room schema version, creation time, whether history is included and the row count per section.
+
+#### Scenario: A backup never exposes secrets
+- GIVEN a webhook with an auth token
+- WHEN a backup is created
+- THEN the token does not appear in clear text anywhere in the file
+
+### Requirement: Encryption
+
+The key SHALL be derived from the user's password with PBKDF2WithHmacSHA256 (at least 310,000 iterations, random salt per backup). The content SHALL be encrypted in independently authenticated 64 KiB AES-GCM chunks: the header is bound as additional authenticated data, the chunk index is bound through the nonce, and a final-chunk flag is authenticated so truncation is detected. Reading SHALL fail with a typed failure (never a crash) on a wrong password, a modified byte, a truncated file, a file that does not start with the magic, or a newer container version. A wrong password and a tampered file are intentionally indistinguishable.
+
+#### Scenario: Wrong password
+- GIVEN a backup
+- WHEN it is opened with another password
+- THEN the user sees "Wrong password, or the file is damaged" and nothing changes
+
+#### Scenario: Tampered or truncated file
+- GIVEN a backup with one flipped byte, or cut short
+- WHEN a restore is attempted
+- THEN it fails, and the current data is untouched
+
+### Requirement: Create a backup
+
+Settings → Data → "Backup & restore" SHALL open a screen where the user creates a backup. The user chooses whether to include history (off by default, with an approximate count and size hint of what would be added), enters a password of at least 8 characters and confirms it, then picks a destination with the system document picker. The screen SHALL warn that a forgotten password cannot be recovered. Creating SHALL run off the main thread with a progress indicator, block other actions while it runs, and remove a half-written file if it fails. The passwords SHALL be cleared after a successful backup.
+
+#### Scenario: Password rules
+- GIVEN the create form
+- WHEN the password is shorter than 8 characters or the confirmation differs
+- THEN the error is shown under the field and "Create backup" is disabled
+
+#### Scenario: Backup with history
+- GIVEN "Include history" is on
+- WHEN a backup is created
+- THEN notifications, rule executions and extracted values are written in chunks, so a large history is not held in memory at once
+
+### Requirement: Restore a backup
+
+The user SHALL choose a file (system picker accepting any file, or a backup opened from outside the app), after which the app checks the magic header and rejects anything else without asking for a password. After the password is entered the screen SHALL show a preview from the manifest (creation date, app version, counts of rules, webhooks and monitored apps, and whether and how much history is included). If history is present, "Restore history too" SHALL default to on. Restoring SHALL require a confirmation dialog that states current data will be replaced. A backup with a newer container format version or a newer database schema version than the app SHALL be rejected with an "update the app" message before anything is changed.
+
+#### Scenario: Preview before anything changes
+- GIVEN a valid backup and its password
+- WHEN the user unlocks it
+- THEN the preview is shown and no data has changed yet
+
+#### Scenario: Replace all
+- GIVEN a confirmed restore
+- WHEN it runs
+- THEN every table (rules, webhooks, monitored apps, dismissals, and all history) is emptied and refilled from the backup in a single database transaction, IDs and active, dry-run and "needs setup" state are kept, and webhook secrets are restored
+- AND history comes back only if the backup has it and the user left "Restore history too" on; otherwise history ends up empty, because it would reference rules that were replaced
+- AND preferences are applied after the transaction commits, except the monitoring-paused flag, which keeps this device's value
+- AND the user lands on Home with a confirmation message
+
+#### Scenario: Atomic failure
+- GIVEN a backup that fails partway (a later chunk is damaged, an entry is malformed, rows violate the schema)
+- WHEN restore runs
+- THEN the transaction rolls back and the previous data is intact
+
+### Requirement: Backups open from outside the app
+
+Intent filters SHALL let Notificapp open a backup from a file manager, Drive or a share target: `VIEW` with the custom MIME type, `VIEW` with `content`/`file` schemes matching the `.notificapp-backup` extension (including names with extra dots), and `SEND` for the custom MIME type only. The app SHALL NOT filter on `application/zip`, `application/octet-stream` or a bare `*/*`. A backup opened this way (by MIME type or file name) SHALL land on the Backup screen, above Settings, holding the file as the one to restore. During onboarding it SHALL show the "finish setting up" message instead.
+
+### Requirement: Android automatic backup
+
+Nothing Notificapp stores SHALL be included in Android cloud backup or device-to-device transfer (`data_extraction_rules.xml`, and `backup_rules.xml` before Android 12). The database holds webhook secrets and notification content and is encrypted with SQLCipher under a passphrase wrapped by a non-exportable Android Keystore key, so a copy restored on another device could not be opened; the wrapped passphrase (shared preferences) and the DataStore preferences (which would not match a missing database) are excluded for the same reason. Moving to a new phone is done with the encrypted backup above.
+
+### Requirement: Limits
+
+A backup SHALL NOT be scheduled automatically, and restore SHALL NOT merge with existing data (follow-ups).
