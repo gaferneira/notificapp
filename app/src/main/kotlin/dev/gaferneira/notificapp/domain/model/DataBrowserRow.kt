@@ -10,7 +10,7 @@ import java.time.LocalDate
  *
  * @property valueId The underlying `ExtractedFieldValue.id`
  * @property executionId The owning `RuleExecution.id`
- * @property notificationId The source `Notification.id`, for drill-down to its details
+ * @property notificationId The source `Notification.id`, for drill-down to its details; `null` once retention removed the notification
  * @property ruleName Name of the rule that produced this value (current name, or the execution-time snapshot if the rule was deleted)
  * @property packageName Source app's package name
  * @property appName Source app's display name
@@ -20,14 +20,14 @@ import java.time.LocalDate
  * @property valueNumber Numeric value, populated for NUMBER fields
  * @property valueDate Calendar day, populated for DATE fields (zone-independent)
  * @property unit Unit of the quantity (ISO 4217 code for CURRENCY, free-form for NUMBER), null when unknown or not applicable
- * @property notificationTitle Title of the source notification, if any
- * @property notificationContent Content of the source notification, if any
+ * @property notificationTitle Title of the source notification, if any (`null` once the notification is gone)
+ * @property notificationContent Content of the source notification, if any (`null` once the notification is gone)
  * @property createdAt When the owning rule execution occurred (epoch millis)
  */
 data class DataBrowserRow(
     val valueId: String,
     val executionId: String,
-    val notificationId: String,
+    val notificationId: String?,
     val ruleName: String,
     val packageName: String,
     val appName: String,

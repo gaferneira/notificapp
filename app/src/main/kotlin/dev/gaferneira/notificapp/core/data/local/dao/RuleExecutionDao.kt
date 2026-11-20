@@ -69,9 +69,8 @@ internal interface RuleExecutionDao {
      */
     @Query(
         """
-        SELECT re.* FROM rule_executions re
-        INNER JOIN notifications n ON re.notification_id = n.id
-        WHERE n.package_name = :packageName AND re.created_at >= :since
+        SELECT * FROM rule_executions re
+        WHERE re.package_name = :packageName AND re.created_at >= :since
         ORDER BY re.created_at DESC
         """,
     )
@@ -137,16 +136,17 @@ internal interface RuleExecutionDao {
 
     /**
      * The most recent non-dry-run executions, joined with their source notification and rule name,
-     * for Home's "Recent Activity" feed. Executions of deleted rules are kept (`LEFT JOIN rules`):
-     * `ruleId` is null and the name falls back to the execution-time snapshot.
+     * for Home's "Recent Activity" feed. Executions survive both rule deletion (`LEFT JOIN rules`: `ruleId`
+     * is null, the name falls back to the execution-time snapshot) and retention removing the notification
+     * (`LEFT JOIN notifications`: id/title/content are null, the app comes from the execution's snapshot).
      */
     @Query(
         """
         SELECT re.id AS executionId, re.rule_id AS ruleId, COALESCE(r.name, re.rule_name) AS ruleName,
-               n.id AS notificationId, n.title AS notificationTitle, n.content AS notificationContent,
-               n.package_name AS packageName, n.app_name AS appName, re.created_at AS executedAt
+               re.notification_id AS notificationId, n.title AS notificationTitle, n.content AS notificationContent,
+               re.package_name AS packageName, re.app_name AS appName, re.created_at AS executedAt
         FROM rule_executions re
-        INNER JOIN notifications n ON re.notification_id = n.id
+        LEFT JOIN notifications n ON re.notification_id = n.id
         LEFT JOIN rules r ON re.rule_id = r.id
         WHERE re.was_dry_run = 0
         ORDER BY re.created_at DESC
@@ -191,42 +191,43 @@ internal interface RuleExecutionDao {
     )
     fun observeDailyCountsSince(since: Long): Flow<List<TrendPoint>>
 
-    /** Raw `action_outcomes` JSON of every non-dry-run execution since [since] that recorded any. */
+    /** Raw `action_results` JSON of every non-dry-run execution since [since] that recorded any. */
     @Query(
         """
-        SELECT action_outcomes FROM rule_executions
-        WHERE was_dry_run = 0 AND created_at >= :since AND action_outcomes IS NOT NULL
+        SELECT action_results FROM rule_executions
+        WHERE was_dry_run = 0 AND created_at >= :since AND action_results != '[]'
         """,
     )
-    fun observeActionOutcomesSince(since: Long): Flow<List<String>>
+    fun observeActionResultsSince(since: Long): Flow<List<String>>
 
     /**
-     * Raw `action_outcomes` JSON per local calendar day since [since], same filter and `localtime`
+     * Raw `action_results` JSON per local calendar day since [since], same filter and `localtime`
      * bucketing as [observeDailyCountsSince]; the repository counts the failed ones per day.
      */
     @Query(
         """
-        SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', 'localtime') AS date, action_outcomes AS actionOutcomes
+        SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', 'localtime') AS date, action_results AS actionResults
         FROM rule_executions
-        WHERE was_dry_run = 0 AND created_at >= :since AND action_outcomes IS NOT NULL
+        WHERE was_dry_run = 0 AND created_at >= :since AND action_results != '[]'
         """,
     )
-    fun observeDailyActionOutcomesSince(since: Long): Flow<List<DailyOutcomesRow>>
+    fun observeDailyActionResultsSince(since: Long): Flow<List<DailyOutcomesRow>>
 
     /**
-     * Raw `action_outcomes` JSON with the owning rule, same filter as [observeActionOutcomesSince].
-     * Outcomes are a JSON blob, so the repository does the per-(action type, rule) grouping.
-     * Deleted rules (`LEFT JOIN`) have a null `ruleId` and their snapshot name.
+     * Raw `action_results` JSON with the owning rule, same filter as [observeActionResultsSince]. Each
+     * entry carries its own action type snapshot, so the repository can group per (action type, rule)
+     * without consulting the current rule. Deleted rules (`LEFT JOIN`) have a null `ruleId` and their
+     * snapshot name.
      */
     @Query(
         """
-        SELECT re.rule_id AS ruleId, COALESCE(r.name, re.rule_name) AS ruleName, re.action_outcomes AS actionOutcomes
+        SELECT re.rule_id AS ruleId, COALESCE(r.name, re.rule_name) AS ruleName, re.action_results AS actionResults
         FROM rule_executions re
         LEFT JOIN rules r ON re.rule_id = r.id
-        WHERE re.was_dry_run = 0 AND re.created_at >= :since AND re.action_outcomes IS NOT NULL
+        WHERE re.was_dry_run = 0 AND re.created_at >= :since AND re.action_results != '[]'
         """,
     )
-    fun observeRuleActionOutcomesSince(since: Long): Flow<List<RuleOutcomesRow>>
+    fun observeRuleActionResultsSince(since: Long): Flow<List<RuleOutcomesRow>>
 
     /**
      * Most active rules by non-dry-run runs since [since], busiest first, capped at [limit].
@@ -268,7 +269,7 @@ internal data class RecentActivityRow(
     val executionId: String,
     val ruleId: String?,
     val ruleName: String,
-    val notificationId: String,
+    val notificationId: String?,
     val notificationTitle: String?,
     val notificationContent: String?,
     val packageName: String,
@@ -276,8 +277,8 @@ internal data class RecentActivityRow(
     val executedAt: Long,
 )
 
-/** Projection for [RuleExecutionDao.observeDailyActionOutcomesSince]. */
-internal data class DailyOutcomesRow(val date: String, val actionOutcomes: String)
+/** Projection for [RuleExecutionDao.observeDailyActionResultsSince]. */
+internal data class DailyOutcomesRow(val date: String, val actionResults: String)
 
-/** Projection for [RuleExecutionDao.observeRuleActionOutcomesSince]. */
-internal data class RuleOutcomesRow(val ruleId: String?, val ruleName: String, val actionOutcomes: String)
+/** Projection for [RuleExecutionDao.observeRuleActionResultsSince]. */
+internal data class RuleOutcomesRow(val ruleId: String?, val ruleName: String, val actionResults: String)

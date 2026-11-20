@@ -1,6 +1,6 @@
 ## Purpose
 
-Defines how a matched rule's actions are executed on-device: one `ActionExecutor` per `ActionType` (via Hilt multibindings), how action configuration is persisted, and how per-action outcomes are recorded so execution history reflects what actually happened.
+Defines how a matched rule's actions are executed on-device: one `ActionExecutor` per `ActionType` (via Hilt multibindings), how action configuration is persisted, and how per-action results are recorded so execution history reflects what actually happened and keeps its meaning after the rule is edited or deleted.
 ## Requirements
 ### Requirement: Action config persistence
 The system SHALL persist the `config` map of each `RuleAction` to the database so that action parameters (e.g., snooze duration) survive save/load cycles. The `RuleActionEntity` SHALL include a `config` TEXT column storing JSON-serialized `Map<String, String>`. Mappers SHALL round-trip the config without data loss.
@@ -101,6 +101,19 @@ The system SHALL record a match suppressed by `THROTTLE` mode in `RuleExecution`
 - **WHEN** a match is the first-through delivery of a `THROTTLE`-mode `SNOOZE_NOTIFICATION` action
 - **THEN** the recorded action outcome is `SUCCESS`
 
+### Requirement: Per-action results are a snapshot
+The system SHALL record, on each `RuleExecution`, one action result per enabled action of the matched rule, in rule order, as `{actionId, type, outcome?, reason?}` in the single `rule_executions.action_results` JSON column (a DTO with stable `@SerialName`s). `type` is copied from the action at execution time, so history never depends on the current rule. `outcome` is absent for dry-run matches (nothing ran). `reason` is an optional stable snake_case code, absent unless the pipeline knows one (currently `superseded_by_dismiss` / `superseded_by_snooze` for `SUPPRESSED` terminal actions). Decoding SHALL be tolerant (ADR 015): an entry with an unknown type or a malformed element is skipped, an unknown outcome name keeps the entry with no outcome, and malformed JSON yields no results; none of these ever fails the execution.
+
+#### Scenario: History keeps the action type after the action is removed
+- **GIVEN** an execution recorded a webhook action
+- **WHEN** the action (or the whole rule) is later deleted
+- **THEN** the execution still shows it as a webhook action with its recorded outcome
+
+#### Scenario: Unknown values degrade gracefully
+- **GIVEN** a stored result with an unknown action type, and another with an unknown outcome
+- **WHEN** the execution is read
+- **THEN** the first is skipped and the second is kept with no recorded outcome
+
 ### Requirement: Two-phase action execution across matched rules
 When several rules match one notification, the system SHALL collect the enabled actions of every matched, non-dry-run rule and execute them in two phases. **Phase one** runs every non-terminal action (all types except `SNOOZE_NOTIFICATION` and `DISMISS_NOTIFICATION`), rule by rule in match order and each rule's actions in list order, each with its own rule's extracted fields. **Phase two** runs at most one terminal action per notification: if any matched rule has an enabled `DISMISS_NOTIFICATION`, only the first one in match order executes; otherwise only the first enabled `SNOOZE_NOTIFICATION` executes. Every other enabled terminal action SHALL NOT execute and SHALL be recorded as `ActionOutcome.SUPPRESSED` on the `RuleExecution` of the rule that owns it. A failure in phase one SHALL NOT prevent phase two. Dry-run rules never reach the dispatcher, so their terminal actions suppress nothing. The planning is pure (`ActionPlan`); `ActionType.isTerminal` is defined once in the domain.
 
@@ -111,6 +124,10 @@ When several rules match one notification, the system SHALL collect the enabled 
 #### Scenario: Dismiss and snooze from different rules
 - **WHEN** rule A has a dismiss and rule B has a snooze
 - **THEN** only the dismiss executes and rule B's execution records the snooze as `SUPPRESSED`
+
+#### Scenario: Suppressed actions record why
+- **WHEN** a terminal action is recorded as `SUPPRESSED` because another terminal action won
+- **THEN** its stored action result carries the reason `superseded_by_dismiss` (a dismiss won) or `superseded_by_snooze` (a snooze won)
 
 #### Scenario: Several dismisses or snoozes
 - **WHEN** two matched rules both dismiss (or, with no dismiss, both snooze)

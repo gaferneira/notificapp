@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
  * @property timestamp When notification was received
  * @property isProcessed Whether processed by rules
  * @property appliedRulesCount Number of rules applied to this notification
+ * @property utcOffsetMinutes Zone offset from UTC in minutes at capture time (see `Notification.utcOffsetMinutes`)
  * @property contentHash MD5 hash of package/title/content, precomputed at write time so
  *   deduplication can be answered by a `SELECT EXISTS(...)` query instead of re-hashing rows (PERF-006)
  */
@@ -65,4 +66,7 @@ internal data class NotificationEntity(
 
     @ColumnInfo(name = "content_hash", defaultValue = "''")
     val contentHash: String = "",
+
+    @ColumnInfo(name = "utc_offset_minutes", defaultValue = "0")
+    val utcOffsetMinutes: Int = 0,
 )

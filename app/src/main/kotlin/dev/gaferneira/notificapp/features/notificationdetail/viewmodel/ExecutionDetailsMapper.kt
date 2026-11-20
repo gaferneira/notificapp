@@ -8,11 +8,12 @@ import dev.gaferneira.notificapp.features.notificationdetail.contract.Notificati
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.TriggeredActionDisplay
 
 /**
- * Resolves names and types for a stored execution from the rule as it is now.
+ * Resolves names and types for a stored execution.
  *
- * Executions only store action ids, so a removed action is surfaced as a typed "unknown" (`null`
- * type) instead of leaking ids or hardcoded text into the UI. Extracted values carry a snapshot of
- * their field's name and type, so a removed field still shows its original name.
+ * Action types come from the execution's own per-action snapshot, never from the current rule, so an
+ * edited or deleted action keeps its meaning in history. Extracted values likewise carry a snapshot of
+ * their field's name and type, so a removed field still shows its original name; only the *current*
+ * names of fields and of the rule are looked up in [rule].
  *
  * @param rule The rule that produced [execution], or `null` if it was deleted (the name then comes
  *   from the execution's own snapshot).
@@ -26,7 +27,6 @@ internal fun buildExecutionDetails(
     // Every field of every Extract-data action, enabled or not: a stored value stays labelled even
     // if the action was later disabled.
     val fieldsById: Map<String, RuleField> = rule?.actions.orEmpty().flatMap { it.fields }.associateBy { it.id }
-    val actionsById = rule?.actions.orEmpty().associateBy { it.id }
 
     return ExecutionWithDetails(
         execution = execution,
@@ -42,12 +42,8 @@ internal fun buildExecutionDetails(
                 value = stored.valueText.orEmpty(),
             )
         },
-        triggeredActions = execution.triggeredActions.map { actionId ->
-            TriggeredActionDisplay(
-                actionId = actionId,
-                type = actionsById[actionId]?.type,
-                outcome = execution.actionOutcomes[actionId],
-            )
+        triggeredActions = execution.actionResults.map { result ->
+            TriggeredActionDisplay(actionId = result.actionId, type = result.type, outcome = result.outcome)
         },
         wasRedactionSource = isRedactionSource,
     )

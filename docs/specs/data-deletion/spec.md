@@ -82,7 +82,7 @@ The system SHALL allow deletion to proceed independently of an in-progress expor
 
 ### Requirement: Clear all collected data
 
-The system SHALL provide a "Clear all data" action in Settings, behind a confirmation dialog, that deletes all captured notifications together with their rule executions and extracted values (via foreign-key cascades). Rules, webhooks, and monitored apps SHALL NOT be deleted. On success storage statistics SHALL refresh and a confirmation message SHALL be shown; on failure an error message SHALL be shown and no refresh occurs.
+The system SHALL provide a "Clear all data" action in Settings, behind a confirmation dialog, that deletes all captured notifications together with all rule executions (including those whose notification retention already removed) and their extracted values, in one transaction. Rules, webhooks, and monitored apps SHALL NOT be deleted. On success storage statistics SHALL refresh and a confirmation message SHALL be shown; on failure an error message SHALL be shown and no refresh occurs.
 
 #### Scenario: Confirming clears collected data but keeps configuration
 - GIVEN notifications, executions, extracted values, rules, and monitored apps exist
@@ -93,3 +93,21 @@ The system SHALL provide a "Clear all data" action in Settings, behind a confirm
 - GIVEN the confirmation dialog is shown
 - WHEN the user cancels
 - THEN no data is deleted
+
+### Requirement: Retention removes only raw notifications
+
+The system SHALL implement notification retention (Settings) by deleting only the raw `notifications` rows older than the cutoff. Rule executions and extracted values are captured data and SHALL stay until the user deletes them: `rule_executions.notification_id` is `ON DELETE SET NULL`, and each execution snapshots the source app (`package_name`, `app_name`) and capture time (`notification_timestamp`, `notification_utc_offset_minutes`) so the Data browser, Insights, rule statistics and exports keep working without the notification row.
+
+#### Scenario: Retention keeps captured data
+- GIVEN a notification with an execution and extracted values that is older than the retention cutoff
+- WHEN the retention sweep runs
+- THEN the notification is gone, the execution remains with a null `notification_id`, and its values are still returned by the Data browser, statistics and recent activity
+
+### Requirement: Explicit deletes remove the collected data too
+
+The system SHALL treat user-initiated deletion as removing the collected data: "Delete notification" in Notification Detail deletes the notification together with its executions and extracted values; deleting an app's data deletes its notifications and every execution recorded for the app (matched on the execution's `package_name` snapshot, so already-orphaned executions are included); "Clear all data" deletes everything. Each runs in one transaction. Restoring a backup wipes executions and values explicitly before notifications.
+
+#### Scenario: Deleting a notification removes its executions
+- GIVEN a notification with executions and extracted values
+- WHEN the user deletes it from Notification Detail
+- THEN the notification, its executions and their extracted values are gone

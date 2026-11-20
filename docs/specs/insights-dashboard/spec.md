@@ -58,7 +58,7 @@ The screen SHALL list up to 5 rules by run count in the period (tap opens Rule D
 
 ### Requirement: Action outcomes
 
-The screen SHALL show, per action type that has outcomes in the period, the counts succeeded, failed and skipped (suppressed counts as skipped). The section SHALL be hidden when empty.
+The screen SHALL show, per action type (taken from each execution's recorded action snapshot, so edited or deleted actions still count) that has outcomes in the period, the counts succeeded, failed and skipped (suppressed counts as skipped). The section SHALL be hidden when empty.
 
 #### Scenario: Outcomes per type
 - GIVEN a webhook action succeeded 3 times and failed once

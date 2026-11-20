@@ -191,7 +191,7 @@ internal class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun deleteNotification(id: String): Result<Unit> = withContext(ioDispatcher) {
         try {
-            dao.deleteById(id)
+            dao.deleteWithCollectedData(id)
             Result.success(Unit)
         } catch (e: Exception) {
             Timber.e(e, "Failed to delete notification: $id")
@@ -211,7 +211,7 @@ internal class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun deleteAll(): Result<Unit> = withContext(ioDispatcher) {
         try {
-            dao.deleteAll()
+            dao.deleteAllWithCollectedData()
             Result.success(Unit)
         } catch (e: Exception) {
             Timber.e(e, "Failed to delete all notifications")
@@ -221,7 +221,7 @@ internal class NotificationRepositoryImpl @Inject constructor(
 
     override suspend fun deleteByApp(packageName: String): Result<Unit> = withContext(ioDispatcher) {
         try {
-            dao.deleteByPackageName(packageName)
+            dao.deleteByPackageNameWithCollectedData(packageName)
             Result.success(Unit)
         } catch (e: Exception) {
             Timber.e(e, "Failed to delete notifications for app: $packageName")
@@ -321,6 +321,7 @@ private fun NotificationEntity.toModel(): Notification = Notification(
     isProcessed = this.isProcessed || this.appliedRulesCount > 0,
     appliedRulesCount = this.appliedRulesCount,
     sbnKey = this.sbnKey,
+    utcOffsetMinutes = this.utcOffsetMinutes,
 )
 
 /**
@@ -337,6 +338,7 @@ private fun Notification.toEntity(): NotificationEntity = NotificationEntity(
     isProcessed = this.isProcessed || this.appliedRulesCount > 0,
     appliedRulesCount = this.appliedRulesCount,
     sbnKey = this.sbnKey,
+    utcOffsetMinutes = this.utcOffsetMinutes,
     contentHash = ContentHasher.hash(this.packageName, this.title, this.content),
 )
 

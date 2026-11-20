@@ -57,17 +57,18 @@ class RuleExecutionRepositoryImplTest {
         ioDispatcher = testDispatcher,
     )
 
+    private fun results(actionId: String, outcome: String) = """[{"actionId":"$actionId","type":"FLASH_ALERT","outcome":"$outcome"}]"""
+
     private fun executionEntity(
         id: String,
         createdAt: Long,
-        actionOutcomes: String?,
+        actionResults: String,
     ) = RuleExecutionEntity(
         id = id,
         notificationId = "notif-$id",
         ruleId = "rule-1",
         ruleName = "Rule",
-        triggeredActions = "[]",
-        actionOutcomes = actionOutcomes,
+        actionResults = actionResults,
         createdAt = createdAt,
     )
 
@@ -76,9 +77,9 @@ class RuleExecutionRepositoryImplTest {
         // Given: three rows in the window, two matching the action id with a SUCCESS outcome,
         // one for a different action id (should be excluded)
         coEvery { ruleExecutionDao.getRecentExecutionsForPackageSince(PACKAGE_NAME, any()) } returns listOf(
-            executionEntity("e1", createdAt = 1_000L, actionOutcomes = """{"$ACTION_ID":"SUCCESS"}"""),
-            executionEntity("e2", createdAt = 2_000L, actionOutcomes = """{"$ACTION_ID":"SUCCESS"}"""),
-            executionEntity("e3", createdAt = 3_000L, actionOutcomes = """{"other-action":"SUCCESS"}"""),
+            executionEntity("e1", createdAt = 1_000L, actionResults = results(ACTION_ID, "SUCCESS")),
+            executionEntity("e2", createdAt = 2_000L, actionResults = results(ACTION_ID, "SUCCESS")),
+            executionEntity("e3", createdAt = 3_000L, actionResults = results("other-action", "SUCCESS")),
         )
         val repository = repository()
 
@@ -93,7 +94,7 @@ class RuleExecutionRepositoryImplTest {
     fun `excludes SUPPRESSED rows for the same action id`() = runTest(testDispatcher) {
         // Given: a row where the action outcome was suppressed, not delivered
         coEvery { ruleExecutionDao.getRecentExecutionsForPackageSince(PACKAGE_NAME, any()) } returns listOf(
-            executionEntity("e1", createdAt = 1_000L, actionOutcomes = """{"$ACTION_ID":"SUPPRESSED"}"""),
+            executionEntity("e1", createdAt = 1_000L, actionResults = results(ACTION_ID, "SUPPRESSED")),
         )
         val repository = repository()
 
@@ -145,7 +146,7 @@ class RuleExecutionRepositoryImplTest {
             valueEpochDay = null,
         )
         every { ruleExecutionDao.observeExecutionsForNotification("notif-e1") } returns
-            flowOf(listOf(RuleExecutionWithValues(executionEntity("e1", createdAt = 1_000L, actionOutcomes = null), listOf(removedFieldValue))))
+            flowOf(listOf(RuleExecutionWithValues(executionEntity("e1", createdAt = 1_000L, actionResults = "[]"), listOf(removedFieldValue))))
         val repository = repository()
 
         repository.observeExecutionsForNotification("notif-e1").test {

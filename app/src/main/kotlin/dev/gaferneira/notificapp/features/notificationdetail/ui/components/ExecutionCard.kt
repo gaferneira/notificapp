@@ -205,7 +205,7 @@ internal fun TypeChip(text: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActionRow(action: TriggeredActionDisplay, wasDryRun: Boolean, modifier: Modifier = Modifier) {
-    val ui = action.type?.ui()
+    val ui = action.type.ui()
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -216,18 +216,15 @@ private fun ActionRow(action: TriggeredActionDisplay, wasDryRun: Boolean, modifi
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (ui != null) {
-                Icon(
-                    imageVector = ui.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            Icon(
+                imageVector = ui.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
             Text(
-                text = stringResource(ui?.labelRes ?: R.string.notification_detail_removed_action),
+                text = stringResource(ui.labelRes),
                 style = MaterialTheme.typography.bodyMedium,
-                fontStyle = if (ui == null) FontStyle.Italic else null,
             )
         }
         // A dry run never executes anything, so a missing outcome is expected, not "unknown".

@@ -48,12 +48,6 @@ internal fun RuleStatsCard(
         } else {
             StatsContent(stats = stats, isDryRun = isDryRun)
         }
-        Text(
-            text = stringResource(R.string.rule_details_stats_retention_note),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
-        )
     }
 }
 

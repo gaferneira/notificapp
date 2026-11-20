@@ -4,9 +4,7 @@ import dev.gaferneira.notificapp.core.data.local.converter.RuleTypeConverters
 import dev.gaferneira.notificapp.core.data.local.entity.ExtractedFieldValueEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleActionEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleConditionEntity
-import dev.gaferneira.notificapp.core.data.local.entity.RuleExecutionEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleFieldEntity
-import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -79,27 +77,5 @@ class TolerantDecodingTest {
     @Test
     fun `unknown field type in the raw-query converter falls back to STRING`() {
         RuleTypeConverters().toFieldType("DURATION") shouldBe RuleField.FieldType.STRING
-    }
-
-    @Test
-    fun `unknown action outcome drops only that entry`() {
-        val raw = """{"a1":"SUCCESS","a2":"EXPLODED","a3":"FAILED"}"""
-
-        RuleExecutionMapper.decodeActionOutcomes(raw) shouldBe mapOf("a1" to ActionOutcome.SUCCESS, "a3" to ActionOutcome.FAILED)
-    }
-
-    @Test
-    fun `execution with an unknown outcome still loads`() {
-        val entity = RuleExecutionEntity(
-            id = "e1",
-            notificationId = "n1",
-            ruleId = null,
-            ruleName = "r",
-            triggeredActions = "[]",
-            actionOutcomes = """{"a1":"EXPLODED","a2":"SUPPRESSED"}""",
-            createdAt = 1L,
-        )
-
-        RuleExecutionMapper.toDomain(entity).actionOutcomes shouldBe mapOf("a2" to ActionOutcome.SUPPRESSED)
     }
 }

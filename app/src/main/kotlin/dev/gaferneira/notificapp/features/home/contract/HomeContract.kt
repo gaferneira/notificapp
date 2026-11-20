@@ -38,7 +38,8 @@ data class WeekStats(
 
 @Immutable
 data class RecentActivityUi(
-    val notificationId: String,
+    /** Source notification id, `null` once retention removed it (the row is then not tappable). */
+    val notificationId: String?,
     val ruleName: String,
     val title: String?,
     val subtitle: String?,

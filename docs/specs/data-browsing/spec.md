@@ -254,6 +254,11 @@ The browser SHALL be a pushed route (`Screen.DataBrowser(ruleId, since)`) titled
 - WHEN the user taps a row
 - THEN the details of the row's source notification are opened
 
+#### Scenario: Source notification removed by retention
+- GIVEN a record whose source notification was removed by the retention sweep
+- WHEN the list, filters, statistics and exports run
+- THEN the record is still listed, counted, filtered by its snapshotted app and exported (its notification id is empty), and tapping it does nothing because there is no notification to open
+
 ### Requirement: Swipe delete with Undo
 
 Swiping a row SHALL hide it and offer Undo; the repository delete SHALL be deferred until the Undo window ends (snackbar dismissed, or a ViewModel-owned timeout elapsed so a rotation never deletes early), another delete starts, an export or bulk-delete preview begins (so the hidden row is neither exported nor counted), or the screen is cleared.

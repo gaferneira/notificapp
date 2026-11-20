@@ -8,7 +8,7 @@ import java.time.LocalDate
  * to [DataBrowserRow], which stays the per-value shape used by export.
  *
  * @property executionId The owning `RuleExecution.id`; identifies the record
- * @property notificationId The source `Notification.id`, for drill-down to its details
+ * @property notificationId The source `Notification.id`, for drill-down to its details; `null` once retention removed the notification
  * @property ruleName Name of the rule (current name, or the execution-time snapshot if the rule was deleted)
  * @property packageName Source app's package name
  * @property appName Source app's display name
@@ -17,7 +17,7 @@ import java.time.LocalDate
  */
 data class DataRecord(
     val executionId: String,
-    val notificationId: String,
+    val notificationId: String?,
     val ruleName: String,
     val packageName: String,
     val appName: String,

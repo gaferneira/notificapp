@@ -14,7 +14,8 @@ import javax.inject.Inject
 
 /**
  * Enforces the user's notification retention preference by deleting notifications older than
- * the configured window. Invoked once on app start (see `MainActivity`) as an interim sweep -
+ * the configured window. Only the raw notifications are removed: rule executions and extracted
+ * values stay until the user deletes them. Invoked once on app start (see `MainActivity`) as an interim sweep -
  * there is no periodic WorkManager job (out of scope for this pass).
  *
  * @property userPreferencesRepository Source of the user's [RetentionPeriod] preference

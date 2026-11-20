@@ -4,8 +4,8 @@ import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import javax.inject.Inject
 
 /**
- * Clears all collected data: notifications plus the rule executions and extracted field values
- * that cascade from them. Rules and monitored apps are deliberately kept.
+ * Clears all collected data: notifications plus all rule executions and extracted field values
+ * (unlike retention, which only removes raw notifications). Rules and monitored apps are deliberately kept.
  *
  * Goes through [NotificationRepository] (ADR 005); failures arrive already mapped to `Failure` (ADR 006).
  */

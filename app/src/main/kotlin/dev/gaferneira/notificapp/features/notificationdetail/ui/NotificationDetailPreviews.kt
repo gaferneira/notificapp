@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.ExtractedDataUpdate
 import dev.gaferneira.notificapp.domain.model.ExtractionPreview
@@ -33,6 +34,7 @@ private val sampleNotification = Notification(
     content = "You spent \$42.50 at Corner Cafe on card ending 1234. Available balance: \$1,203.10.",
     rawContent = "Card purchase You spent \$42.50 at Corner Cafe on card ending 1234.",
     timestamp = System.currentTimeMillis() - 3 * 60 * 60 * 1000L,
+    utcOffsetMinutes = 0,
 )
 
 private fun sampleExecution(id: String, name: String, ruleDeleted: Boolean, dryRun: Boolean = false) = RuleExecution(
@@ -40,7 +42,10 @@ private fun sampleExecution(id: String, name: String, ruleDeleted: Boolean, dryR
     notificationId = "n1",
     ruleId = "r-$id".takeUnless { ruleDeleted },
     ruleName = name,
-    triggeredActions = listOf("a1", "a2"),
+    actionResults = listOf(
+        ActionResult("a1", ActionType.SAVE_DATA, ActionOutcome.SUCCESS),
+        ActionResult("a2", ActionType.CREATE_ALARM, ActionOutcome.SUPPRESSED),
+    ),
     wasDryRun = dryRun,
 )
 
@@ -56,7 +61,7 @@ private fun sampleDetails(id: String, name: String, ruleDeleted: Boolean = false
     triggeredActions = listOf(
         TriggeredActionDisplay("a1", ActionType.SAVE_DATA, if (dryRun) null else ActionOutcome.SUCCESS),
         TriggeredActionDisplay("a2", ActionType.CREATE_ALARM, if (dryRun) null else ActionOutcome.SUPPRESSED),
-        TriggeredActionDisplay("a3", null, null),
+        TriggeredActionDisplay("a3", ActionType.SEND_WEBHOOK, null),
     ),
 )
 

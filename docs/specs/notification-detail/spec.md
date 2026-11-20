@@ -19,6 +19,11 @@ The screen SHALL show a centered progress indicator (with an accessibility descr
 - WHEN the observation emits no notification
 - THEN the Deleted message and "Go back" are shown
 
+#### Scenario: Entry points for a notification removed by retention
+- GIVEN an execution or extracted record whose notification retention already removed
+- WHEN it is listed in Home's Recent activity or the Data browser
+- THEN it stays listed (app and capture time come from the execution's snapshot) but is not tappable, so Notification Detail is never opened for a notification that no longer exists
+
 #### Scenario: Read failure
 - GIVEN reading the notification fails
 - WHEN the screen renders
@@ -38,7 +43,7 @@ The card SHALL show the source app icon (loaded asynchronously, letter avatar fa
 - THEN the explanatory message replaces title and content
 
 ### Requirement: Matched rules history
-A "Matched rules" section (heading semantics, pluralized count) SHALL list the stored executions, most recent first. Each card SHALL open that rule's details when tapped, except a deleted rule ("Deleted rule"), which is not tappable. A dry-run execution SHALL show a dry-run badge and note. Extracted fields SHALL show name (fallback "Removed field"), a neutral type chip and the value below the name so long values wrap. Actions SHALL show their localized label (fallback "Removed action") and an outcome with icon and text: Succeeded, Failed, Skipped, Suppressed, or "No result recorded" for legacy rows (omitted for dry runs). Color SHALL NOT be the only carrier of meaning.
+A "Matched rules" section (heading semantics, pluralized count) SHALL list the stored executions, most recent first. Each card SHALL open that rule's details when tapped, except a deleted rule ("Deleted rule"), which is not tappable. A dry-run execution SHALL show a dry-run badge and note. Extracted fields SHALL show name (fallback "Removed field"), a neutral type chip and the value below the name so long values wrap. Actions SHALL show the localized label of the type recorded in the execution's snapshot (so it is unaffected by later edits or deletion of the action or rule) and an outcome with icon and text: Succeeded, Failed, Skipped, Suppressed, or "No result recorded" when none was stored (omitted for dry runs). Color SHALL NOT be the only carrier of meaning.
 
 #### Scenario: Open a matched rule
 - GIVEN an execution of an existing rule
@@ -85,7 +90,7 @@ The top bar SHALL have a back button and an overflow menu with "Open app" (only 
 #### Scenario: Delete
 - GIVEN the overflow menu
 - WHEN the user chooses Delete and confirms
-- THEN the notification is deleted and the screen closes
+- THEN the notification is deleted together with its rule executions and extracted values, and the screen closes
 
 ### Requirement: Localization
 All visible text SHALL come from string resources (EN and ES), enforced by `architectureCheck` rule 9 over `features/notificationdetail/ui`. Relative times SHALL be formatted with the app language.

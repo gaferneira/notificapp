@@ -70,7 +70,7 @@ internal object DataJsonSerializer {
 private data class DataBrowserRowDto(
     val valueId: String,
     val executionId: String,
-    val notificationId: String,
+    val notificationId: String?,
     val ruleName: String,
     val packageName: String,
     val appName: String,

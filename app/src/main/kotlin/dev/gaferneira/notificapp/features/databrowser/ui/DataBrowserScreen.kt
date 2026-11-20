@@ -303,7 +303,8 @@ private fun DataBrowserScreenContent(
                 records = records,
                 filter = uiState.filter,
                 tableColumns = if (uiState.isTableMode()) uiState.tableColumns else null,
-                onRecordClick = { navigateTo(Screen.NotificationDetails(it.notificationId), null) },
+                // A record whose notification was removed by retention has nowhere to drill down to.
+                onRecordClick = { record -> record.notificationId?.let { navigateTo(Screen.NotificationDetails(it), null) } },
                 onDeleteRecord = { onEvent(DataBrowserEvent.OnDeleteRecordClick(it)) },
                 onClearFilters = { onEvent(DataBrowserEvent.OnClearFilters) },
                 onGoToRules = { navigateTo(Screen.Rules, navOptions { clearStack() }) },

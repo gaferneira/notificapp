@@ -2,7 +2,6 @@ package dev.gaferneira.notificapp.core.notification
 
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
-import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.core.notification.action.ReadAloudActionExecutor
 import dev.gaferneira.notificapp.core.notification.action.TtsController
 import dev.gaferneira.notificapp.core.notification.action.WebhookPayloadBuilder
@@ -34,12 +33,10 @@ import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
-import java.time.ZoneId
 
 /**
  * End-to-end: real [RuleEngine] + real [ActionDispatcher] proving that `{{field.<fieldId>}}`
@@ -107,8 +104,6 @@ class ActionFieldTokenEndToEndTest {
         val ruleRepository = mockk<RuleRepository>()
         val executionRepository = mockk<RuleExecutionRepository>()
         val deduplicator = mockk<NotificationDeduplicator>()
-        val timeProvider = mockk<CurrentTimeProvider>()
-        every { timeProvider.zone() } returns ZoneId.of("UTC")
         coEvery { deduplicator.isDuplicate(notification) } returns false
         coEvery { notificationRepository.saveNotification(notification) } returns Result.success(Unit)
         coEvery { ruleRepository.getRulesForApp(notification.packageName) } returns Result.success(listOf(rule))
@@ -120,7 +115,6 @@ class ActionFieldTokenEndToEndTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = executionRepository,
             actionDispatcher = dispatcher,
-            timeProvider = timeProvider,
             userPreferencesRepository = FakeUserPreferencesRepository(),
             ioDispatcher = dispatcherScope,
         )

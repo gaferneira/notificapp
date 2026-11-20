@@ -206,7 +206,6 @@
     <string name="rule_details_stats_today">Hoy %1$s</string>
     <string name="rule_details_stats_split">Modo de prueba: %1$d · En vivo: %2$d</string>
     <string name="rule_details_stats_empty">Aún no ha coincidido con ninguna notificación</string>
-    <string name="rule_details_stats_retention_note">Los conteos solo incluyen las notificaciones que aún se conservan en este dispositivo. Si eliminas automáticamente las notificaciones antiguas, los totales pueden ser menores de lo esperado.</string>
     <plurals name="rule_details_go_live_banner_matches">
         <item quantity="one">Ha coincidido con %1$d notificación en modo de prueba hasta ahora.</item>
         <item quantity="many">Ha coincidido con %1$d de notificaciones en modo de prueba hasta ahora.</item>
@@ -1076,7 +1075,6 @@
     <string name="notification_detail_field_type_currency">Moneda</string>
     <string name="notification_detail_field_type_boolean">Sí/No</string>
     <string name="notification_detail_actions">Acciones</string>
-    <string name="notification_detail_removed_action">Acción eliminada</string>
     <string name="notification_detail_outcome_success">Completada</string>
     <string name="notification_detail_outcome_failed">Fallida</string>
     <string name="notification_detail_outcome_skipped">Omitida</string>
@@ -1284,7 +1282,7 @@
     <string name="settings_battery_subtitle_restricted">Android puede detener Notificapp en segundo plano. Toca para permitir uso sin restricciones.</string>
     <string name="settings_battery_subtitle_unrestricted">Sin restricciones: Notificapp puede ejecutarse en segundo plano</string>
     <string name="settings_retention_title">Retención de notificaciones</string>
-    <string name="settings_retention_subtitle">Cuánto tiempo conservar las notificaciones procesadas</string>
+    <string name="settings_retention_subtitle">Cuánto tiempo conservar las notificaciones. Los datos extraídos y el historial se conservan.</string>
     <string name="settings_retention_30_days">30 días</string>
     <string name="settings_retention_90_days">90 días</string>
     <string name="settings_retention_forever">Para siempre</string>

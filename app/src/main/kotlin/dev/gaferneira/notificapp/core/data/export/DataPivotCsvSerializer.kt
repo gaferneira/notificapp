@@ -41,7 +41,7 @@ internal object DataPivotCsvSerializer {
                     if (name in columns.unitFields) add(field?.unit.orEmpty())
                 }
                 add(record.executionId)
-                add(record.notificationId)
+                add(record.notificationId.orEmpty())
             }
             writer.append(cells.joinToString(",") { escape(it) }).append(CRLF)
         }

@@ -43,7 +43,7 @@ class RealNotificationExtractionTest {
         method: ExtractionMethod,
         source: ExtractionSource = ExtractionSource.CONTENT,
     ): String? {
-        val notification = normalizer.normalize(raw, "App")
+        val notification = normalizer.normalize(raw, "App", java.time.ZoneOffset.UTC)
         val field = createTestField(id = "f", method = method, source = source)
         val rule = createTestRule(actions = listOf(createTestAction(type = ActionType.SAVE_DATA, fields = listOf(field))))
         return engine.evaluate(notification, listOf(rule), now).single().extractedData["f"]

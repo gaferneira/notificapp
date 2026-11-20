@@ -4,7 +4,7 @@
 Accepted
 
 ## Context
-The Room schema (`AppDatabase`, SQLCipher-encrypted) is at version 1 and the app has not shipped, so destructive schema changes are currently free. Once users have installed data, every change needs a migration, and several early pitfalls would silently destroy user data: `OnConflictStrategy.REPLACE` cascading deletes into child rows, hard FKs wiping execution history, strict JSON/enum decoding crashing on values written by a newer or older build.
+The Room schema (`AppDatabase`, SQLCipher-encrypted) is at version 1 and the app has not shipped, so destructive schema changes are currently free. Pre-launch iterations had bumped the schema to version 4; before release the history was reset: `CURRENT_VERSION` is back to 1 and `app/schemas/**/1.json` is the only exported schema. v1 is the frozen release baseline, so the first post-release change is 1 -> 2. Once users have installed data, every change needs a migration, and several early pitfalls would silently destroy user data: `OnConflictStrategy.REPLACE` cascading deletes into child rows, hard FKs wiping execution history, strict JSON/enum decoding crashing on values written by a newer or older build.
 
 ## Decision
 
@@ -16,7 +16,11 @@ The Room schema (`AppDatabase`, SQLCipher-encrypted) is at version 1 and the app
 6. **Enums are stored by name** with a tolerant fallback for unknown names (never throw on read).
 7. **Time:** dates as epoch day, instants as UTC epoch milliseconds.
 
+**Frozen fixtures:** `app/src/test/resources/frozen/backup-v1/` (plus `FrozenBackupRestoreTest` and `FrozenStoragePayloadTest`) pin the release-v1 backup sections and every JSON column payload; they must never be edited or regenerated. A failure means stored data or backups would break: add a migration or tolerant decode instead.
+
 ## Consequences
+
+**Developer devices:** installs from before the reset have a version-4 database; opening it with the v1 build is a downgrade (4 -> 1). DEBUG builds recover automatically because `fallbackToDestructiveMigration()` also enables destructive recreation on downgrade (Room 2.8.4: it sets `allowDestructiveMigrationOnDowngrade`); otherwise clear app data or reinstall. Release builds never have a fallback.
 
 **Positive:**
 - The first post-release migration is a small, tested change instead of a design exercise.

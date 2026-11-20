@@ -503,6 +503,7 @@ private val previewNotification = Notification(
     content = "ICA Kvantum charged you 153.50 kr",
     rawContent = "ICA Kvantum charged you 153.50 kr",
     timestamp = 0L,
+    utcOffsetMinutes = 0,
 )
 
 @Preview(showBackground = true)

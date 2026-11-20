@@ -96,7 +96,6 @@ class DateValueEpochDayTest {
                 notificationId = NOTIFICATION_ID,
                 ruleId = RULE_ID,
                 ruleName = "Rule",
-                triggeredActions = "[]",
                 createdAt = 1_000L,
             ),
         )

@@ -5,8 +5,10 @@ import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
 import dev.gaferneira.notificapp.core.notification.action.ActionPlan
-import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ActionResult
+import dev.gaferneira.notificapp.domain.model.ActionResultReason
+import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.ExtractedField
 import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.Notification
@@ -17,7 +19,6 @@ import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 import javax.inject.Inject
 
@@ -42,7 +44,6 @@ import javax.inject.Inject
  * @property ruleEngine Pure rule evaluation engine
  * @property ruleExecutionRepository Repository for recording rule executions
  * @property actionDispatcher Dispatches enabled rule actions to their registered executors
- * @property timeProvider Seam for the device time zone, used with the notification's timestamp to build the evaluation time for day-of-week/time-range conditions
  * @property userPreferencesRepository Source of the global monitoring-paused kill switch, checked
  * at the top of [invoke] so a paused user's notifications are never captured or processed
  * @property ioDispatcher Coroutine dispatcher for IO operations
@@ -55,7 +56,6 @@ class ProcessNotificationUseCase @Inject constructor(
     private val ruleEngine: RuleEngine,
     private val ruleExecutionRepository: RuleExecutionRepository,
     private val actionDispatcher: ActionDispatcher,
-    private val timeProvider: CurrentTimeProvider,
     private val userPreferencesRepository: UserPreferencesRepository,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
@@ -116,14 +116,15 @@ class ProcessNotificationUseCase @Inject constructor(
                 return@withContext Result.success(emptyList())
             }
 
-            // Evaluate against the notification's arrival time in the device zone, not "now", so
-            // re-evaluating a stored notification is deterministic.
-            val zone = timeProvider.zone()
+            // Evaluate against the notification's arrival wall clock (timestamp + the offset stored at
+            // capture), not "now" and not the current device zone, so re-evaluating a stored
+            // notification is deterministic even after the user travelled.
+            val zone = ZoneOffset.ofTotalSeconds(notification.utcOffsetMinutes * SECONDS_PER_MINUTE)
             val arrival = LocalDateTime.ofInstant(Instant.ofEpochMilli(notification.timestamp), zone)
             val matches = ruleEngine.evaluate(notification, rules, arrival, zone)
-            val outcomesPerMatch = executeActions(notification, matches)
+            val runsPerMatch = executeActions(notification, matches)
             val executions = matches.mapIndexedNotNull { index, match ->
-                val execution = match.toExecution(notification.id, outcomesPerMatch[index])
+                val execution = match.toExecution(notification, runsPerMatch[index])
                 // Extraction persistence is gated by the Extract-data (SAVE_DATA) action: without an
                 // enabled one, field values are not saved, even though the execution record (and any
                 // other action outcomes) still are. saveDataFields() is naturally empty in that case.
@@ -154,28 +155,36 @@ class ProcessNotificationUseCase @Inject constructor(
     /**
      * Runs the actions of every matched rule in two phases (ADR 010): all non-terminal actions rule by
      * rule first, then at most one terminal action (dismiss over snooze) for the whole notification;
-     * the other terminal actions are recorded as [ActionOutcome.SUPPRESSED] without executing. Dry-run
-     * rules never reach the dispatcher and record no outcomes. Returns the outcomes keyed by action id,
-     * one map per match, in match order.
+     * the other terminal actions are recorded as [ActionOutcome.SUPPRESSED] without executing, with the
+     * [ActionResultReason] naming the terminal action that won. Dry-run rules never reach the dispatcher
+     * and record no outcomes. Returns the runs keyed by action id, one map per match, in match order.
      */
-    private suspend fun executeActions(notification: Notification, matches: List<RuleMatch>): List<Map<String, ActionOutcome>> {
+    private suspend fun executeActions(notification: Notification, matches: List<RuleMatch>): List<Map<String, ActionRun>> {
         val plan = ActionPlan.of(matches.map { if (it.rule.isDryRun) emptyList() else it.rule.actions })
         val fields = matches.map { it.toExtractedFields() }
-        val outcomes = matches.map { mutableMapOf<String, ActionOutcome>() }
+        val runs = matches.map { mutableMapOf<String, ActionRun>() }
         plan.phaseOne.forEachIndexed { index, actions ->
             if (actions.isNotEmpty()) {
-                outcomes[index] += actionDispatcher.executeAll(notification, actions, fields[index])
+                actionDispatcher.executeAll(notification, actions, fields[index]).forEach { (id, outcome) -> runs[index][id] = ActionRun(outcome) }
             }
         }
         plan.terminal?.let { terminal ->
-            outcomes[terminal.ruleIndex] +=
-                actionDispatcher.executeAll(notification, listOf(terminal.action), fields[terminal.ruleIndex])
+            actionDispatcher.executeAll(notification, listOf(terminal.action), fields[terminal.ruleIndex])
+                .forEach { (id, outcome) -> runs[terminal.ruleIndex][id] = ActionRun(outcome) }
+        }
+        val supersededReason = when (plan.terminal?.action?.type) {
+            ActionType.DISMISS_NOTIFICATION -> ActionResultReason.SUPERSEDED_BY_DISMISS
+            ActionType.SNOOZE_NOTIFICATION -> ActionResultReason.SUPERSEDED_BY_SNOOZE
+            else -> null
         }
         plan.suppressed.forEachIndexed { index, actions ->
-            actions.forEach { outcomes[index][it.id] = ActionOutcome.SUPPRESSED }
+            actions.forEach { runs[index][it.id] = ActionRun(ActionOutcome.SUPPRESSED, supersededReason) }
         }
-        return outcomes
+        return runs
     }
+
+    /** What running (or not running) one action produced: its outcome and an optional stable reason code. */
+    private data class ActionRun(val outcome: ActionOutcome, val reason: String? = null)
 
     /**
      * Whether any of these matches earns a raw-content scrub: the rule must not be dry-run, must
@@ -215,20 +224,24 @@ class ProcessNotificationUseCase @Inject constructor(
     }
 
     /**
-     * Build a [RuleExecution] from a matched rule, mirroring the rule's enabled actions and the
-     * outcomes already recorded for them by [ActionDispatcher.executeAll].
+     * Build a [RuleExecution] from a matched rule: a snapshot of the rule's enabled actions (id and type
+     * as they are now) with the [runs] already recorded for them. The source app and capture time are
+     * copied from [notification] so the execution stays displayable after retention removes it.
      */
-    private fun RuleMatch.toExecution(notificationId: String, actionOutcomes: Map<String, ActionOutcome>): RuleExecution {
-        val enabledActions = rule.actions.filter { it.isEnabled }.toImmutableList()
-        return RuleExecution(
-            id = UUID.randomUUID().toString(),
-            notificationId = notificationId,
-            ruleId = rule.id,
-            ruleName = rule.name,
-            triggeredActions = enabledActions.map { it.id },
-            triggeredRuleActions = enabledActions,
-            actionOutcomes = actionOutcomes,
-            wasDryRun = rule.isDryRun,
-        )
-    }
+    private fun RuleMatch.toExecution(notification: Notification, runs: Map<String, ActionRun>): RuleExecution = RuleExecution(
+        id = UUID.randomUUID().toString(),
+        notificationId = notification.id,
+        ruleId = rule.id,
+        ruleName = rule.name,
+        packageName = notification.packageName,
+        appName = notification.appName,
+        notificationTimestamp = notification.timestamp,
+        notificationUtcOffsetMinutes = notification.utcOffsetMinutes,
+        actionResults = rule.actions.filter { it.isEnabled }.map { action ->
+            ActionResult(action.id, action.type, runs[action.id]?.outcome, runs[action.id]?.reason)
+        },
+        wasDryRun = rule.isDryRun,
+    )
 }
+
+private const val SECONDS_PER_MINUTE = 60

@@ -26,7 +26,8 @@ import org.robolectric.annotation.Config
 /**
  * Execution history must survive deleting a rule or removing a field: `rule_executions.rule_id`
  * and `extracted_field_values.rule_field_id` are `ON DELETE SET NULL`, with name/type snapshots
- * keeping the rows displayable, while deleting the *notification* still cascades (retention).
+ * keeping the rows displayable; deleting the *notification* (retention) keeps them too
+ * (see `RetentionKeepsCapturedDataTest`).
  *
  * Runs on the JVM via Robolectric against an in-memory Room database (no SQLCipher).
  */
@@ -131,13 +132,13 @@ class HistorySurvivalTest {
     }
 
     @Test
-    fun `deleting the notification still cascades to its executions and values`() = runBlocking<Unit> {
+    fun `deleting the notification keeps its executions and values with a null notification id`() = runBlocking<Unit> {
         seed()
 
         database.notificationDao().deleteById(NOTIFICATION_ID)
 
-        database.ruleExecutionDao().getAll() shouldBe emptyList()
-        database.extractedFieldValueDao().getCount() shouldBe 0
+        database.ruleExecutionDao().getAll().single().notificationId shouldBe null
+        database.extractedFieldValueDao().getCount() shouldBe 2
     }
 
     @Test
@@ -239,7 +240,6 @@ class HistorySurvivalTest {
         notificationId = NOTIFICATION_ID,
         ruleId = ruleId,
         ruleName = ruleName,
-        triggeredActions = "[]",
         createdAt = 1_000L,
     )
 

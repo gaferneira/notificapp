@@ -48,6 +48,16 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `the capture utc offset round-trips between entity and domain model`() = runTest(testDispatcher) {
+        every { dao.getAll() } returns flowOf(listOf(entity("n1").copy(utcOffsetMinutes = 330)))
+
+        repository.observeAllNotifications().test {
+            awaitItem().single().utcOffsetMinutes shouldBe 330
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `isProcessed is true when the entity has applied rules even if the flag itself is false`() = runTest(testDispatcher) {
         every { dao.getAll() } returns flowOf(listOf(entity("n1", isProcessed = false, appliedRulesCount = 2)))
 
@@ -59,17 +69,17 @@ class NotificationRepositoryImplTest {
 
     @Test
     fun `deleteAll delegates to the dao`() = runTest(testDispatcher) {
-        coEvery { dao.deleteAll() } returns Unit
+        coEvery { dao.deleteAllWithCollectedData() } returns Unit
 
         val result = repository.deleteAll()
 
         result.isSuccess shouldBe true
-        coVerify(exactly = 1) { dao.deleteAll() }
+        coVerify(exactly = 1) { dao.deleteAllWithCollectedData() }
     }
 
     @Test
     fun `deleteAll maps a dao exception to Result_failure without throwing`() = runTest(testDispatcher) {
-        coEvery { dao.deleteAll() } throws SQLException("db locked")
+        coEvery { dao.deleteAllWithCollectedData() } throws SQLException("db locked")
 
         val result = repository.deleteAll()
 

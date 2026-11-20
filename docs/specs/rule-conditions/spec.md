@@ -14,7 +14,7 @@ Defines the typed `RuleCondition` families a rule can be gated on — notificati
 - **THEN** it returns a boolean and does not throw
 
 ### Requirement: Day-of-week matching
-`DayOfWeekCondition(days: Set<DayOfWeek>)` SHALL match the notification's arrival time (its capture timestamp in the device time zone, never the wall clock at evaluation) when its `DayOfWeek` is a member of `days`. An empty `days` set SHALL match no day (fail-closed, not "match every day").
+`DayOfWeekCondition(days: Set<DayOfWeek>)` SHALL match the notification's arrival time (its capture timestamp read with the UTC offset stored on the notification at capture, never the wall clock at evaluation and never the current device zone) when its `DayOfWeek` is a member of `days`. An empty `days` set SHALL match no day (fail-closed, not "match every day").
 
 #### Scenario: Single day matches
 - **WHEN** a `DayOfWeekCondition` contains only `MONDAY` and the notification arrived on Monday

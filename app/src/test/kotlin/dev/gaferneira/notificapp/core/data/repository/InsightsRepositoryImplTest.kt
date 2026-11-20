@@ -1,7 +1,6 @@
 package dev.gaferneira.notificapp.core.data.repository
 
 import dev.gaferneira.notificapp.core.common.Failure
-import dev.gaferneira.notificapp.core.data.local.dao.ActionTypeRow
 import dev.gaferneira.notificapp.core.data.local.dao.DailyOutcomesRow
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
@@ -85,7 +84,6 @@ class InsightsRepositoryImplTest {
         quiet: List<RuleRef> = emptyList(),
         topApps: List<AppActivity> = emptyList(),
         outcomes: List<String> = emptyList(),
-        actionTypes: List<ActionTypeRow> = emptyList(),
         dailyFlow: Flow<List<TrendPoint>> = flowOf(daily),
         capturedDaily: List<TrendPoint> = emptyList(),
         handledDaily: List<TrendPoint> = emptyList(),
@@ -99,14 +97,13 @@ class InsightsRepositoryImplTest {
         every { ruleExecutionDao.observeDailyCountsSince(any()) } returns dailyFlow
         every { notificationDao.observeDailyCountsSince(any()) } returns flowOf(capturedDaily)
         every { notificationDao.observeDailyProcessedCountsSince(any()) } returns flowOf(handledDaily)
-        every { ruleExecutionDao.observeDailyActionOutcomesSince(any()) } returns flowOf(failedDaily)
-        every { ruleExecutionDao.observeRuleActionOutcomesSince(any()) } returns flowOf(ruleOutcomes)
+        every { ruleExecutionDao.observeDailyActionResultsSince(any()) } returns flowOf(failedDaily)
+        every { ruleExecutionDao.observeRuleActionResultsSince(any()) } returns flowOf(ruleOutcomes)
         every { extractedFieldValueDao.observeNumericTotalsSince(any()) } returns flowOf(totals)
         every { ruleExecutionDao.observeTopRulesSince(any(), any()) } returns flowOf(topRules)
         every { ruleDao.observeQuietRulesSince(any()) } returns flowOf(quiet)
         every { notificationDao.observeTopAppsSince(any(), any()) } returns flowOf(topApps)
-        every { ruleExecutionDao.observeActionOutcomesSince(any()) } returns flowOf(outcomes)
-        every { ruleDao.observeActionTypes() } returns flowOf(actionTypes)
+        every { ruleExecutionDao.observeActionResultsSince(any()) } returns flowOf(outcomes)
     }
 
     private suspend fun TestScope.summary(period: InsightsPeriod = InsightsPeriod.DAYS_7): InsightsSummary = repository().observeSummary(period).first().getOrThrow()
@@ -128,9 +125,9 @@ class InsightsRepositoryImplTest {
             handledDaily = listOf(TrendPoint("2026-03-15", 2)),
             daily = listOf(TrendPoint("2026-03-13", 4)),
             failedDaily = listOf(
-                DailyOutcomesRow("2026-03-12", """{"a1":"FAILED","a2":"SUCCESS"}"""),
-                DailyOutcomesRow("2026-03-12", """{"a1":"FAILED","a2":"FAILED"}"""),
-                DailyOutcomesRow("2026-03-11", """{"a1":"SUCCESS"}"""),
+                DailyOutcomesRow("2026-03-12", results(WEBHOOK to "FAILED", DISMISS to "SUCCESS")),
+                DailyOutcomesRow("2026-03-12", results(WEBHOOK to "FAILED", DISMISS to "FAILED")),
+                DailyOutcomesRow("2026-03-11", results(WEBHOOK to "SUCCESS")),
                 DailyOutcomesRow("2026-03-10", "not json"),
             ),
         )
@@ -201,16 +198,12 @@ class InsightsRepositoryImplTest {
     fun `given mixed action outcomes, when observing, then they aggregate per type with skipped and suppressed merged`() = runTest {
         stubDaos(
             outcomes = listOf(
-                """{"a1":"SUCCESS","a2":"FAILED"}""",
-                """{"a1":"FAILED"}""",
-                """{"a1":"SKIPPED","gone":"SUCCESS"}""",
-                """{"a1":"SUPPRESSED"}""",
+                results(WEBHOOK to "SUCCESS", DISMISS to "FAILED"),
+                results(WEBHOOK to "FAILED"),
+                results(WEBHOOK to "SKIPPED", WEBHOOK to "SUCCESS"),
+                results(WEBHOOK to "SUPPRESSED"),
+                """[{"actionId":"x","type":"REMOVED_TYPE","outcome":"SUCCESS"},{"actionId":"y","type":"SEND_WEBHOOK"}]""",
                 "not json",
-            ),
-            actionTypes = listOf(
-                ActionTypeRow("a1", ActionType.SEND_WEBHOOK.name),
-                ActionTypeRow("a2", ActionType.DISMISS_NOTIFICATION.name),
-                ActionTypeRow("a3", "REMOVED_TYPE"),
             ),
         )
 
@@ -218,9 +211,9 @@ class InsightsRepositoryImplTest {
 
         result.actionOutcomes shouldBe mapOf(
             ActionType.DISMISS_NOTIFICATION to OutcomeCounts(failed = 1),
-            ActionType.SEND_WEBHOOK to OutcomeCounts(success = 1, failed = 1, skipped = 2),
+            ActionType.SEND_WEBHOOK to OutcomeCounts(success = 2, failed = 1, skipped = 2),
         )
-        // run = SUCCESS + FAILED across all outcomes (including the orphaned "gone" action)
+        // run = SUCCESS + FAILED; unknown types and results without an outcome are ignored
         result.actionsRunCount shouldBe 4
         result.actionsFailedCount shouldBe 2
     }
@@ -307,15 +300,11 @@ class InsightsRepositoryImplTest {
     @Test
     fun `given outcomes across rules, when observing the breakdown, then rows group per type and rule with failures first`() = runTest {
         stubDaos(
-            actionTypes = listOf(
-                ActionTypeRow("a1", ActionType.SEND_WEBHOOK.name),
-                ActionTypeRow("a2", ActionType.DISMISS_NOTIFICATION.name),
-            ),
             ruleOutcomes = listOf(
-                RuleOutcomesRow("r1", "Alpha", """{"a1":"SUCCESS","a2":"FAILED"}"""),
-                RuleOutcomesRow("r1", "Alpha", """{"a1":"SUPPRESSED","gone":"FAILED"}"""),
-                RuleOutcomesRow("r2", "Beta", """{"a1":"FAILED"}"""),
-                RuleOutcomesRow(null, "Deleted", """{"a1":"SUCCESS"}"""),
+                RuleOutcomesRow("r1", "Alpha", results(WEBHOOK to "SUCCESS", DISMISS to "FAILED")),
+                RuleOutcomesRow("r1", "Alpha", results(WEBHOOK to "SUPPRESSED")),
+                RuleOutcomesRow("r2", "Beta", results(WEBHOOK to "FAILED")),
+                RuleOutcomesRow(null, "Deleted", results(WEBHOOK to "SUCCESS")),
             ),
         )
 
@@ -332,11 +321,10 @@ class InsightsRepositoryImplTest {
     @Test
     fun `given a type filter, when observing the breakdown, then only that type is kept and the window starts at the period start`() = runTest {
         stubDaos(
-            actionTypes = listOf(ActionTypeRow("a1", ActionType.SEND_WEBHOOK.name), ActionTypeRow("a2", ActionType.DISMISS_NOTIFICATION.name)),
-            ruleOutcomes = listOf(RuleOutcomesRow("r1", "Alpha", """{"a1":"SUCCESS","a2":"FAILED"}""")),
+            ruleOutcomes = listOf(RuleOutcomesRow("r1", "Alpha", results(WEBHOOK to "SUCCESS", DISMISS to "FAILED"))),
         )
         val sinceSlot = mutableListOf<Long>()
-        every { ruleExecutionDao.observeRuleActionOutcomesSince(capture(sinceSlot)) } returns flowOf(listOf(RuleOutcomesRow("r1", "Alpha", """{"a1":"SUCCESS","a2":"FAILED"}""")))
+        every { ruleExecutionDao.observeRuleActionResultsSince(capture(sinceSlot)) } returns flowOf(listOf(RuleOutcomesRow("r1", "Alpha", results(WEBHOOK to "SUCCESS", DISMISS to "FAILED"))))
 
         val rows = repository().observeActionBreakdown(ActionType.SEND_WEBHOOK, InsightsPeriod.DAYS_7).first().getOrThrow()
 
@@ -347,7 +335,7 @@ class InsightsRepositoryImplTest {
     @Test
     fun `given a failing DAO flow, when observing the breakdown, then a mapped Failure result is emitted`() = runTest {
         stubDaos()
-        every { ruleExecutionDao.observeRuleActionOutcomesSince(any()) } returns flow { throw IllegalStateException("db exploded") }
+        every { ruleExecutionDao.observeRuleActionResultsSince(any()) } returns flow { throw IllegalStateException("db exploded") }
 
         val result = repository().observeActionBreakdown(null, InsightsPeriod.DAYS_7).first()
 
@@ -355,7 +343,14 @@ class InsightsRepositoryImplTest {
         result.exceptionOrNull().shouldBeInstanceOf<Failure.ApplicationException>()
     }
 
+    /** `action_results` JSON for (action type, outcome name) pairs; ids are irrelevant to aggregation. */
+    private fun results(vararg pairs: Pair<ActionType, String>): String = pairs.withIndex().joinToString(",", "[", "]") { (i, pair) ->
+        """{"actionId":"a$i","type":"${pair.first.name}","outcome":"${pair.second}"}"""
+    }
+
     private companion object {
+        val WEBHOOK = ActionType.SEND_WEBHOOK
+        val DISMISS = ActionType.DISMISS_NOTIFICATION
         val NOW: Long = ZonedDateTime.of(2026, 3, 15, 12, 0, 0, 0, ZoneId.systemDefault()).toInstant().toEpochMilli()
         const val THIRTY_DAYS_MILLIS = 30L * 24 * 60 * 60 * 1000
     }

@@ -6,6 +6,7 @@ import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.ExtractedFieldValue
 import dev.gaferneira.notificapp.domain.model.FieldChange
@@ -97,7 +98,7 @@ class NotificationDetailViewModelTest {
     private fun execution(
         ruleId: String = "rule-1",
         data: Map<String, String> = mapOf("f-amount" to "123"),
-        actions: List<String> = listOf("save-$ruleId", "dismiss-$ruleId"),
+        actions: List<Pair<String, ActionType>> = listOf("save-$ruleId" to ActionType.SAVE_DATA, "dismiss-$ruleId" to ActionType.DISMISS_NOTIFICATION),
         values: List<ExtractedFieldValue> = data.map { (fieldId, text) -> storedValue(fieldId, "snapshot-$fieldId", RuleField.FieldType.STRING, text) },
     ) = RuleExecution(
         id = "exec-$ruleId",
@@ -105,8 +106,7 @@ class NotificationDetailViewModelTest {
         ruleId = ruleId,
         ruleName = "Snapshot $ruleId",
         extractedValues = values,
-        triggeredActions = actions,
-        actionOutcomes = actions.associateWith { ActionOutcome.SUCCESS },
+        actionResults = actions.map { (id, type) -> ActionResult(id, type, ActionOutcome.SUCCESS) },
         createdAt = 5_000L,
     )
 
@@ -281,14 +281,26 @@ class NotificationDetailViewModelTest {
         }
 
         @Test
-        fun `an action removed from the rule has a null type but keeps its outcome`() {
-            createViewModel(rules = listOf(rule()), executions = listOf(execution(actions = listOf("removed-action"))))
+        fun `an action removed from the rule keeps its snapshot type and outcome`() {
+            createViewModel(
+                rules = listOf(rule()),
+                executions = listOf(execution(actions = listOf("removed-action" to ActionType.SEND_WEBHOOK))),
+            )
             load()
 
             val action = viewModel.uiState.value.executions.single().triggeredActions.single()
-            action.type shouldBe null
+            action.type shouldBe ActionType.SEND_WEBHOOK
             action.actionId shouldBe "removed-action"
             action.outcome shouldBe ActionOutcome.SUCCESS
+        }
+
+        @Test
+        fun `history keeps each action's type when the whole rule was deleted`() {
+            createViewModel(rules = emptyList(), executions = listOf(execution()))
+            load()
+
+            viewModel.uiState.value.executions.single().triggeredActions.map { it.type } shouldBe
+                listOf(ActionType.SAVE_DATA, ActionType.DISMISS_NOTIFICATION)
         }
 
         @Test

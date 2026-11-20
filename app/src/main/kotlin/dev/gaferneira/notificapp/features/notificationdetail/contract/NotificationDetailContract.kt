@@ -133,14 +133,14 @@ object NotificationDetailContract {
     /**
      * Display data for a triggered action and how it turned out.
      *
-     * @property type `null` when the action was removed from the rule; the UI shows a generic
-     *   fallback. Otherwise the UI maps it with `ActionType.ui()`.
-     * @property outcome `null` for legacy rows recorded before outcomes were tracked (TD-5) -
-     *   "no data", distinct from [ActionOutcome.SKIPPED] (the dispatcher decided not to run it).
+     * @property type The action's type at execution time (snapshot), mapped by the UI with `ActionType.ui()`;
+     *   still known after the action or its rule was edited or deleted.
+     * @property outcome `null` when no outcome was recorded (dry run, or an outcome this build does not
+     *   know) - "no data", distinct from [ActionOutcome.SKIPPED] (the dispatcher decided not to run it).
      */
     data class TriggeredActionDisplay(
         val actionId: String,
-        val type: ActionType?,
+        val type: ActionType,
         val outcome: ActionOutcome?,
     )
 

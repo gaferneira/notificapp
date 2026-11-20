@@ -2,8 +2,8 @@ package dev.gaferneira.notificapp.core.notification
 
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
-import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
@@ -22,7 +22,6 @@ import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -39,11 +38,9 @@ class ProcessNotificationUseCaseTest {
     private lateinit var ruleRepository: RuleRepository
     private lateinit var ruleExecutionRepository: RuleExecutionRepository
     private lateinit var actionDispatcher: ActionDispatcher
-    private lateinit var timeProvider: CurrentTimeProvider
     private lateinit var userPreferencesRepository: FakeUserPreferencesRepository
     private lateinit var useCase: ProcessNotificationUseCase
     private val testDispatcher = StandardTestDispatcher()
-    private val fixedNow = LocalDateTime.of(2026, 7, 6, 12, 0)
     private val zone = ZoneId.of("UTC")
 
     @BeforeEach
@@ -53,10 +50,7 @@ class ProcessNotificationUseCaseTest {
         ruleRepository = mockk()
         ruleExecutionRepository = mockk()
         actionDispatcher = mockk()
-        timeProvider = mockk()
         userPreferencesRepository = FakeUserPreferencesRepository()
-        every { timeProvider.now() } returns fixedNow
-        every { timeProvider.zone() } returns zone
         useCase = ProcessNotificationUseCase(
             deduplicator = deduplicator,
             notificationRepository = notificationRepository,
@@ -64,7 +58,6 @@ class ProcessNotificationUseCaseTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = ruleExecutionRepository,
             actionDispatcher = actionDispatcher,
-            timeProvider = timeProvider,
             userPreferencesRepository = userPreferencesRepository,
             ioDispatcher = testDispatcher,
         )
@@ -194,10 +187,35 @@ class ProcessNotificationUseCaseTest {
         val execution = executions[0]
         execution.ruleId shouldBe "rule-1"
         execution.notificationId shouldBe notification.id
-        execution.actionOutcomes shouldBe mapOf("action-1" to ActionOutcome.SUCCESS)
-        execution.triggeredActions shouldBe listOf("action-1")
+        execution.actionResults shouldBe listOf(ActionResult("action-1", action.type, ActionOutcome.SUCCESS))
 
         coVerify(exactly = 1) { ruleExecutionRepository.saveExecution(execution, any(), rule.saveDataFields()) }
+    }
+
+    @Test
+    fun `the execution snapshots the source app and capture time so it outlives the notification`() = runTest(testDispatcher) {
+        // Given: a notification with a known app, capture time and UTC offset, and one matching rule
+        val notification = createTestNotification(title = "ICA Kvantum").copy(
+            appName = "Banking",
+            timestamp = 1_700_000_000_000L,
+            utcOffsetMinutes = 120,
+        )
+        val condition = createTestCondition(condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = "ICA")
+        val rule = createTestRule(id = "rule-1", conditions = listOf(condition), actions = listOf(createTestAction(id = "action-1")))
+        coEvery { deduplicator.isDuplicate(notification) } returns false
+        coEvery { notificationRepository.saveNotification(notification) } returns Result.success(Unit)
+        coEvery { ruleRepository.getRulesForApp(notification.packageName) } returns Result.success(listOf(rule))
+        coEvery { actionDispatcher.executeAll(notification, rule.actions) } returns mapOf("action-1" to ActionOutcome.SUCCESS)
+        coEvery { ruleExecutionRepository.saveExecution(any(), any(), any()) } returns Result.success(Unit)
+
+        // When
+        val execution = useCase.invoke(notification).getOrThrow().single()
+
+        // Then: the app and capture time are copied onto the execution
+        execution.packageName shouldBe notification.packageName
+        execution.appName shouldBe "Banking"
+        execution.notificationTimestamp shouldBe 1_700_000_000_000L
+        execution.notificationUtcOffsetMinutes shouldBe 120
     }
 
     @Test
@@ -225,8 +243,7 @@ class ProcessNotificationUseCaseTest {
         result.isSuccess shouldBe true
         val execution = result.getOrThrow().single()
         execution.wasDryRun shouldBe true
-        execution.actionOutcomes shouldBe emptyMap()
-        execution.triggeredActions shouldBe listOf("action-1")
+        execution.actionResults shouldBe listOf(ActionResult("action-1", action.type, outcome = null))
         coVerify(exactly = 0) { actionDispatcher.executeAll(any(), any()) }
     }
 
@@ -329,7 +346,6 @@ class ProcessNotificationUseCaseTest {
         val arrival = LocalDateTime.of(2026, 7, 6, 23, 59)
         val notification = createTestNotification(timestamp = arrival.atZone(zone).toInstant().toEpochMilli())
         val rule = createTestRule(id = "rule-1", conditions = listOf(createTestDayOfWeekCondition(days = setOf(DayOfWeek.MONDAY))))
-        every { timeProvider.now() } returns LocalDateTime.of(2026, 7, 7, 0, 1)
         val realEngineUseCase = ProcessNotificationUseCase(
             deduplicator = deduplicator,
             notificationRepository = notificationRepository,
@@ -337,7 +353,6 @@ class ProcessNotificationUseCaseTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = ruleExecutionRepository,
             actionDispatcher = actionDispatcher,
-            timeProvider = timeProvider,
             userPreferencesRepository = userPreferencesRepository,
             ioDispatcher = testDispatcher,
         )
@@ -350,6 +365,26 @@ class ProcessNotificationUseCaseTest {
 
         // Then: the Monday rule matched, since the arrival day (not "now") decides
         result.getOrThrow().size shouldBe 1
+    }
+
+    @Test
+    fun `evaluation uses the stored capture offset, not the device zone`() = runTest(testDispatcher) {
+        // Given: a Monday-only rule and a notification captured Tuesday 00:30 at UTC+02:00, i.e. Monday
+        // 22:30Z: the capture-local day was Tuesday while the UTC day is Monday
+        val capturedLocal = LocalDateTime.of(2026, 7, 7, 0, 30)
+        val offset = java.time.ZoneOffset.ofHours(2)
+        val notification = createTestNotification(timestamp = capturedLocal.toInstant(offset).toEpochMilli())
+            .copy(utcOffsetMinutes = 120)
+        val rule = createTestRule(id = "rule-1", conditions = listOf(createTestDayOfWeekCondition(days = setOf(DayOfWeek.MONDAY))))
+        coEvery { ruleRepository.getRulesForApp(notification.packageName) } returns Result.success(listOf(rule))
+        coEvery { actionDispatcher.executeAll(any(), any()) } returns emptyMap()
+        coEvery { ruleExecutionRepository.saveExecution(any(), any(), any()) } returns Result.success(Unit)
+
+        // When: evaluating
+        val result = useCase.evaluateAndPersist(notification)
+
+        // Then: the Monday-only rule does not match, because the capture-local day was Tuesday
+        result.getOrThrow().size shouldBe 0
     }
 
     @Test

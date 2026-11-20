@@ -62,7 +62,6 @@ class ExtractionPreviewerTest {
                 valueDate = null,
             )
         },
-        triggeredActions = emptyList(),
         createdAt = 1L,
     )
 

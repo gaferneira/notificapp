@@ -206,7 +206,7 @@ flowchart LR
 5. **Persist**: `NotificationRepository` saves new notification to database
 6. **Match & Extract**: `RuleEngine.evaluate(notification, rules)` (rules loaded via `RuleRepository`) returns pure `RuleMatch` results — `RuleMatcher` checks conditions, `FieldExtractor` extracts fields; no I/O in this step
 7. **Execute Actions**: `ActionDispatcher` runs each matched rule's actions through the `ActionExecutor` registered for its `ActionType` (Hilt multibindings), recording a per-action `ActionOutcome` (`SUCCESS`/`FAILED`/`SKIPPED`). Dismiss/snooze reach the live listener via the narrow `SystemNotificationController` interface
-8. **Save**: `ProcessNotificationUseCase` saves `RuleExecution` (with `actionOutcomes`) and `ExtractedFieldValue` rows via `RuleExecutionRepository`, transactionally
+8. **Save**: `ProcessNotificationUseCase` saves `RuleExecution` (with a per-action `ActionResult` snapshot: id, type, outcome and an optional stable `reason` code such as `superseded_by_dismiss`, stored as the tolerantly decoded `action_results` JSON column per ADR 015) and `ExtractedFieldValue` rows via `RuleExecutionRepository`, transactionally
 9. **Display**: UI screens query repositories to show notifications, rules, and execution results (including per-action outcome glyphs in Notification Detail)
 
 ### Design Rationale
@@ -340,11 +340,14 @@ data class Rule(
 // One record per rule match against a notification
 data class RuleExecution(
     val id: String,
-    val notificationId: String,
+    val notificationId: String?, // null once retention removed the notification (the execution is kept)
     val ruleId: String?, // null once the rule was deleted (history is kept)
-    val triggeredActions: List<String>,
-    val triggeredRuleActions: List<RuleAction> = emptyList(),
-    val actionOutcomes: Map<String, ActionOutcome> = emptyMap(), // actionId -> SUCCESS/FAILED/SKIPPED
+    val packageName: String, // snapshots of the source app / capture time, so history never needs the notification row
+    val appName: String,
+    val notificationTimestamp: Long,
+    val notificationUtcOffsetMinutes: Int,
+    // Snapshot of each enabled action at execution time; stored as the `action_results` JSON column
+    val actionResults: List<ActionResult> = emptyList(), // ActionResult(actionId, type, outcome?, reason?)
     val extractedValues: List<ExtractedFieldValue> = emptyList(), // loaded from extracted_field_values (Room @Relation)
     val createdAt: Long = System.currentTimeMillis(),
 )
@@ -393,7 +396,7 @@ data class ExtractedFieldValue(
 - Map database entities to domain models
 - Handle errors gracefully by returning `Result<T>` or sealed `DataResult`
 - Provide reactive streams (Flow)
-- **History outlives rules**: `rule_executions.rule_id` and `extracted_field_values.rule_field_id` are nullable with `ON DELETE SET NULL`; deleting a notification still cascades (retention). Each row snapshots what the UI needs (`rule_executions.rule_name`, `extracted_field_values.field_name` / `field_type`), so queries that read history `LEFT JOIN rules` / `rule_fields` and `COALESCE` to the snapshot (live name wins while the rule/field exists), and field-type filters read the snapshot `field_type`. Per-rule queries (stats, quiet rules) stay on the plain `rule_id`. UI must treat a null `ruleId` as "deleted": show the snapshot name, no navigation to the rule.
+- **History outlives rules**: `rule_executions.rule_id` and `extracted_field_values.rule_field_id` are nullable with `ON DELETE SET NULL`; `rule_executions.notification_id` is likewise nullable `ON DELETE SET NULL`, so retention removes only the raw notification and captured data stays until the user deletes it (explicit deletes remove executions in code, in one transaction). Each row snapshots what the UI needs (`rule_executions.rule_name`, `package_name`, `app_name`, `notification_timestamp`, `notification_utc_offset_minutes`, `extracted_field_values.field_name` / `field_type`), so queries that read history never need the notification row (title/content previews `LEFT JOIN notifications`) and `LEFT JOIN rules` / `rule_fields` and `COALESCE` to the snapshot (live name wins while the rule/field exists), and field-type filters read the snapshot `field_type`. Per-rule queries (stats, quiet rules) stay on the plain `rule_id`. UI must treat a null `ruleId` as "deleted": show the snapshot name, no navigation to the rule.
 
 **Schema evolution:** the Room schema is frozen at the first public release; later changes must be additive, migrated (`@AutoMigration` or a tested `Migration`), and never use `OnConflictStrategy.REPLACE` on tables with cascade children. See [ADR 015](adr/015-database-evolution-policy.md).
 

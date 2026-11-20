@@ -127,23 +127,25 @@ interface NotificationRepository {
     suspend fun redactContent(notificationId: String): Result<Unit>
 
     /**
-     * Delete a notification.
+     * Delete a notification at the user's request, together with the rule executions and extracted
+     * values recorded for it.
      */
     suspend fun deleteNotification(id: String): Result<Unit>
 
     /**
-     * Delete old notifications (cleanup).
+     * Retention cleanup: delete notifications older than [timestamp]. Only the raw notifications go;
+     * rule executions and extracted values stay until the user deletes them.
      */
     suspend fun deleteOlderThan(timestamp: Long): Result<Unit>
 
     /**
-     * Delete all notifications for an app.
+     * Delete an app's notifications together with every rule execution and extracted value recorded for it.
      */
     suspend fun deleteByApp(packageName: String): Result<Unit>
 
     /**
-     * Delete every notification. Rule executions and extracted field values cascade
-     * (foreign keys), so all collected data goes; rules and monitored apps are untouched.
+     * Delete every notification together with every rule execution and extracted value ("Clear all
+     * data"); rules, webhooks and monitored apps are untouched.
      */
     suspend fun deleteAll(): Result<Unit>
 

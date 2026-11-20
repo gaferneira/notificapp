@@ -2,9 +2,10 @@ package dev.gaferneira.notificapp.core.notification
 
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
-import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
+import dev.gaferneira.notificapp.domain.model.ActionResult
+import dev.gaferneira.notificapp.domain.model.ActionResultReason
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.ExtractedFields
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
@@ -12,6 +13,7 @@ import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleAction
+import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
@@ -22,13 +24,11 @@ import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.ZoneId
 import javax.inject.Provider
 
 /** Two-phase action execution across all matched rules (ADR 010 / action-execution spec). */
@@ -55,8 +55,6 @@ class ProcessNotificationActionOrderingTest {
         val notificationRepository = mockk<NotificationRepository>()
         val executionRepository = mockk<RuleExecutionRepository>()
         val deduplicator = mockk<NotificationDeduplicator>()
-        val timeProvider = mockk<CurrentTimeProvider>()
-        every { timeProvider.zone() } returns ZoneId.of("UTC")
         coEvery { deduplicator.isDuplicate(any()) } returns false
         coEvery { notificationRepository.saveNotification(any()) } returns Result.success(Unit)
         coEvery { executionRepository.saveExecution(any(), any(), any()) } returns Result.success(Unit)
@@ -67,7 +65,6 @@ class ProcessNotificationActionOrderingTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = executionRepository,
             actionDispatcher = ActionDispatcher(executors),
-            timeProvider = timeProvider,
             userPreferencesRepository = FakeUserPreferencesRepository(),
             ioDispatcher = testDispatcher,
         )
@@ -79,6 +76,8 @@ class ProcessNotificationActionOrderingTest {
         conditions = listOf(createTestCondition(condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = "ICA")),
         actions = actions.toList(),
     )
+
+    private fun RuleExecution.outcomes() = actionResults.associate { it.actionId to it.outcome }
 
     private fun act(id: String, type: ActionType) = createTestAction(id = id, type = type)
 
@@ -97,7 +96,7 @@ class ProcessNotificationActionOrderingTest {
 
         // Then: reply ran before dismiss, both succeeded
         executed shouldBe listOf("reply", "dismiss")
-        executions.single().actionOutcomes shouldBe mapOf("dismiss" to ActionOutcome.SUCCESS, "reply" to ActionOutcome.SUCCESS)
+        executions.single().outcomes() shouldBe mapOf("dismiss" to ActionOutcome.SUCCESS, "reply" to ActionOutcome.SUCCESS)
     }
 
     @Test
@@ -111,8 +110,38 @@ class ProcessNotificationActionOrderingTest {
 
         // Then
         executed shouldBe listOf("dismiss")
-        executions.first { it.ruleId == "a" }.actionOutcomes shouldBe mapOf("dismiss" to ActionOutcome.SUCCESS)
-        executions.first { it.ruleId == "b" }.actionOutcomes shouldBe mapOf("snooze" to ActionOutcome.SUPPRESSED)
+        executions.first { it.ruleId == "a" }.outcomes() shouldBe mapOf("dismiss" to ActionOutcome.SUCCESS)
+        executions.first { it.ruleId == "b" }.outcomes() shouldBe mapOf("snooze" to ActionOutcome.SUPPRESSED)
+    }
+
+    @Test
+    fun `a snooze suppressed by a dismiss records the type and the superseded-by-dismiss reason`() = runTest(testDispatcher) {
+        // Given
+        val a = rule("a", act("dismiss", ActionType.DISMISS_NOTIFICATION))
+        val b = rule("b", act("snooze", ActionType.SNOOZE_NOTIFICATION))
+
+        // When
+        val executions = run(a, b)
+
+        // Then: each action keeps its own type, and only the suppressed one carries a reason
+        executions.first { it.ruleId == "a" }.actionResults shouldBe
+            listOf(ActionResult("dismiss", ActionType.DISMISS_NOTIFICATION, ActionOutcome.SUCCESS))
+        executions.first { it.ruleId == "b" }.actionResults shouldBe
+            listOf(ActionResult("snooze", ActionType.SNOOZE_NOTIFICATION, ActionOutcome.SUPPRESSED, ActionResultReason.SUPERSEDED_BY_DISMISS))
+    }
+
+    @Test
+    fun `a snooze suppressed by an earlier snooze records the superseded-by-snooze reason`() = runTest(testDispatcher) {
+        // Given
+        val a = rule("a", act("z1", ActionType.SNOOZE_NOTIFICATION))
+        val b = rule("b", act("z2", ActionType.SNOOZE_NOTIFICATION))
+
+        // When
+        val executions = run(a, b)
+
+        // Then
+        executions.first { it.ruleId == "b" }.actionResults.single().reason shouldBe ActionResultReason.SUPERSEDED_BY_SNOOZE
+        executions.first { it.ruleId == "a" }.actionResults.single().reason shouldBe null
     }
 
     @Test
@@ -126,7 +155,7 @@ class ProcessNotificationActionOrderingTest {
 
         // Then
         executed shouldBe listOf("d1")
-        executions.first { it.ruleId == "b" }.actionOutcomes shouldBe mapOf("d2" to ActionOutcome.SUPPRESSED)
+        executions.first { it.ruleId == "b" }.outcomes() shouldBe mapOf("d2" to ActionOutcome.SUPPRESSED)
     }
 
     @Test
@@ -140,7 +169,7 @@ class ProcessNotificationActionOrderingTest {
 
         // Then
         executed shouldBe listOf("z1")
-        executions.first { it.ruleId == "b" }.actionOutcomes shouldBe mapOf("z2" to ActionOutcome.SUPPRESSED)
+        executions.first { it.ruleId == "b" }.outcomes() shouldBe mapOf("z2" to ActionOutcome.SUPPRESSED)
     }
 
     @Test
@@ -154,8 +183,8 @@ class ProcessNotificationActionOrderingTest {
 
         // Then: the snooze runs; the dry-run records no outcomes
         executed shouldBe listOf("z")
-        executions.first { it.ruleId == "real" }.actionOutcomes shouldBe mapOf("z" to ActionOutcome.SUCCESS)
-        executions.first { it.ruleId == "dry" }.actionOutcomes shouldBe emptyMap()
+        executions.first { it.ruleId == "real" }.outcomes() shouldBe mapOf("z" to ActionOutcome.SUCCESS)
+        executions.first { it.ruleId == "dry" }.actionResults.map { it.outcome } shouldBe listOf(null)
     }
 
     @Test
@@ -169,8 +198,8 @@ class ProcessNotificationActionOrderingTest {
 
         // Then
         executed shouldBe listOf("reply", "dismiss")
-        executions.single().actionOutcomes["dismiss"] shouldBe ActionOutcome.SUCCESS
-        executions.single().actionOutcomes["reply"] shouldBe ActionOutcome.FAILED
+        executions.single().outcomes()["dismiss"] shouldBe ActionOutcome.SUCCESS
+        executions.single().outcomes()["reply"] shouldBe ActionOutcome.FAILED
     }
 
     @Test

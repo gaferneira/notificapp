@@ -72,7 +72,7 @@ internal class RuleExecutionRepositoryImpl @Inject constructor(
                     extractedFieldValueDao.insertAll(fieldValues)
                 }
 
-                notificationDao.incrementAppliedRulesCount(execution.notificationId)
+                execution.notificationId?.let { notificationDao.incrementAppliedRulesCount(it) }
             }
             Timber.d("Saved rule execution ${execution.id}")
             Result.success(Unit)
@@ -95,7 +95,7 @@ internal class RuleExecutionRepositoryImpl @Inject constructor(
         try {
             val entities = ruleExecutionDao.getRecentExecutionsForPackageSince(packageName, sinceMs)
             val lastDelivery = RuleExecutionMapper.toDomainList(entities)
-                .filter { it.actionOutcomes[actionId] == ActionOutcome.SUCCESS }
+                .filter { execution -> execution.actionResults.any { it.actionId == actionId && it.outcome == ActionOutcome.SUCCESS } }
                 .maxOfOrNull { it.createdAt }
             Result.success(lastDelivery)
         } catch (e: Exception) {

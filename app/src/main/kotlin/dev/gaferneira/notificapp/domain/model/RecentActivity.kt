@@ -7,7 +7,7 @@ package dev.gaferneira.notificapp.domain.model
  * @property executionId The rule execution's id.
  * @property ruleId The rule that fired, or `null` if it has since been deleted.
  * @property ruleName The rule's display name at execution time.
- * @property notificationId The source notification's id (opens `features/notificationdetail`).
+ * @property notificationId The source notification's id (opens `features/notificationdetail`), or `null` once retention removed it.
  * @property notificationTitle The source notification's title, nullable to match [Notification.title].
  * @property notificationContent The source notification's content, nullable to match [Notification.content].
  * @property packageName The source app's package name.
@@ -18,7 +18,7 @@ data class RecentActivity(
     val executionId: String,
     val ruleId: String?,
     val ruleName: String,
-    val notificationId: String,
+    val notificationId: String?,
     val notificationTitle: String?,
     val notificationContent: String?,
     val packageName: String,

@@ -4,6 +4,7 @@ import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import dev.gaferneira.notificapp.core.data.local.entity.NotificationEntity
 import dev.gaferneira.notificapp.domain.model.AppActivity
@@ -159,8 +160,7 @@ internal interface NotificationDao {
      * Insert a notification, or update it in place when the id already exists.
      *
      * Must be an in-place upsert, never `OnConflictStrategy.REPLACE`: REPLACE deletes the parent row
-     * first, which would cascade-delete the notification's `rule_executions` (and their extracted
-     * values). An in-place update also keeps the `rowid` that the `notifications_fts` external-content
+     * first, which fires the `ON DELETE SET NULL` of its `rule_executions` and would detach them. An in-place update also keeps the `rowid` that the `notifications_fts` external-content
      * index is keyed on, so Room's FTS sync triggers stay consistent.
      */
     @Upsert
@@ -186,8 +186,7 @@ internal interface NotificationDao {
 
     /**
      * Scrub a notification's free-text fields for privacy (`deleteRawContentAfterExtraction`),
-     * keeping the row itself - and therefore its rule executions and extracted field values,
-     * which cascade-delete on notification removal - intact.
+     * keeping the row itself - and therefore its rule executions and extracted field values - intact.
      */
     @Query("UPDATE notifications SET raw_content = '', content = NULL, title = NULL WHERE id = :id")
     suspend fun redactContent(id: String)
@@ -199,28 +198,72 @@ internal interface NotificationDao {
     suspend fun delete(notification: NotificationEntity)
 
     /**
-     * Delete a notification by ID.
+     * Delete a notification by ID. Its rule executions stay (`notification_id` becomes `NULL`); use
+     * [deleteWithCollectedData] for the user-facing "delete this notification" action.
      */
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun deleteById(id: String)
 
     /**
-     * Delete old notifications (cleanup).
+     * Retention: delete notifications older than [before]. Only the raw notification goes; rule executions
+     * and extracted values are captured data and stay (`rule_executions.notification_id` is `ON DELETE SET NULL`).
      */
     @Query("DELETE FROM notifications WHERE timestamp < :before")
     suspend fun deleteOlderThan(before: Long)
 
     /**
-     * Delete all notifications for a specific app.
+     * Delete all notifications of a specific app, leaving their rule executions in place; use
+     * [deleteByPackageNameWithCollectedData] to remove the app's collected data as well.
      */
     @Query("DELETE FROM notifications WHERE package_name = :packageName")
     suspend fun deleteByPackageName(packageName: String)
 
     /**
-     * Delete all notifications.
+     * Delete all notifications, leaving rule executions in place; use [deleteAllWithCollectedData]
+     * for "Clear all data".
      */
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM rule_executions WHERE notification_id = :notificationId")
+    suspend fun deleteExecutionsForNotification(notificationId: String)
+
+    @Query("DELETE FROM rule_executions WHERE package_name = :packageName")
+    suspend fun deleteExecutionsForPackage(packageName: String)
+
+    @Query("DELETE FROM rule_executions")
+    suspend fun deleteAllExecutions()
+
+    /**
+     * Explicit user deletion of one notification: removes it together with its rule executions
+     * (extracted values cascade from the executions) in one transaction.
+     */
+    @Transaction
+    suspend fun deleteWithCollectedData(id: String) {
+        deleteExecutionsForNotification(id)
+        deleteById(id)
+    }
+
+    /**
+     * Explicit deletion of an app's data: its notifications and every execution recorded for the app
+     * (matched by the execution's package snapshot, so executions whose notification is already gone
+     * are included), in one transaction.
+     */
+    @Transaction
+    suspend fun deleteByPackageNameWithCollectedData(packageName: String) {
+        deleteExecutionsForPackage(packageName)
+        deleteByPackageName(packageName)
+    }
+
+    /**
+     * "Clear all data": every notification, rule execution and extracted value (values cascade from
+     * executions), in one transaction. Rules, webhooks and monitored apps are untouched.
+     */
+    @Transaction
+    suspend fun deleteAllWithCollectedData() {
+        deleteAllExecutions()
+        deleteAll()
+    }
 
     /**
      * Get the count of all notifications.

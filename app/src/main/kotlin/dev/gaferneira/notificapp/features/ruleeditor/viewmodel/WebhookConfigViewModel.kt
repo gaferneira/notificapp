@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import timber.log.Timber
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 
 /** Default FIELDS-mode built-in selection for a brand-new `SEND_WEBHOOK` action (task 5.6). */
@@ -49,15 +51,18 @@ private val DEFAULT_CHECKED_BUILTINS = setOf(
 )
 
 /** Synthetic sample notification for "Preview payload" - lean synthetic to avoid a DB read in the editor. */
-private val PREVIEW_SAMPLE_NOTIFICATION = Notification(
-    id = "preview",
-    packageName = "com.example.app",
-    appName = "Sample App",
-    title = "Sample notification title",
-    content = "Sample notification content",
-    rawContent = "Sample notification content",
-    timestamp = System.currentTimeMillis(),
-)
+private val PREVIEW_SAMPLE_NOTIFICATION = System.currentTimeMillis().let { now ->
+    Notification(
+        id = "preview",
+        packageName = "com.example.app",
+        appName = "Sample App",
+        title = "Sample notification title",
+        content = "Sample notification content",
+        rawContent = "Sample notification content",
+        timestamp = now,
+        utcOffsetMinutes = ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / 60,
+    )
+}
 
 /**
  * ViewModel for [dev.gaferneira.notificapp.features.ruleeditor.ui.WebhookConfigBottomSheet].

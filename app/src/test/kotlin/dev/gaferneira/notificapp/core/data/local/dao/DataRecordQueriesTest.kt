@@ -466,12 +466,15 @@ class DataRecordQueriesTest {
         timestamp = 1L,
     )
 
+    // The execution snapshots its notification's app (n1 = Alpha, anything else = Beta), as production does.
     private fun execution(id: String, notificationId: String, createdAt: Long, dryRun: Boolean = false) = RuleExecutionEntity(
         id = id,
         notificationId = notificationId,
+        packageName = if (notificationId == "n1") "com.a" else "com.b",
+        appName = if (notificationId == "n1") "Alpha" else "Beta",
+        notificationTimestamp = 1L,
         ruleId = "rule-1",
         ruleName = "Bank",
-        triggeredActions = "[]",
         wasDryRun = dryRun,
         createdAt = createdAt,
     )

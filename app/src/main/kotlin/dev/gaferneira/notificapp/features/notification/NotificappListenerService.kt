@@ -15,6 +15,7 @@ import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.notification.NotificationNormalizer
 import dev.gaferneira.notificapp.core.notification.ProcessNotificationUseCase
+import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.core.notification.action.NetworkRetryDebouncer
 import dev.gaferneira.notificapp.core.notification.action.SystemNotificationController
 import dev.gaferneira.notificapp.core.notification.action.SystemNotificationControllerHolder
@@ -45,6 +46,9 @@ class NotificappListenerService :
 
     @Inject
     lateinit var normalizer: NotificationNormalizer
+
+    @Inject
+    lateinit var timeProvider: CurrentTimeProvider
 
     @Inject
     lateinit var processNotificationUseCase: ProcessNotificationUseCase
@@ -214,7 +218,7 @@ class NotificappListenerService :
             try {
                 // Normalize the notification
                 val appName = packageManager.resolveAppName(packageName)
-                val notification = normalizer.normalize(sbn.toRawData(), appName)
+                val notification = normalizer.normalize(sbn.toRawData(), appName, timeProvider.zone())
 
                 // Run the full pipeline: dedup, save, evaluate rules, execute actions, persist executions
                 processNotificationUseCase(notification)

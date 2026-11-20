@@ -34,7 +34,7 @@ internal object DataCsvSerializer {
         ruleName,
         formatTimestamp(createdAt, zone),
         executionId,
-        notificationId,
+        notificationId.orEmpty(),
     ).joinToString(",") { escape(it) }
 
     private fun DataBrowserRow.valueAsString(): String = valueText

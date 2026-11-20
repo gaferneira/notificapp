@@ -1,6 +1,8 @@
 package dev.gaferneira.notificapp.core.notification
 
 import dev.gaferneira.notificapp.domain.model.Notification
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Normalizes raw notification data into domain [Notification] models.
@@ -16,9 +18,10 @@ class NotificationNormalizer {
      *
      * @param raw Raw fields read from the system notification
      * @param appName Resolved human-readable app name
+     * @param zone Device zone at capture time; its offset at the post time is stored on the notification
      * @return Normalized Notification domain model
      */
-    fun normalize(raw: RawNotificationData, appName: String): Notification {
+    fun normalize(raw: RawNotificationData, appName: String, zone: ZoneId): Notification {
         val content = extractContent(raw)
         val rawContent = buildRawContent(raw, raw.title, content)
 
@@ -32,6 +35,7 @@ class NotificationNormalizer {
             timestamp = raw.postTime,
             isProcessed = false,
             sbnKey = raw.key,
+            utcOffsetMinutes = zone.rules.getOffset(Instant.ofEpochMilli(raw.postTime)).totalSeconds / SECONDS_PER_MINUTE,
         )
     }
 
@@ -68,4 +72,8 @@ class NotificationNormalizer {
      * shape, do not change it without a migration plan.
      */
     private fun generateNotificationId(raw: RawNotificationData): String = "${raw.packageName}_${raw.notificationId}_${raw.postTime}"
+
+    private companion object {
+        const val SECONDS_PER_MINUTE = 60
+    }
 }

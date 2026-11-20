@@ -110,7 +110,6 @@ class RuleDaoSaveTest {
                 notificationId = NOTIFICATION_ID,
                 ruleId = RULE_ID,
                 ruleName = "Original",
-                triggeredActions = "[]",
             ),
         )
         database.extractedFieldValueDao().insertAll(

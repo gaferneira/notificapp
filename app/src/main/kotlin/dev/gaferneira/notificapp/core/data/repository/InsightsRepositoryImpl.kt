@@ -1,7 +1,6 @@
 package dev.gaferneira.notificapp.core.data.repository
 
 import dev.gaferneira.notificapp.core.common.toFailureResult
-import dev.gaferneira.notificapp.core.data.local.dao.ActionTypeRow
 import dev.gaferneira.notificapp.core.data.local.dao.DailyOutcomesRow
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
@@ -86,10 +85,8 @@ internal class InsightsRepositoryImpl @Inject constructor(
     ): Flow<Result<ImmutableList<ActionBreakdownRow>>> = flow {
         val since = windowStart(period, currentTimeProvider.nowEpochMillis()).second
         emitAll(
-            combine(
-                ruleExecutionDao.observeRuleActionOutcomesSince(since),
-                ruleDao.observeActionTypes(),
-            ) { rows, actionTypes -> aggregateActionBreakdown(rows, actionTypes, type).toImmutableList() },
+            ruleExecutionDao.observeRuleActionResultsSince(since)
+                .map { rows -> aggregateActionBreakdown(rows, type).toImmutableList() },
         )
     }
         .map { Result.success(it) }
@@ -160,7 +157,7 @@ internal class InsightsRepositoryImpl @Inject constructor(
         notificationDao.observeDailyCountsSince(since),
         notificationDao.observeDailyProcessedCountsSince(since),
         ruleExecutionDao.observeDailyCountsSince(since),
-        ruleExecutionDao.observeDailyActionOutcomesSince(since),
+        ruleExecutionDao.observeDailyActionResultsSince(since),
     ) { captured, handled, ruleRuns, outcomes ->
         mapOf(
             TrendMetric.NOTIFICATIONS to captured,
@@ -170,10 +167,8 @@ internal class InsightsRepositoryImpl @Inject constructor(
         )
     }
 
-    private fun actionStatsFlow(since: Long): Flow<ActionStats> = combine(
-        ruleExecutionDao.observeActionOutcomesSince(since),
-        ruleDao.observeActionTypes(),
-    ) { rawOutcomes, actionTypes -> aggregateActionOutcomes(rawOutcomes, actionTypes) }
+    private fun actionStatsFlow(since: Long): Flow<ActionStats> = ruleExecutionDao.observeActionResultsSince(since)
+        .map { rawResults -> aggregateActionResults(rawResults) }
 
     private fun webhookHealthFlow(): Flow<List<WebhookHealth>> = combine(
         webhookRepository.observeWebhooks(),
@@ -222,22 +217,21 @@ internal data class ActionStats(
 )
 
 /**
- * Folds raw `action_outcomes` JSON blobs into [ActionStats]. `SUCCESS` and `FAILED` count as "run";
- * `SKIPPED` and `SUPPRESSED` both land in [OutcomeCounts.skipped]. Outcomes whose action no longer
- * exists (rule edited/deleted) still count toward the totals but cannot be attributed to a type.
+ * Folds raw `action_results` JSON blobs into [ActionStats]. `SUCCESS` and `FAILED` count as "run";
+ * `SKIPPED` and `SUPPRESSED` both land in [OutcomeCounts.skipped]. Each result carries its own action
+ * type snapshot, so results of actions since edited or deleted are still attributed. Results with no
+ * recorded outcome (unknown outcome name) are ignored.
  */
-internal fun aggregateActionOutcomes(rawOutcomes: List<String>, actionTypes: List<ActionTypeRow>): ActionStats {
-    val typeById = actionTypes.mapNotNull { row ->
-        runCatching { ActionType.valueOf(row.type) }.getOrNull()?.let { row.id to it }
-    }.toMap()
+internal fun aggregateActionResults(rawResults: List<String>): ActionStats {
     val byType = mutableMapOf<ActionType, OutcomeCounts>()
     var runCount = 0
     var failedCount = 0
-    rawOutcomes.forEach { raw ->
-        RuleExecutionMapper.decodeActionOutcomes(raw).forEach { (actionId, outcome) ->
+    rawResults.forEach { raw ->
+        RuleExecutionMapper.decodeActionResults(raw).forEach { result ->
+            val outcome = result.outcome ?: return@forEach
             if (outcome == ActionOutcome.SUCCESS || outcome == ActionOutcome.FAILED) runCount++
             if (outcome == ActionOutcome.FAILED) failedCount++
-            typeById[actionId]?.let { type -> byType[type] = (byType[type] ?: OutcomeCounts()).withOutcome(outcome) }
+            byType[result.type] = (byType[result.type] ?: OutcomeCounts()).withOutcome(outcome)
         }
     }
     return ActionStats(runCount, failedCount, byType.toSortedMap())
@@ -256,32 +250,27 @@ private fun OutcomeCounts.withOutcome(outcome: ActionOutcome): OutcomeCounts = w
 internal fun dailyFailedCounts(rows: List<DailyOutcomesRow>): List<TrendPoint> = rows
     .groupBy { it.date }
     .map { (date, dayRows) ->
-        val failed = dayRows.sumOf { row -> RuleExecutionMapper.decodeActionOutcomes(row.actionOutcomes).values.count { it == ActionOutcome.FAILED } }
+        val failed = dayRows.sumOf { row -> RuleExecutionMapper.decodeActionResults(row.actionResults).count { it.outcome == ActionOutcome.FAILED } }
         TrendPoint(date = date, count = failed)
     }
     .filter { it.count > 0 }
     .sortedBy { it.date }
 
 /**
- * Groups raw outcomes into one [ActionBreakdownRow] per (action type, rule), counted like
- * [aggregateActionOutcomes] (suppressed counts as skipped). Outcomes whose action no longer exists
- * cannot be attributed to a type and are left out. [type] keeps only that action type. Rows with the
- * most failures come first, then the busiest, then by name.
+ * Groups raw results into one [ActionBreakdownRow] per (action type, rule), counted like
+ * [aggregateActionResults] (suppressed counts as skipped). [type] keeps only that action type. Rows with
+ * the most failures come first, then the busiest, then by name.
  */
 internal fun aggregateActionBreakdown(
     rows: List<RuleOutcomesRow>,
-    actionTypes: List<ActionTypeRow>,
     type: ActionType?,
 ): List<ActionBreakdownRow> {
-    val typeById = actionTypes.mapNotNull { row ->
-        runCatching { ActionType.valueOf(row.type) }.getOrNull()?.let { row.id to it }
-    }.toMap()
-
     val grouped = mutableMapOf<BreakdownKey, OutcomeCounts>()
     rows.forEach { row ->
-        RuleExecutionMapper.decodeActionOutcomes(row.actionOutcomes).forEach { (actionId, outcome) ->
-            val actionType = typeById[actionId]?.takeIf { type == null || it == type } ?: return@forEach
-            val key = BreakdownKey(actionType, row.ruleId, if (row.ruleId == null) row.ruleName else "")
+        RuleExecutionMapper.decodeActionResults(row.actionResults).forEach { result ->
+            val outcome = result.outcome ?: return@forEach
+            if (type != null && result.type != type) return@forEach
+            val key = BreakdownKey(result.type, row.ruleId, if (row.ruleId == null) row.ruleName else "")
             grouped[key] = (grouped[key] ?: OutcomeCounts()).withOutcome(outcome)
         }
     }

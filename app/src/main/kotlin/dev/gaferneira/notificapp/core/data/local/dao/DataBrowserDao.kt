@@ -10,8 +10,10 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Data Access Object backing the Data Browser: the joined/filtered/searched/aggregated/bulk-delete
- * surface over `extracted_field_values ⋈ rule_executions ⋈ notifications`, with `rule_fields` and
- * `rules` as `LEFT JOIN`s: history survives rule/field deletion, so a deleted rule/field falls back to
+ * surface over `extracted_field_values ⋈ rule_executions`, with `rule_fields`, `rules` and (for the title/content
+ * preview only) `notifications` as `LEFT JOIN`s. App and notification id come from the execution's snapshot
+ * columns (`package_name`, `app_name`, `notification_id`), so records survive retention removing the raw
+ * notification (title/content are then `NULL`): history survives rule/field deletion, so a deleted rule/field falls back to
  * the snapshot names (`rule_executions.rule_name`, `extracted_field_values.field_name`) and the
  * field-type filter uses the snapshot `extracted_field_values.field_type`.
  *
@@ -94,11 +96,11 @@ internal interface DataBrowserDao {
 
     @Query(
         """
-        SELECT n.app_name AS label, COUNT(*) AS count
+        SELECT re.app_name AS label, COUNT(*) AS count
         $AGGREGATE_JOIN_NO_RULE
         $FILTER_WHERE
-        GROUP BY n.package_name, n.app_name
-        ORDER BY count DESC, n.package_name ASC
+        GROUP BY re.package_name, re.app_name
+        ORDER BY count DESC, re.package_name ASC
         """,
     )
     suspend fun getPerAppCounts(
@@ -121,7 +123,7 @@ internal interface DataBrowserDao {
         $AGGREGATE_JOIN_NO_RULE
         WHERE re.was_dry_run = 0
         AND (re.rule_id IN (:ruleIds) OR :hasRuleFilter = 0)
-        AND (n.package_name IN (:packageNames) OR :hasPackageFilter = 0)
+        AND (re.package_name IN (:packageNames) OR :hasPackageFilter = 0)
         AND (efv.field_type IN (:fieldTypes) OR :hasFieldTypeFilter = 0)
         AND re.created_at >= :sinceMillis
         GROUP BY date
@@ -345,7 +347,7 @@ internal interface DataBrowserDao {
 /** Projection for [DataBrowserDao.getRecordHeadsPaged]: the per-execution part of a `DataRecord`. */
 internal data class DataRecordHead(
     val executionId: String,
-    val notificationId: String,
+    val notificationId: String?,
     val ruleName: String,
     val packageName: String,
     val appName: String,
@@ -377,10 +379,10 @@ private const val ROW_SELECT = """
     SELECT
         efv.id AS valueId,
         efv.rule_execution_id AS executionId,
-        n.id AS notificationId,
+        re.notification_id AS notificationId,
         COALESCE(r.name, re.rule_name) AS ruleName,
-        n.package_name AS packageName,
-        n.app_name AS appName,
+        re.package_name AS packageName,
+        re.app_name AS appName,
         COALESCE(rf.name, efv.field_name) AS fieldName,
         efv.field_type AS fieldType,
         efv.value_text AS valueText,
@@ -394,7 +396,7 @@ private const val ROW_SELECT = """
     LEFT JOIN rule_fields rf ON efv.rule_field_id = rf.id
     JOIN rule_executions re ON efv.rule_execution_id = re.id
     LEFT JOIN rules r ON re.rule_id = r.id
-    JOIN notifications n ON re.notification_id = n.id
+    LEFT JOIN notifications n ON re.notification_id = n.id
 """
 
 /** Base join for aggregation queries that need the rule name (per-rule counts, most-active). */
@@ -402,26 +404,24 @@ private const val AGGREGATE_JOIN_WITH_RULE = """
     FROM extracted_field_values efv
     JOIN rule_executions re ON efv.rule_execution_id = re.id
     LEFT JOIN rules r ON re.rule_id = r.id
-    JOIN notifications n ON re.notification_id = n.id
 """
 
 /** Base join for aggregation/count queries that don't need the rule name. */
 private const val AGGREGATE_JOIN_NO_RULE = """
     FROM extracted_field_values efv
     JOIN rule_executions re ON efv.rule_execution_id = re.id
-    JOIN notifications n ON re.notification_id = n.id
 """
 
 /**
  * Shared optional-filter predicate: rule / source app / field type / date range, plus the
- * mandatory dry-run exclusion. Every query above joins `efv`, `re`, and `n` under those aliases
+ * mandatory dry-run exclusion. Every query above joins `efv` and `re` under those aliases
  * (`rf`/`r` are optional LEFT JOINs the fragment never touches), so it is reusable verbatim.
  * The field-type filter reads the snapshot `efv.field_type` so orphaned values still match.
  */
 private const val FILTER_WHERE = """
     WHERE re.was_dry_run = 0
     AND (re.rule_id IN (:ruleIds) OR :hasRuleFilter = 0)
-    AND (n.package_name IN (:packageNames) OR :hasPackageFilter = 0)
+    AND (re.package_name IN (:packageNames) OR :hasPackageFilter = 0)
     AND (efv.field_type IN (:fieldTypes) OR :hasFieldTypeFilter = 0)
     AND (re.created_at >= :dateFrom OR :hasDateFromFilter = 0)
     AND (re.created_at <= :dateTo OR :hasDateToFilter = 0)
@@ -430,17 +430,16 @@ private const val FILTER_WHERE = """
 private const val RECORD_HEAD_SELECT = """
     SELECT
         re.id AS executionId,
-        n.id AS notificationId,
+        re.notification_id AS notificationId,
         COALESCE(r.name, re.rule_name) AS ruleName,
-        n.package_name AS packageName,
-        n.app_name AS appName,
+        re.package_name AS packageName,
+        re.app_name AS appName,
         re.created_at AS createdAt
 """
 
 private const val RECORD_FROM = """
     FROM rule_executions re
     LEFT JOIN rules r ON re.rule_id = r.id
-    JOIN notifications n ON re.notification_id = n.id
 """
 
 /**
@@ -451,7 +450,7 @@ private const val RECORD_FROM = """
 private const val RECORD_WHERE = """
     WHERE re.was_dry_run = 0
     AND (re.rule_id IN (:ruleIds) OR :hasRuleFilter = 0)
-    AND (n.package_name IN (:packageNames) OR :hasPackageFilter = 0)
+    AND (re.package_name IN (:packageNames) OR :hasPackageFilter = 0)
     AND (re.created_at >= :dateFrom OR :hasDateFromFilter = 0)
     AND (re.created_at <= :dateTo OR :hasDateToFilter = 0)
     AND EXISTS (SELECT 1 FROM extracted_field_values efv WHERE efv.rule_execution_id = re.id)
@@ -481,8 +480,8 @@ private const val RECORD_SORT_ORDER = """
         CASE WHEN :sortKey = 1 THEN re.created_at END ASC,
         CASE WHEN :sortKey = 2 THEN COALESCE(r.name, re.rule_name) END ASC,
         CASE WHEN :sortKey = 3 THEN COALESCE(r.name, re.rule_name) END DESC,
-        CASE WHEN :sortKey = 4 THEN n.app_name END ASC,
-        CASE WHEN :sortKey = 5 THEN n.app_name END DESC,
+        CASE WHEN :sortKey = 4 THEN re.app_name END ASC,
+        CASE WHEN :sortKey = 5 THEN re.app_name END DESC,
         re.created_at DESC,
         re.id ASC
 """

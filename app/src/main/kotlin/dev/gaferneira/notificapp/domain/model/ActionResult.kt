@@ -1,0 +1,33 @@
+package dev.gaferneira.notificapp.domain.model
+
+/**
+ * What happened to one action when a rule matched, snapshotted at execution time.
+ *
+ * The [type] is copied from the action as it was then, so history keeps its meaning after the action
+ * (or the whole rule) is edited or deleted.
+ *
+ * @property actionId Id of the action at execution time; it may no longer exist
+ * @property type The action's type at execution time
+ * @property outcome How executing it turned out, or `null` when nothing was recorded (dry run, where
+ *   actions never run, or an outcome this build does not know)
+ * @property reason Optional stable snake_case code explaining the [outcome] (see [ActionResultReason]);
+ *   `null` when none was recorded
+ */
+data class ActionResult(
+    val actionId: String,
+    val type: ActionType,
+    val outcome: ActionOutcome?,
+    val reason: String? = null,
+)
+
+/**
+ * Stable codes stored in [ActionResult.reason]. Persisted verbatim: never rename a value, only add new
+ * ones.
+ */
+object ActionResultReason {
+    /** A terminal action (snooze) was dropped because a dismiss already handled the notification. */
+    const val SUPERSEDED_BY_DISMISS = "superseded_by_dismiss"
+
+    /** A terminal action (snooze) was dropped because another snooze already handled the notification. */
+    const val SUPERSEDED_BY_SNOOZE = "superseded_by_snooze"
+}

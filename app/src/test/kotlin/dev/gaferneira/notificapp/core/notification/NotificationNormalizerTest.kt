@@ -2,10 +2,12 @@ package dev.gaferneira.notificapp.core.notification
 
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.ZoneId
 
 class NotificationNormalizerTest {
 
     private val normalizer = NotificationNormalizer()
+    private val utc = ZoneId.of("UTC")
 
     @Suppress("LongParameterList")
     private fun rawData(
@@ -38,7 +40,7 @@ class NotificationNormalizerTest {
         val raw = rawData(title = "ICA Kvantum")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "ICA")
+        val result = normalizer.normalize(raw, appName = "ICA", zone = utc)
 
         // Then: the title is preserved
         result.title shouldBe "ICA Kvantum"
@@ -55,7 +57,7 @@ class NotificationNormalizerTest {
         )
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: big text wins
         result.content shouldBe "big text"
@@ -67,7 +69,7 @@ class NotificationNormalizerTest {
         val raw = rawData(text = "regular text", textLines = listOf("line 1"), subText = "sub text")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: regular text is used
         result.content shouldBe "regular text"
@@ -79,7 +81,7 @@ class NotificationNormalizerTest {
         val raw = rawData(textLines = listOf("line 1", "line 2"), subText = "sub text")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: text lines are joined with newlines
         result.content shouldBe "line 1\nline 2"
@@ -91,7 +93,7 @@ class NotificationNormalizerTest {
         val raw = rawData(subText = "sub text")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: sub text is used
         result.content shouldBe "sub text"
@@ -103,7 +105,7 @@ class NotificationNormalizerTest {
         val raw = rawData()
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: content is null - there is no bundle-dump fallback
         result.content shouldBe null
@@ -115,7 +117,7 @@ class NotificationNormalizerTest {
         val raw = rawData(bigText = "   ", text = "", subText = "sub text")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: blank sources are skipped in favor of the next non-blank one
         result.content shouldBe "sub text"
@@ -127,7 +129,7 @@ class NotificationNormalizerTest {
         val raw = rawData(title = "Title", text = "Content", tickerText = "Ticker")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: all three are joined in order, each labeled
         result.rawContent shouldBe "Title: Title\nContent: Content\nTicker: Ticker"
@@ -139,7 +141,7 @@ class NotificationNormalizerTest {
         val raw = rawData(text = "Content only")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: only the content line is present
         result.rawContent shouldBe "Content: Content only"
@@ -151,7 +153,7 @@ class NotificationNormalizerTest {
         val raw = rawData(title = "Title", tickerText = "Title: Title")
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: the ticker is not appended a second time
         result.rawContent shouldBe "Title: Title"
@@ -163,7 +165,7 @@ class NotificationNormalizerTest {
         val raw = rawData(packageName = "com.example.app", notificationId = 42, postTime = 123456L)
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: the id format is stable - dedup and DB identity depend on this exact shape
         result.id shouldBe "com.example.app_42_123456"
@@ -175,7 +177,7 @@ class NotificationNormalizerTest {
         val raw = rawData(packageName = "com.example.app")
 
         // When: normalizing with a resolved app name
-        val result = normalizer.normalize(raw, appName = "Example App")
+        val result = normalizer.normalize(raw, appName = "Example App", zone = utc)
 
         // Then: both fields are set from their respective inputs
         result.packageName shouldBe "com.example.app"
@@ -188,10 +190,33 @@ class NotificationNormalizerTest {
         val raw = rawData(key = "sbn-key", postTime = 999L)
 
         // When: normalizing
-        val result = normalizer.normalize(raw, appName = "App")
+        val result = normalizer.normalize(raw, appName = "App", zone = utc)
 
         // Then: both are preserved on the domain model
         result.sbnKey shouldBe "sbn-key"
         result.timestamp shouldBe 999L
+    }
+
+    @Test
+    fun `utc offset is the zone offset at the post time`() {
+        // Given: a notification posted in Stockholm in July (CEST, +02:00)
+        val postTime = java.time.Instant.parse("2026-07-06T10:00:00Z").toEpochMilli()
+
+        // When: normalizing with the Stockholm zone
+        val result = normalizer.normalize(rawData(postTime = postTime), appName = "App", zone = ZoneId.of("Europe/Stockholm"))
+
+        // Then: the stored offset is +120 minutes
+        result.utcOffsetMinutes shouldBe 120
+    }
+
+    @Test
+    fun `utc offset follows daylight saving at the post time not the current date`() {
+        // Given: the same zone in winter (CET, +01:00) and a half-hour zone
+        val winter = java.time.Instant.parse("2026-01-06T10:00:00Z").toEpochMilli()
+
+        // When / Then
+        normalizer.normalize(rawData(postTime = winter), "App", ZoneId.of("Europe/Stockholm")).utcOffsetMinutes shouldBe 60
+        normalizer.normalize(rawData(postTime = winter), "App", ZoneId.of("Asia/Kolkata")).utcOffsetMinutes shouldBe 330
+        normalizer.normalize(rawData(postTime = winter), "App", ZoneId.of("America/St_Johns")).utcOffsetMinutes shouldBe -210
     }
 }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "9a0acc93bbe7ee70cd436427329ec064",
+    "identityHash": "a8c352abc4f845004ecfd564b3a0b0f8",
     "entities": [
       {
         "tableName": "selected_apps",
@@ -53,7 +53,7 @@
       },
       {
         "tableName": "notifications",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `package_name` TEXT NOT NULL, `app_name` TEXT NOT NULL, `title` TEXT, `content` TEXT, `raw_content` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `is_processed` INTEGER NOT NULL, `applied_rules_count` INTEGER NOT NULL DEFAULT 0, `sbn_key` TEXT, `content_hash` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `package_name` TEXT NOT NULL, `app_name` TEXT NOT NULL, `title` TEXT, `content` TEXT, `raw_content` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `is_processed` INTEGER NOT NULL, `applied_rules_count` INTEGER NOT NULL DEFAULT 0, `sbn_key` TEXT, `content_hash` TEXT NOT NULL DEFAULT '', `utc_offset_minutes` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -119,6 +119,13 @@
             "affinity": "TEXT",
             "notNull": true,
             "defaultValue": "''"
+          },
+          {
+            "fieldPath": "utcOffsetMinutes",
+            "columnName": "utc_offset_minutes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -321,7 +328,7 @@
       },
       {
         "tableName": "rule_fields",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `action_id` TEXT NOT NULL, `name` TEXT NOT NULL, `field_type` TEXT NOT NULL, `method_config` TEXT NOT NULL, `is_required` INTEGER NOT NULL, `default_unit` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`action_id`) REFERENCES `rule_actions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `action_id` TEXT NOT NULL, `name` TEXT NOT NULL, `field_type` TEXT NOT NULL, `method_config` TEXT NOT NULL, `is_required` INTEGER NOT NULL, `default_unit` TEXT, `source` TEXT NOT NULL DEFAULT 'CONTENT', `position` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`), FOREIGN KEY(`action_id`) REFERENCES `rule_actions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -363,6 +370,20 @@
             "fieldPath": "defaultUnit",
             "columnName": "default_unit",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'CONTENT'"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -398,7 +419,7 @@
       },
       {
         "tableName": "rule_conditions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `rule_id` TEXT NOT NULL, `payload` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`rule_id`) REFERENCES `rules`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `rule_id` TEXT NOT NULL, `payload` TEXT NOT NULL, `position` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`), FOREIGN KEY(`rule_id`) REFERENCES `rules`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -417,6 +438,13 @@
             "columnName": "payload",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -452,7 +480,7 @@
       },
       {
         "tableName": "rule_actions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `rule_id` TEXT NOT NULL, `type` TEXT NOT NULL, `is_enabled` INTEGER NOT NULL, `config` TEXT NOT NULL DEFAULT '{}', PRIMARY KEY(`id`), FOREIGN KEY(`rule_id`) REFERENCES `rules`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `rule_id` TEXT NOT NULL, `type` TEXT NOT NULL, `is_enabled` INTEGER NOT NULL, `config` TEXT NOT NULL DEFAULT '{}', `position` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`), FOREIGN KEY(`rule_id`) REFERENCES `rules`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -484,6 +512,13 @@
             "affinity": "TEXT",
             "notNull": true,
             "defaultValue": "'{}'"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -519,7 +554,7 @@
       },
       {
         "tableName": "rule_executions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `notification_id` TEXT NOT NULL, `rule_id` TEXT, `rule_name` TEXT NOT NULL, `triggered_actions` TEXT NOT NULL, `action_outcomes` TEXT, `was_dry_run` INTEGER NOT NULL DEFAULT 0, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`notification_id`) REFERENCES `notifications`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`rule_id`) REFERENCES `rules`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `notification_id` TEXT, `rule_id` TEXT, `rule_name` TEXT NOT NULL, `action_results` TEXT NOT NULL DEFAULT '[]', `package_name` TEXT NOT NULL DEFAULT '', `app_name` TEXT NOT NULL DEFAULT '', `notification_timestamp` INTEGER NOT NULL DEFAULT 0, `notification_utc_offset_minutes` INTEGER NOT NULL DEFAULT 0, `was_dry_run` INTEGER NOT NULL DEFAULT 0, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`notification_id`) REFERENCES `notifications`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`rule_id`) REFERENCES `rules`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -530,8 +565,7 @@
           {
             "fieldPath": "notificationId",
             "columnName": "notification_id",
-            "affinity": "TEXT",
-            "notNull": true
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "ruleId",
@@ -545,15 +579,39 @@
             "notNull": true
           },
           {
-            "fieldPath": "triggeredActions",
-            "columnName": "triggered_actions",
+            "fieldPath": "actionResults",
+            "columnName": "action_results",
             "affinity": "TEXT",
-            "notNull": true
+            "notNull": true,
+            "defaultValue": "'[]'"
           },
           {
-            "fieldPath": "actionOutcomes",
-            "columnName": "action_outcomes",
-            "affinity": "TEXT"
+            "fieldPath": "packageName",
+            "columnName": "package_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "appName",
+            "columnName": "app_name",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "notificationTimestamp",
+            "columnName": "notification_timestamp",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "notificationUtcOffsetMinutes",
+            "columnName": "notification_utc_offset_minutes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           },
           {
             "fieldPath": "wasDryRun",
@@ -613,12 +671,22 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_rule_executions_created_at` ON `${TABLE_NAME}` (`created_at`)"
+          },
+          {
+            "name": "index_rule_executions_package_name_created_at",
+            "unique": false,
+            "columnNames": [
+              "package_name",
+              "created_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_rule_executions_package_name_created_at` ON `${TABLE_NAME}` (`package_name`, `created_at`)"
           }
         ],
         "foreignKeys": [
           {
             "table": "notifications",
-            "onDelete": "CASCADE",
+            "onDelete": "SET NULL",
             "onUpdate": "NO ACTION",
             "columns": [
               "notification_id"
@@ -758,7 +826,7 @@
       },
       {
         "tableName": "notifications_fts",
-        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`title` TEXT, `content` TEXT, `raw_content` TEXT NOT NULL, content=`notifications`)",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`title` TEXT, `content` TEXT, `raw_content` TEXT NOT NULL, tokenize=unicode61 `remove_diacritics=2`, content=`notifications`)",
         "fields": [
           {
             "fieldPath": "title",
@@ -783,8 +851,10 @@
         },
         "ftsVersion": "FTS4",
         "ftsOptions": {
-          "tokenizer": "simple",
-          "tokenizerArgs": [],
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [
+            "remove_diacritics=2"
+          ],
           "contentTable": "notifications",
           "languageIdColumnName": "",
           "matchInfo": "FTS4",
@@ -801,7 +871,7 @@
       },
       {
         "tableName": "extracted_field_values_fts",
-        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`value_text` TEXT, content=`extracted_field_values`)",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`value_text` TEXT, tokenize=unicode61 `remove_diacritics=2`, content=`extracted_field_values`)",
         "fields": [
           {
             "fieldPath": "valueText",
@@ -815,8 +885,10 @@
         },
         "ftsVersion": "FTS4",
         "ftsOptions": {
-          "tokenizer": "simple",
-          "tokenizerArgs": [],
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [
+            "remove_diacritics=2"
+          ],
           "contentTable": "extracted_field_values",
           "languageIdColumnName": "",
           "matchInfo": "FTS4",
@@ -833,7 +905,7 @@
       },
       {
         "tableName": "webhooks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `headers` TEXT NOT NULL, `auth_type` TEXT NOT NULL, `auth_header_name` TEXT, `auth_value` TEXT, `method` TEXT NOT NULL, `query_params` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `last_delivery_status` TEXT NOT NULL, `last_delivery_at` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `headers` TEXT NOT NULL, `auth_type` TEXT NOT NULL, `auth_header_name` TEXT, `auth_value` TEXT, `method` TEXT NOT NULL, `query_params` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `last_delivery_status` TEXT NOT NULL, `last_delivery_at` INTEGER, `needs_setup` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -903,6 +975,13 @@
             "fieldPath": "lastDeliveryAt",
             "columnName": "last_delivery_at",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "needsSetup",
+            "columnName": "needs_setup",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -1033,7 +1112,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9a0acc93bbe7ee70cd436427329ec064')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a8c352abc4f845004ecfd564b3a0b0f8')"
     ]
   }
 }

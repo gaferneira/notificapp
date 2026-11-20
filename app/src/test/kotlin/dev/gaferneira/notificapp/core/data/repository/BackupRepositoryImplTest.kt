@@ -367,7 +367,7 @@ class BackupRepositoryImplTest {
         val FIELD = RuleFieldEntity(id = "field-1", actionId = "act-1", name = "Amount", fieldType = "CURRENCY", methodConfig = "{}", isRequired = true, defaultUnit = "USD")
         val APP = SelectedAppEntity(packageName = "com.bank", appName = "Bank", isEnabled = true, createdAt = 5L)
         val NOTIFICATION = NotificationEntity(id = "n-1", packageName = "com.bank", appName = "Bank", title = "t", content = "c", rawContent = "raw", timestamp = 100L, isProcessed = true, appliedRulesCount = 1, sbnKey = "k", contentHash = "h")
-        val EXECUTION = RuleExecutionEntity(id = "ex-1", notificationId = "n-1", ruleId = "rule-1", ruleName = "Bank", triggeredActions = "[\"act-1\"]", actionOutcomes = null, wasDryRun = true, createdAt = 101L)
+        val EXECUTION = RuleExecutionEntity(id = "ex-1", notificationId = "n-1", ruleId = "rule-1", ruleName = "Bank", actionResults = """[{"actionId":"act-1","type":"SAVE_DATA","outcome":"SUCCESS","reason":"x"}]""", wasDryRun = true, createdAt = 101L)
         val VALUE = ExtractedFieldValueEntity(id = "v-1", ruleExecutionId = "ex-1", ruleFieldId = "field-1", fieldName = "Amount", fieldType = "CURRENCY", valueText = null, valueNumber = 12.5, valueEpochDay = null, valueUnit = "USD")
     }
 }

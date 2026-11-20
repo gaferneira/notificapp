@@ -44,9 +44,10 @@ class FakeRuleExecutionRepository(
         fields: List<RuleField>,
     ): Result<Unit> {
         val stored = execution.copy(extractedValues = valuesFor(execution.id, extractedData, fields))
+        val notificationId = execution.notificationId ?: return Result.success(Unit)
         executionsByNotification.update { map ->
-            val existing = map[execution.notificationId].orEmpty()
-            map + (execution.notificationId to (existing + stored))
+            val existing = map[notificationId].orEmpty()
+            map + (notificationId to (existing + stored))
         }
         return Result.success(Unit)
     }

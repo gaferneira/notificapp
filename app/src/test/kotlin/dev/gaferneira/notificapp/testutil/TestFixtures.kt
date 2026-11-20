@@ -21,7 +21,7 @@ import java.time.LocalTime
  * Every builder ships with sensible defaults so call sites only override the
  * fields relevant to the scenario under test.
  */
-
+@Suppress("LongParameterList") // test fixture builder: one defaulted knob per notification field
 fun createTestNotification(
     id: String = "test-id",
     packageName: String = "com.test.app",
@@ -33,6 +33,7 @@ fun createTestNotification(
     isProcessed: Boolean = false,
     appliedRulesCount: Int = 0,
     sbnKey: String? = null,
+    utcOffsetMinutes: Int = 0,
 ): Notification = Notification(
     id = id,
     packageName = packageName,
@@ -44,6 +45,7 @@ fun createTestNotification(
     isProcessed = isProcessed,
     appliedRulesCount = appliedRulesCount,
     sbnKey = sbnKey,
+    utcOffsetMinutes = utcOffsetMinutes,
 )
 
 @Suppress("LongParameterList") // test fixture builder: one defaulted knob per condition field

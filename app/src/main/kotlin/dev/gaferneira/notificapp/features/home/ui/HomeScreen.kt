@@ -734,7 +734,11 @@ private fun RecentActivitySection(
         } else {
             TonalCard {
                 recentActivity.forEachIndexed { index, activity ->
-                    RecentActivityRow(activity = activity, onClick = { onRowClick(activity.notificationId) })
+                    RecentActivityRow(
+                        activity = activity,
+                        // Retention removed the notification: nothing to open, the row is informational.
+                        onClick = activity.notificationId?.let { id -> { onRowClick(id) } },
+                    )
                     if (index != recentActivity.lastIndex) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
@@ -774,18 +778,26 @@ private fun RecentActivityEmptyState() {
     }
 }
 
+/** Makes a Recent Activity row tappable; a row without a target (its notification was removed) stays inert. */
 @Composable
-private fun RecentActivityRow(activity: RecentActivityUi, onClick: () -> Unit) {
+private fun Modifier.openOnClick(onClick: (() -> Unit)?): Modifier = if (onClick != null) {
+    clickable(
+        role = Role.Button,
+        onClickLabel = stringResource(R.string.home_recent_activity_open),
+        onClick = onClick,
+    )
+} else {
+    this
+}
+
+@Composable
+private fun RecentActivityRow(activity: RecentActivityUi, onClick: (() -> Unit)?) {
     val locale = Locale.current.platformLocale
     val relativeTime = remember(activity.executedAt, locale) { Date(activity.executedAt).timeAgo(locale = locale) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.home_recent_activity_open),
-                onClick = onClick,
-            )
+            .openOnClick(onClick)
             .heightIn(min = 48.dp)
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -823,11 +835,13 @@ private fun RecentActivityRow(activity: RecentActivityUi, onClick: () -> Unit) {
                 )
             }
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

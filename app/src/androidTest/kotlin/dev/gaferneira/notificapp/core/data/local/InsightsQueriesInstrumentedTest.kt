@@ -88,34 +88,34 @@ class InsightsQueriesInstrumentedTest {
     }
 
     @Test
-    fun observeDailyActionOutcomesSince_keeps_only_live_executions_with_outcomes() = runBlocking<Unit> {
+    fun observeDailyActionResultsSince_keeps_only_live_executions_with_outcomes() = runBlocking<Unit> {
         seedRule("r1", "Rule")
         seedNotification("n1", "com.a", "App", 1_000L)
         val dao = database.ruleExecutionDao()
-        dao.upsert(execution("e1", "r1", "n1", createdAt = millisAt(DAY, 10), outcomes = """{"a1":"FAILED"}"""))
-        dao.upsert(execution("e2", "r1", "n1", createdAt = millisAt(DAY, 11), outcomes = """{"a1":"FAILED"}""", dryRun = true))
+        dao.upsert(execution("e1", "r1", "n1", createdAt = millisAt(DAY, 10), outcomes = result("FAILED")))
+        dao.upsert(execution("e2", "r1", "n1", createdAt = millisAt(DAY, 11), outcomes = result("FAILED"), dryRun = true))
         dao.upsert(execution("e3", "r1", "n1", createdAt = millisAt(DAY, 12), outcomes = null))
 
-        val rows = dao.observeDailyActionOutcomesSince(0L).first()
+        val rows = dao.observeDailyActionResultsSince(0L).first()
 
-        rows.map { it.date to it.actionOutcomes } shouldBe listOf(DAY.toString() to """{"a1":"FAILED"}""")
+        rows.map { it.date to it.actionResults } shouldBe listOf(DAY.toString() to result("FAILED"))
     }
 
     @Test
-    fun observeRuleActionOutcomesSince_joins_the_rule_name_and_keeps_deleted_rules_with_a_null_id() = runBlocking<Unit> {
+    fun observeRuleActionResultsSince_joins_the_rule_name_and_keeps_deleted_rules_with_a_null_id() = runBlocking<Unit> {
         seedRule("r1", "Renamed")
         seedNotification("n1", "com.a", "App", 1_000L)
         val dao = database.ruleExecutionDao()
-        dao.upsert(execution("e1", "r1", "n1", createdAt = 5_000L, outcomes = """{"a1":"SUCCESS"}"""))
-        dao.upsert(execution("e2", null, "n1", createdAt = 6_000L, outcomes = """{"a1":"FAILED"}""", ruleName = "Gone"))
-        dao.upsert(execution("e3", "r1", "n1", createdAt = 7_000L, outcomes = """{"a1":"SUCCESS"}""", dryRun = true))
-        dao.upsert(execution("e4", "r1", "n1", createdAt = 100L, outcomes = """{"a1":"SUCCESS"}""")) // before the window
+        dao.upsert(execution("e1", "r1", "n1", createdAt = 5_000L, outcomes = result("SUCCESS")))
+        dao.upsert(execution("e2", null, "n1", createdAt = 6_000L, outcomes = result("FAILED"), ruleName = "Gone"))
+        dao.upsert(execution("e3", "r1", "n1", createdAt = 7_000L, outcomes = result("SUCCESS"), dryRun = true))
+        dao.upsert(execution("e4", "r1", "n1", createdAt = 100L, outcomes = result("SUCCESS"))) // before the window
 
-        val rows = dao.observeRuleActionOutcomesSince(1_000L).first()
+        val rows = dao.observeRuleActionResultsSince(1_000L).first()
 
-        rows.map { Triple(it.ruleId, it.ruleName, it.actionOutcomes) }.toSet() shouldBe setOf(
-            Triple("r1", "Renamed", """{"a1":"SUCCESS"}"""),
-            Triple(null, "Gone", """{"a1":"FAILED"}"""),
+        rows.map { Triple(it.ruleId, it.ruleName, it.actionResults) }.toSet() shouldBe setOf(
+            Triple("r1", "Renamed", result("SUCCESS")),
+            Triple(null, "Gone", result("FAILED")),
         )
     }
 
@@ -211,6 +211,9 @@ class InsightsQueriesInstrumentedTest {
         database.ruleDao().upsert(RuleEntity(id = id, name = name, description = null, category = null, isActive = isActive))
     }
 
+    /** `action_results` JSON with one SEND_WEBHOOK result of the given outcome. */
+    private fun result(outcome: String) = """[{"actionId":"a1","type":"SEND_WEBHOOK","outcome":"$outcome"}]"""
+
     private suspend fun seedNotification(id: String, pkg: String, appName: String, timestamp: Long) {
         database.notificationDao().upsert(seedNotificationEntity(id, pkg, appName, timestamp))
     }
@@ -239,9 +242,8 @@ class InsightsQueriesInstrumentedTest {
         id = id,
         ruleId = ruleId,
         ruleName = ruleName,
-        actionOutcomes = outcomes,
+        actionResults = outcomes ?: "[]",
         notificationId = notificationId,
-        triggeredActions = "[]",
         wasDryRun = dryRun,
         createdAt = createdAt,
     )

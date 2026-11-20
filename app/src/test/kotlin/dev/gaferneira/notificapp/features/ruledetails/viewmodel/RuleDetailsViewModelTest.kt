@@ -615,7 +615,6 @@ class RuleDetailsViewModelTest {
             notificationId = "n-$id",
             ruleId = "rule-1",
             ruleName = "Rule",
-            triggeredActions = emptyList(),
             wasDryRun = wasDryRun,
             createdAt = createdAt,
         )

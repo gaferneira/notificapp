@@ -115,7 +115,6 @@ class UnitTotalsTest {
                 notificationId = "n1",
                 ruleId = "rule-1",
                 ruleName = "Bank",
-                triggeredActions = "[]",
                 createdAt = 1_000L,
             ),
         )

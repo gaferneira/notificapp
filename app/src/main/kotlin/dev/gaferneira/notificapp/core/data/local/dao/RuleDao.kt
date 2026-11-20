@@ -352,11 +352,4 @@ internal interface RuleDao {
         """,
     )
     fun observeQuietRulesSince(since: Long): Flow<List<RuleRef>>
-
-    /** Every action's id and type, to attribute `action_outcomes` entries to an [dev.gaferneira.notificapp.domain.model.ActionType]. */
-    @Query("SELECT id, type FROM rule_actions")
-    fun observeActionTypes(): Flow<List<ActionTypeRow>>
 }
-
-/** Projection for [RuleDao.observeActionTypes]. */
-internal data class ActionTypeRow(val id: String, val type: String)
