@@ -37,6 +37,9 @@ object WebhookEditorContract {
         val errors: ImmutableList<String> = persistentListOf(),
     )
 
+    /** Network call that was interrupted to ask for the local-network permission. */
+    enum class PendingNetworkAction { TEST, SAVE }
+
     sealed class UiEvent {
         /** Triggers loading an existing webhook by id; a null id is a no-op (create mode). */
         data class LoadWebhook(val webhookId: String?) : UiEvent()
@@ -58,11 +61,17 @@ object WebhookEditorContract {
         data object OnSendTestClicked : UiEvent()
         data object OnBackClicked : UiEvent()
         data object OnDismissError : UiEvent()
+
+        /** Result of the local-network permission prompt launched for [UiEffect.RequestLocalNetworkPermission]. */
+        data class OnLocalNetworkPermissionResult(val granted: Boolean) : UiEvent()
     }
 
     sealed class UiEffect {
         data class ShowTestResult(val result: WebhookTestResult) : UiEffect()
         data class ShowError(val message: String) : UiEffect()
         data object NavigateBack : UiEffect()
+
+        /** Ask the user for the Android 17 local-network permission; [pending] is the action to resume. */
+        data class RequestLocalNetworkPermission(val pending: PendingNetworkAction) : UiEffect()
     }
 }

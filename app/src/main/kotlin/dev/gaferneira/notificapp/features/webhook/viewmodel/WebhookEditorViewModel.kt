@@ -11,9 +11,12 @@ import dev.gaferneira.notificapp.domain.model.ValidationError
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookAuth
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
+import dev.gaferneira.notificapp.domain.model.WebhookTestResult
+import dev.gaferneira.notificapp.domain.network.LocalNetworkAccess
 import dev.gaferneira.notificapp.domain.repository.WebhookRepository
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.AuthTypeUi
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.HttpMethodUi
+import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.PendingNetworkAction
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.UiEffect
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.UiEvent
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.UiState
@@ -36,6 +39,7 @@ import javax.inject.Inject
 class WebhookEditorViewModel @Inject constructor(
     private val webhookRepository: WebhookRepository,
     private val navigationHandler: NavigationHandler,
+    private val localNetworkAccess: LocalNetworkAccess,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MviViewModel<UiState, UiEvent, UiEffect>(UiState()) {
 
@@ -46,6 +50,9 @@ class WebhookEditorViewModel @Inject constructor(
      */
     private var loadedDeliveryStatus: WebhookDeliveryStatus = WebhookDeliveryStatus.UNKNOWN
     private var loadedDeliveryAt: Long? = null
+
+    /** Action interrupted by the local-network permission prompt, resumed on its result. */
+    private var pendingNetworkAction: PendingNetworkAction? = null
 
     override fun onEvent(event: UiEvent) {
         when (event) {
@@ -71,6 +78,19 @@ class WebhookEditorViewModel @Inject constructor(
             is UiEvent.OnSendTestClicked -> sendTest()
             is UiEvent.OnBackClicked -> navigateBack()
             is UiEvent.OnDismissError -> setState { copy(errors = emptyList<String>().toImmutableList()) }
+            is UiEvent.OnLocalNetworkPermissionResult -> onLocalNetworkPermissionResult(event.granted)
+        }
+    }
+
+    private fun onLocalNetworkPermissionResult(granted: Boolean) {
+        val pending = pendingNetworkAction
+        pendingNetworkAction = null
+        when (pending) {
+            PendingNetworkAction.TEST ->
+                if (granted) sendTest() else sendEffect(UiEffect.ShowTestResult(WebhookTestResult.LocalNetworkDenied))
+            // Save regardless: a denial only means deliveries will surface CONFIG_ERROR.
+            PendingNetworkAction.SAVE -> persistWebhook(buildWebhook(uiState.value))
+            null -> Unit
         }
     }
 
@@ -240,31 +260,44 @@ class WebhookEditorViewModel @Inject constructor(
 
     private fun save() {
         val state = uiState.value
-        val duplicateErrors = findDuplicateHeaderKeyErrors(state) + findDuplicateQueryParamKeyErrors(state)
-        if (duplicateErrors.isNotEmpty()) {
-            setState { copy(errors = duplicateErrors.toImmutableList()) }
-            return
-        }
+        // Re-entrancy guard: a double tap must not start a second save (or a second permission prompt).
+        if (state.isSaving) return
 
         val webhook = buildWebhook(state)
-        val validationErrors = webhook.validate()
-        if (validationErrors.isNotEmpty()) {
-            setState { copy(errors = validationErrors.map { it.toMessage() }.toImmutableList()) }
+        val errors = (findDuplicateHeaderKeyErrors(state) + findDuplicateQueryParamKeyErrors(state))
+            .ifEmpty { webhook.validate().map { it.toMessage() } }
+        if (errors.isNotEmpty()) {
+            setState { copy(errors = errors.toImmutableList()) }
             return
         }
 
         setState { copy(isSaving = true, errors = emptyList<String>().toImmutableList()) }
         viewModelScope.launch(ioDispatcher) {
-            webhookRepository.saveWebhook(webhook)
-                .onSuccess {
-                    setState { copy(isSaving = false) }
-                    navigateBack()
-                }
-                .onFailure { e ->
-                    Timber.e(e, "Failed to save webhook: ${webhook.id}")
-                    setState { copy(isSaving = false, errors = listOf("Failed to save webhook").toImmutableList()) }
-                }
+            if (localNetworkAccess.isBlocked(webhook.url)) {
+                pendingNetworkAction = PendingNetworkAction.SAVE
+                setState { copy(isSaving = false) }
+                sendEffect(UiEffect.RequestLocalNetworkPermission(PendingNetworkAction.SAVE))
+                return@launch
+            }
+            persistWebhookNow(webhook)
         }
+    }
+
+    private fun persistWebhook(webhook: Webhook) {
+        setState { copy(isSaving = true, errors = emptyList<String>().toImmutableList()) }
+        viewModelScope.launch(ioDispatcher) { persistWebhookNow(webhook) }
+    }
+
+    private suspend fun persistWebhookNow(webhook: Webhook) {
+        webhookRepository.saveWebhook(webhook)
+            .onSuccess {
+                setState { copy(isSaving = false) }
+                navigateBack()
+            }
+            .onFailure { e ->
+                Timber.e(e, "Failed to save webhook: ${webhook.id}")
+                setState { copy(isSaving = false, errors = listOf("Failed to save webhook").toImmutableList()) }
+            }
     }
 
     /** No-op while already sending - a debounce/re-entrancy guard against overlapping requests. */
@@ -284,7 +317,12 @@ class WebhookEditorViewModel @Inject constructor(
             webhookRepository.sendTestPayload(webhook)
                 .onSuccess { result ->
                     setState { copy(isSending = false) }
-                    sendEffect(UiEffect.ShowTestResult(result))
+                    if (result is WebhookTestResult.LocalNetworkDenied) {
+                        pendingNetworkAction = PendingNetworkAction.TEST
+                        sendEffect(UiEffect.RequestLocalNetworkPermission(PendingNetworkAction.TEST))
+                    } else {
+                        sendEffect(UiEffect.ShowTestResult(result))
+                    }
                 }
                 .onFailure { e ->
                     Timber.e(e, "Unexpected error sending test payload for webhook: ${webhook.id}")

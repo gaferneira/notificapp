@@ -1,13 +1,17 @@
 package dev.gaferneira.notificapp.core.data.repository
 
+import app.cash.turbine.test
 import dev.gaferneira.notificapp.core.data.local.dao.WebhookDeliveryDao
+import dev.gaferneira.notificapp.core.data.local.dao.WebhookPendingCount
 import dev.gaferneira.notificapp.core.data.local.mapper.WebhookDeliveryMapper
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -15,7 +19,7 @@ import java.sql.SQLException
 
 /**
  * Unit tests for [WebhookDeliveryRepositoryImpl] per design.md's Testing Strategy:
- * enqueue/markFailed/pendingFailures entity<->domain mapping, dao exception -> Result.failure.
+ * enqueue/markFailed/getAllUnresolved entity<->domain mapping, dao exception -> Result.failure.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WebhookDeliveryRepositoryImplTest {
@@ -112,20 +116,30 @@ class WebhookDeliveryRepositoryImplTest {
     }
 
     @Test
-    fun `pendingFailures maps every entity to a domain model`() = runTest(testDispatcher) {
+    fun `getAllUnresolved maps every entity to a domain model`() = runTest(testDispatcher) {
         coEvery { dao.getAllUnresolved() } returns listOf(WebhookDeliveryMapper.toEntity(delivery()))
 
-        val result = repository.pendingFailures()
+        val result = repository.getAllUnresolved()
 
         result.getOrThrow() shouldBe listOf(delivery())
     }
 
     @Test
-    fun `pendingFailures maps a dao exception to Result_failure without throwing`() = runTest(testDispatcher) {
+    fun `getAllUnresolved maps a dao exception to Result_failure without throwing`() = runTest(testDispatcher) {
         coEvery { dao.getAllUnresolved() } throws SQLException("db locked")
 
-        val result = repository.pendingFailures()
+        val result = repository.getAllUnresolved()
 
         result.isFailure shouldBe true
+    }
+
+    @Test
+    fun `observeUnresolvedCounts maps dao projections to a webhook id to count map`() = runTest(testDispatcher) {
+        every { dao.observeUnresolvedCounts() } returns flowOf(listOf(WebhookPendingCount("wh-1", 2), WebhookPendingCount("wh-2", 5)))
+
+        repository.observeUnresolvedCounts().test {
+            awaitItem() shouldBe mapOf("wh-1" to 2, "wh-2" to 5)
+            awaitComplete()
+        }
     }
 }

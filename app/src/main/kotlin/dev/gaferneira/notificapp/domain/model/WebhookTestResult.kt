@@ -22,4 +22,10 @@ sealed interface WebhookTestResult {
 
     /** IllegalArgumentException from `Request.Builder.url()` (URL rejected by OkHttp's stricter parser). */
     data object InvalidUrl : WebhookTestResult
+
+    /** Android 17 blocked a LAN target because the local-network permission is not granted; nothing was sent. */
+    data object LocalNetworkDenied : WebhookTestResult
+
+    /** TLS handshake or peer-certificate verification failed (untrusted, expired or mismatched certificate). */
+    data object TlsError : WebhookTestResult
 }

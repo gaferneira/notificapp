@@ -2,13 +2,16 @@ package dev.gaferneira.notificapp.core.notification.action
 
 import android.content.Context
 import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import dev.gaferneira.notificapp.domain.repository.WebhookDeliveryRepository
+import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -20,6 +23,11 @@ import javax.inject.Inject
  *
  * Also used by [WebhookRetrySweepWorker] to re-enqueue rows that already exist (app-open drain),
  * so [enqueue] takes the already-built [WebhookDelivery] rather than constructing one itself.
+ *
+ * Each delivery has one unique work name, [uniqueWorkName] (`webhook_delivery_<deliveryId>`), so at
+ * most one chain of attempts exists per delivery. Delivery is **at-least-once**: re-enqueueing with
+ * [ExistingWorkPolicy.REPLACE] while an attempt is in flight cancels that attempt, but a request
+ * already on the wire may still reach the target, so the same payload can be received twice.
  */
 class WebhookDeliveryEnqueuer @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -34,14 +42,34 @@ class WebhookDeliveryEnqueuer @Inject constructor(
      * [initialDelayMillis] lets [WebhookDeliveryWorker] re-enqueue a server-classified failure on
      * the roadmap-locked `[1m, 5m, 30m]` schedule - WorkManager's own `EXPONENTIAL` backoff from a
      * 1-minute base can't express that curve (design.md's retry-timing decision).
+     *
+     * [existingWorkPolicy] decides what happens when work for this delivery already exists:
+     * - [ExistingWorkPolicy.KEEP] (default): first enqueue from `SendWebhookActionExecutor`; the id is new.
+     * - [ExistingWorkPolicy.REPLACE]: an immediate kick (retry sweep) that supersedes any waiting attempt.
+     * - [ExistingWorkPolicy.APPEND_OR_REPLACE]: a re-enqueue made from inside the running attempt
+     *   ([WebhookDeliveryWorker]); it must not cancel the attempt that is scheduling it.
      */
-    suspend fun enqueue(delivery: WebhookDelivery, initialDelayMillis: Long = 0L) {
+    suspend fun enqueue(
+        delivery: WebhookDelivery,
+        initialDelayMillis: Long = 0L,
+        existingWorkPolicy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP,
+    ) {
         deliveryRepository.enqueue(delivery)
-            .onSuccess { enqueueWork(delivery.id, initialDelayMillis) }
+            .onSuccess { enqueueWork(delivery.id, initialDelayMillis, existingWorkPolicy) }
             .onFailure { e -> Timber.e(e, "Failed to enqueue webhook delivery ${delivery.id}") }
     }
 
-    private fun enqueueWork(deliveryId: String, initialDelayMillis: Long) {
+    /**
+     * True when an attempt for [deliveryId] is executing right now. The retry sweep skips such
+     * rows: re-enqueueing with REPLACE would cancel the attempt while its request may already be
+     * on the wire, producing a duplicate send.
+     */
+    suspend fun isAttemptRunning(deliveryId: String): Boolean = WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWorkFlow(uniqueWorkName(deliveryId))
+        .first()
+        .any { it.state == WorkInfo.State.RUNNING }
+
+    private fun enqueueWork(deliveryId: String, initialDelayMillis: Long, existingWorkPolicy: ExistingWorkPolicy) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -50,6 +78,10 @@ class WebhookDeliveryEnqueuer @Inject constructor(
             .setConstraints(constraints)
             .setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
             .build()
-        WorkManager.getInstance(context).enqueue(request)
+        WorkManager.getInstance(context).enqueueUniqueWork(uniqueWorkName(deliveryId), existingWorkPolicy, request)
+    }
+
+    companion object {
+        fun uniqueWorkName(deliveryId: String): String = "webhook_delivery_$deliveryId"
     }
 }

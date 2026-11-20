@@ -7,6 +7,8 @@ import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import dev.gaferneira.notificapp.domain.repository.WebhookDeliveryRepository
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -49,9 +51,11 @@ internal class WebhookDeliveryRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun pendingFailures(): Result<List<WebhookDelivery>> = withContext(ioDispatcher) {
-        dbCatching("Failed to load pending webhook delivery failures") {
+    override suspend fun getAllUnresolved(): Result<List<WebhookDelivery>> = withContext(ioDispatcher) {
+        dbCatching("Failed to load unresolved webhook deliveries") {
             dao.getAllUnresolved().map { WebhookDeliveryMapper.toDomain(it) }
         }
     }
+
+    override fun observeUnresolvedCounts(): Flow<Map<String, Int>> = dao.observeUnresolvedCounts().map { counts -> counts.associate { it.webhookId to it.count } }
 }

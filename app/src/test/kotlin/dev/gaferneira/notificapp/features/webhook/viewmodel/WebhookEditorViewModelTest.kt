@@ -5,8 +5,10 @@ import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookTestResult
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.AuthTypeUi
+import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.PendingNetworkAction
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.UiEffect
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.UiEvent
+import dev.gaferneira.notificapp.testutil.fakes.FakeLocalNetworkAccess
 import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
@@ -29,6 +31,7 @@ class WebhookEditorViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var repository: FakeWebhookRepository
+    private lateinit var localNetworkAccess: FakeLocalNetworkAccess
     private lateinit var navigationHandler: NavigationHandler
     private lateinit var viewModel: WebhookEditorViewModel
 
@@ -37,10 +40,11 @@ class WebhookEditorViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         repository = FakeWebhookRepository()
+        localNetworkAccess = FakeLocalNetworkAccess()
         navigationHandler = mockk()
         coEvery { navigationHandler.goBack() } just Runs
 
-        viewModel = WebhookEditorViewModel(repository, navigationHandler, testDispatcher)
+        viewModel = WebhookEditorViewModel(repository, navigationHandler, localNetworkAccess, testDispatcher)
         testDispatcher.scheduler.advanceUntilIdle()
     }
 
@@ -196,5 +200,101 @@ class WebhookEditorViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.uiState.value.isSending shouldBe false
+    }
+
+    private fun fillValidWebhook() {
+        viewModel.onEvent(UiEvent.OnNameChanged("Homelab"))
+        viewModel.onEvent(UiEvent.OnUrlChanged("http://192.168.1.50/hook"))
+    }
+
+    @Test
+    fun `send test denied by local network requests the permission for TEST`() = runTest(testDispatcher) {
+        fillValidWebhook()
+        repository.testPayloadResult = Result.success(WebhookTestResult.LocalNetworkDenied)
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnSendTestClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            awaitItem() shouldBe UiEffect.RequestLocalNetworkPermission(PendingNetworkAction.TEST)
+        }
+    }
+
+    @Test
+    fun `granting the permission after a denied test resends the test`() = runTest(testDispatcher) {
+        fillValidWebhook()
+        repository.testPayloadResult = Result.success(WebhookTestResult.LocalNetworkDenied)
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnSendTestClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            awaitItem() shouldBe UiEffect.RequestLocalNetworkPermission(PendingNetworkAction.TEST)
+
+            repository.testPayloadResult = Result.success(WebhookTestResult.Success(200))
+            viewModel.onEvent(UiEvent.OnLocalNetworkPermissionResult(granted = true))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            awaitItem() shouldBe UiEffect.ShowTestResult(WebhookTestResult.Success(200))
+        }
+    }
+
+    @Test
+    fun `denying the permission after a denied test shows LocalNetworkDenied`() = runTest(testDispatcher) {
+        fillValidWebhook()
+        repository.testPayloadResult = Result.success(WebhookTestResult.LocalNetworkDenied)
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnSendTestClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            awaitItem() shouldBe UiEffect.RequestLocalNetworkPermission(PendingNetworkAction.TEST)
+
+            viewModel.onEvent(UiEvent.OnLocalNetworkPermissionResult(granted = false))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            awaitItem() shouldBe UiEffect.ShowTestResult(WebhookTestResult.LocalNetworkDenied)
+        }
+    }
+
+    @Test
+    fun `save to a blocked local network requests the permission and does not persist`() = runTest(testDispatcher) {
+        fillValidWebhook()
+        localNetworkAccess.blocked = true
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnSave)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            awaitItem() shouldBe UiEffect.RequestLocalNetworkPermission(PendingNetworkAction.SAVE)
+        }
+        repository.currentWebhooks() shouldBe emptyList()
+        viewModel.uiState.value.isSaving shouldBe false
+    }
+
+    @Test
+    fun `permission result after a blocked save persists the webhook`() = runTest(testDispatcher) {
+        fillValidWebhook()
+        localNetworkAccess.blocked = true
+        viewModel.onEvent(UiEvent.OnSave)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onEvent(UiEvent.OnLocalNetworkPermissionResult(granted = false))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        repository.currentWebhooks().single().name shouldBe "Homelab"
+    }
+
+    @Test
+    fun `second save while the first is still saving is ignored`() = runTest(testDispatcher) {
+        fillValidWebhook()
+        localNetworkAccess.blocked = true
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnSave)
+            viewModel.onEvent(UiEvent.OnSave)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            awaitItem() shouldBe UiEffect.RequestLocalNetworkPermission(PendingNetworkAction.SAVE)
+            expectNoEvents()
+        }
     }
 }

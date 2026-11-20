@@ -1,7 +1,11 @@
 package dev.gaferneira.notificapp.features.notification
 
 import android.app.RemoteInput
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
@@ -11,6 +15,7 @@ import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.notification.NotificationNormalizer
 import dev.gaferneira.notificapp.core.notification.ProcessNotificationUseCase
+import dev.gaferneira.notificapp.core.notification.action.NetworkRetryDebouncer
 import dev.gaferneira.notificapp.core.notification.action.SystemNotificationController
 import dev.gaferneira.notificapp.core.notification.action.SystemNotificationControllerHolder
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmController
@@ -51,8 +56,13 @@ class NotificappListenerService :
     lateinit var alarmController: AlarmController
 
     @Inject
+    lateinit var networkRetryDebouncer: NetworkRetryDebouncer
+
+    @Inject
     @field:Dispatcher(DispatcherType.IO)
     lateinit var ioDispatcher: CoroutineDispatcher
+
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private lateinit var serviceScope: CoroutineScope
 
@@ -80,20 +90,55 @@ class NotificappListenerService :
     override fun onListenerConnected() {
         super.onListenerConnected()
         systemNotificationControllerHolder.set(this)
+        registerNetworkCallback()
         Timber.d("NotificationListenerService connected")
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         systemNotificationControllerHolder.clear(this)
+        unregisterNetworkCallback()
         Timber.d("NotificationListenerService disconnected")
     }
 
     override fun onDestroy() {
         super.onDestroy()
         systemNotificationControllerHolder.clear(this)
+        unregisterNetworkCallback()
         serviceScope.cancel()
         Timber.d("NotificationListenerService destroyed")
+    }
+
+    /**
+     * Retries waiting webhook deliveries once the default network is validated (e.g. back on home
+     * Wi-Fi with internet). Triggering on `onAvailable` would fire before the network is usable.
+     * Trade-off: an unvalidated LAN-only network never reports VALIDATED, so deliveries to it fall
+     * back to the 15-minute retry cadence.
+     */
+    @Synchronized
+    private fun registerNetworkCallback() {
+        if (networkCallback != null) return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                if (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    networkRetryDebouncer.requestAutomaticRetry()
+                }
+            }
+        }
+        runCatching {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+                .registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        }.onFailure { e -> Timber.e(e, "Failed to register network callback") }
+    }
+
+    @Synchronized
+    private fun unregisterNetworkCallback() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        runCatching {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(callback)
+        }.onFailure { e -> Timber.e(e, "Failed to unregister network callback") }
     }
 
     override fun cancel(sbnKey: String) = cancelNotification(sbnKey)

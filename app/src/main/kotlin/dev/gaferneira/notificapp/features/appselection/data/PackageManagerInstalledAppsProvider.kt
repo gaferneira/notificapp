@@ -6,6 +6,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.gaferneira.notificapp.core.common.ADB_SHELL_PACKAGE
+import dev.gaferneira.notificapp.core.common.isDebugNotificationSource
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.domain.model.AppInfo
@@ -112,6 +114,21 @@ internal class PackageManagerInstalledAppsProvider @Inject constructor(
             }
         }
 
+        addDebugNotificationSource(packageManager, apps, seenPackages)
         apps
+    }
+
+    /**
+     * Debug builds only: adds the adb shell package (no launcher icon, so the MAIN/LAUNCHER query
+     * above never returns it) so adb-posted notifications can be monitored. See
+     * [isDebugNotificationSource].
+     */
+    private fun addDebugNotificationSource(packageManager: PackageManager, apps: MutableList<AppInfo>, seenPackages: Set<String>) {
+        if (!isDebugNotificationSource(ADB_SHELL_PACKAGE) || ADB_SHELL_PACKAGE in seenPackages) return
+        val label = runCatching {
+            @Suppress("DEPRECATION") // flags overload is API 33+, minSdk is 26; label lookup only
+            packageManager.getApplicationInfo(ADB_SHELL_PACKAGE, 0).loadLabel(packageManager).toString()
+        }.getOrDefault(ADB_SHELL_PACKAGE)
+        apps.add(AppInfo(packageName = ADB_SHELL_PACKAGE, name = "$label (adb)", category = null))
     }
 }

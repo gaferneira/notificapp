@@ -93,6 +93,25 @@ The system SHALL show all saved webhooks in a list reachable from Settings, and 
 - WHEN the user opens the Webhook List screen
 - THEN that webhook's row shows no delivery indicator
 
+### Requirement: Manual retry of queued deliveries
+The system SHALL show, on each Webhook List row whose webhook has unresolved (queued) deliveries, a "N queued" line with a "Retry" action. Tapping Retry SHALL retry only that webhook's unresolved deliveries immediately (a manual retry re-sends all of them, including permanently failed ones) and SHALL confirm with a message stating how many deliveries are being retried ("Retrying N deliveries…", or "Retrying 1 delivery…"). A row with no queued deliveries SHALL show neither the line nor the action.
+
+#### Scenario: Row shows queued count when greater than zero
+- GIVEN a webhook with 3 unresolved deliveries
+- WHEN the user opens the Webhook List screen
+- THEN that webhook's row shows "3 queued" with a "Retry" button
+
+#### Scenario: Row hides queued line when none are queued
+- GIVEN a webhook with no unresolved deliveries
+- WHEN the user opens the Webhook List screen
+- THEN that webhook's row shows no queued line and no "Retry" button
+
+#### Scenario: Retry retries only that webhook and confirms
+- GIVEN webhook A with 3 unresolved deliveries and webhook B with 5
+- WHEN the user taps "Retry" on webhook A's row
+- THEN only webhook A's deliveries are retried immediately
+- AND a snackbar shows "Retrying 3 deliveries…" (or "Retrying 1 delivery…" when exactly one is queued)
+
 ### Requirement: Send test payload
 The system SHALL let a user trigger a single, immediate POST of a fixed sample JSON payload to the webhook's URL (with its configured headers and auth applied), with no retry or queueing, and SHALL report success or failure to the user.
 
@@ -111,8 +130,26 @@ The system SHALL let a user trigger a single, immediate POST of a fixed sample J
 - WHEN the user taps "Send test payload"
 - THEN a failure indicator is shown reflecting the server-side error, with no retry attempted
 
+### Requirement: Local network permission for LAN webhooks
+On Android 17+ (apps targeting SDK 37), reaching a local-network address (RFC1918, link-local, IPv6 ULA; not loopback, public or CGNAT) requires the runtime permission `ACCESS_LOCAL_NETWORK`. The system MUST detect this before sending, MUST NOT send the request while the permission is missing, and MUST ask for the permission from the webhook editor on Test and on Save. Below API 37 the check is a no-op.
+
+#### Scenario: Test to a LAN webhook requests the permission
+- GIVEN a webhook whose host resolves to a LAN address and the permission is not granted
+- WHEN the user taps "Send test payload"
+- THEN no request is sent and the system permission prompt is shown
+- AND if the user grants it, the test payload is sent automatically
+- AND if the user denies it, "Failed: local network access denied" is shown
+
+#### Scenario: Save of a LAN webhook requests the permission
+- GIVEN a valid webhook whose host resolves to a LAN address and the permission is not granted
+- WHEN the user taps Save
+- THEN the system permission prompt is shown before the webhook is persisted
+- AND the webhook is saved whether the user grants or denies (a denial only means deliveries report a configuration error)
+
 ### Requirement: Auth value confidentiality
 The system MUST NOT write `authValue` to logs at any point (creation, edit, test-payload send, or failure paths), and MUST mask `authValue` in the UI (e.g. displayed as dots/asterisks) with an explicit user action required to reveal it, if reveal is offered at all.
+
+**Debug-build exception:** debug builds MAY log full HTTP requests/responses (headers and bodies) to logcat for development. `Authorization` and the default `X-API-Key` header values MUST still be redacted there; a user-named API-key header is not redacted in debug builds. Release builds MUST NOT log HTTP traffic at all.
 
 #### Scenario: Auth value is masked in the editor
 - GIVEN a webhook with `authType = Bearer` and a saved token
@@ -123,3 +160,9 @@ The system MUST NOT write `authValue` to logs at any point (creation, edit, test
 - GIVEN a webhook with a Bearer token and an endpoint that returns HTTP 500
 - WHEN the user sends a test payload and it fails
 - THEN the failure log output contains no occurrence of the `authValue` string
+
+#### Scenario: Debug HTTP logging redacts known auth headers
+- GIVEN a debug build and a webhook with a Bearer token
+- WHEN a request is sent
+- THEN logcat shows the request and response bodies
+- AND the `Authorization` header value is redacted

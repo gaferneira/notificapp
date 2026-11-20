@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.core.notification.action
 
 import android.content.Context
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
@@ -14,9 +15,11 @@ import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
 import dev.gaferneira.notificapp.domain.repository.WebhookDeliveryRepository
 import dev.gaferneira.notificapp.domain.repository.WebhookRepository
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -85,24 +88,71 @@ class WebhookDeliveryWorkerTest {
     }
 
     @Test
+    fun `local network denied fails fast as LOCAL_NETWORK failure with CONFIG_ERROR status, without re-enqueueing`() = runTest(testDispatcher) {
+        coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery())
+        coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
+        coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.LocalNetworkDenied
+        coEvery { deliveryRepo.markFailed(any(), any(), any(), any()) } returns Result.success(Unit)
+        coEvery { webhookRepo.updateDeliveryStatus(any(), any(), any()) } returns Result.success(Unit)
+
+        val result = buildWorker().doWork()
+
+        result shouldBe WorkResult.failure()
+        coVerify(exactly = 1) { deliveryRepo.markFailed("delivery-1", "LOCAL_NETWORK", 0, any()) }
+        coVerify(exactly = 1) { webhookRepo.updateDeliveryStatus("wh-1", WebhookDeliveryStatus.CONFIG_ERROR, any()) }
+        coVerify(exactly = 0) { enqueuer.enqueue(any(), any(), any()) }
+    }
+
+    @Test
     fun `server error under the attempt cap re-enqueues instead of marking failed`() = runTest(testDispatcher) {
         coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery(attemptCount = 0))
         coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
         coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.ServerError(500)
-        coEvery { enqueuer.enqueue(any(), any()) } returns Unit
+        coEvery { enqueuer.enqueue(any(), any(), any()) } returns Unit
 
         val result = buildWorker().doWork()
 
         result shouldBe WorkResult.success()
         coVerify(exactly = 1) {
-            enqueuer.enqueue(match<WebhookDelivery> { it.attemptCount == 1 }, 60_000L)
+            enqueuer.enqueue(match<WebhookDelivery> { it.attemptCount == 1 }, 60_000L, ExistingWorkPolicy.APPEND_OR_REPLACE)
         }
         coVerify(exactly = 0) { deliveryRepo.markFailed(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `server error at the attempt cap marks failed and updates status UNREACHABLE`() = runTest(testDispatcher) {
+    fun `second server error re-enqueues with the 5 minute delay`() = runTest(testDispatcher) {
+        coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery(attemptCount = 1))
+        coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
+        coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.ServerError(500)
+        coEvery { enqueuer.enqueue(any(), any(), any()) } returns Unit
+
+        val result = buildWorker().doWork()
+
+        result shouldBe WorkResult.success()
+        coVerify(exactly = 1) {
+            enqueuer.enqueue(match<WebhookDelivery> { it.attemptCount == 2 }, 300_000L, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        }
+    }
+
+    @Test
+    fun `third server error re-enqueues with the 30 minute delay`() = runTest(testDispatcher) {
         coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery(attemptCount = 2))
+        coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
+        coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.ServerError(500)
+        coEvery { enqueuer.enqueue(any(), any(), any()) } returns Unit
+
+        val result = buildWorker().doWork()
+
+        result shouldBe WorkResult.success()
+        coVerify(exactly = 1) {
+            enqueuer.enqueue(match<WebhookDelivery> { it.attemptCount == 3 }, 1_800_000L, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        }
+        coVerify(exactly = 0) { deliveryRepo.markFailed(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `server error after all three retries marks failed and updates status UNREACHABLE`() = runTest(testDispatcher) {
+        coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery(attemptCount = 3))
         coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
         coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.ServerError(503)
         coEvery { deliveryRepo.markFailed(any(), any(), any(), any()) } returns Result.success(Unit)
@@ -111,9 +161,9 @@ class WebhookDeliveryWorkerTest {
         val result = buildWorker().doWork()
 
         result shouldBe WorkResult.failure()
-        coVerify(exactly = 1) { deliveryRepo.markFailed("delivery-1", "SERVER", 3, any()) }
+        coVerify(exactly = 1) { deliveryRepo.markFailed("delivery-1", "SERVER", 4, any()) }
         coVerify(exactly = 1) { webhookRepo.updateDeliveryStatus("wh-1", WebhookDeliveryStatus.UNREACHABLE, any()) }
-        coVerify(exactly = 0) { enqueuer.enqueue(any(), any()) }
+        coVerify(exactly = 0) { enqueuer.enqueue(any(), any(), any()) }
     }
 
     @Test
@@ -130,14 +180,43 @@ class WebhookDeliveryWorkerTest {
     }
 
     @Test
-    fun `network error retries without touching the queue or webhook status`() = runTest(testDispatcher) {
-        coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery())
+    fun `network error persists NETWORK and re-enqueues in 15 minutes with APPEND_OR_REPLACE`() = runTest(testDispatcher) {
+        coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery(attemptCount = 2))
         coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
         coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.NetworkError
+        val enqueued = slot<WebhookDelivery>()
+        coEvery { enqueuer.enqueue(capture(enqueued), any(), any()) } returns Unit
 
         val result = buildWorker().doWork()
 
-        result shouldBe WorkResult.retry()
+        result shouldBe WorkResult.success()
+        coVerify(exactly = 1) { enqueuer.enqueue(any(), 900_000L, ExistingWorkPolicy.APPEND_OR_REPLACE) }
+        enqueued.captured.failureType shouldBe "NETWORK"
+        enqueued.captured.lastAttemptAt shouldNotBe null
+    }
+
+    @Test
+    fun `network error leaves attemptCount unchanged so it never consumes the server retry budget`() = runTest(testDispatcher) {
+        coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery(attemptCount = 3))
+        coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
+        coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.NetworkError
+        val enqueued = slot<WebhookDelivery>()
+        coEvery { enqueuer.enqueue(capture(enqueued), any(), any()) } returns Unit
+
+        buildWorker().doWork()
+
+        enqueued.captured.attemptCount shouldBe 3
+    }
+
+    @Test
+    fun `network error never marks failed, delivered, or changes webhook status`() = runTest(testDispatcher) {
+        coEvery { deliveryRepo.getById("delivery-1") } returns Result.success(delivery())
+        coEvery { webhookRepo.getWebhook("wh-1") } returns Result.success(webhook())
+        coEvery { deliveryClient.post(any(), any()) } returns DeliveryResult.NetworkError
+        coEvery { enqueuer.enqueue(any(), any(), any()) } returns Unit
+
+        buildWorker().doWork()
+
         coVerify(exactly = 0) { deliveryRepo.markFailed(any(), any(), any(), any()) }
         coVerify(exactly = 0) { deliveryRepo.markDelivered(any()) }
         coVerify(exactly = 0) { webhookRepo.updateDeliveryStatus(any(), any(), any()) }

@@ -1,9 +1,13 @@
 package dev.gaferneira.notificapp.features.webhook.viewmodel
 
+import app.cash.turbine.test
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.action.WebhookRetryScheduler
 import dev.gaferneira.notificapp.domain.model.Webhook
+import dev.gaferneira.notificapp.features.webhook.contract.WebhookListContract.UiEffect
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookListContract.UiEvent
+import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookDeliveryRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
@@ -11,6 +15,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,6 +32,8 @@ class WebhookListViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var repository: FakeWebhookRepository
+    private lateinit var deliveryRepository: FakeWebhookDeliveryRepository
+    private lateinit var retryScheduler: WebhookRetryScheduler
     private lateinit var navigationHandler: NavigationHandler
     private lateinit var viewModel: WebhookListViewModel
 
@@ -37,10 +44,12 @@ class WebhookListViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         repository = FakeWebhookRepository()
+        deliveryRepository = FakeWebhookDeliveryRepository()
+        retryScheduler = mockk(relaxed = true)
         navigationHandler = mockk()
         coEvery { navigationHandler.navigate(any()) } just Runs
 
-        viewModel = WebhookListViewModel(repository, navigationHandler, testDispatcher)
+        viewModel = WebhookListViewModel(repository, deliveryRepository, retryScheduler, navigationHandler, testDispatcher)
         testDispatcher.scheduler.advanceUntilIdle()
     }
 
@@ -100,5 +109,51 @@ class WebhookListViewModelTest {
 
         viewModel.uiState.value.pendingDeleteId shouldBe null
         repository.currentWebhooks().map { it.id } shouldBe listOf("wh-1")
+    }
+
+    @Test
+    fun `queued counts flow is reflected in state`() = runTest(testDispatcher) {
+        deliveryRepository.setUnresolvedCounts(mapOf("wh-1" to 3))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.uiState.value.queuedCounts shouldBe mapOf("wh-1" to 3)
+    }
+
+    @Test
+    fun `OnRetryClicked with several queued retries that webhook once and emits the plural message`() = runTest(testDispatcher) {
+        deliveryRepository.setUnresolvedCounts(mapOf("wh-1" to 3, "wh-2" to 5))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnRetryClicked("wh-1"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            awaitItem() shouldBe UiEffect.ShowMessage("Retrying 3 deliveries…")
+        }
+        verify(exactly = 1) { retryScheduler.retryNow("wh-1") }
+    }
+
+    @Test
+    fun `OnRetryClicked with one queued emits the singular message`() = runTest(testDispatcher) {
+        deliveryRepository.setUnresolvedCounts(mapOf("wh-1" to 1))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnRetryClicked("wh-1"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            awaitItem() shouldBe UiEffect.ShowMessage("Retrying 1 delivery…")
+        }
+    }
+
+    @Test
+    fun `OnRetryClicked with nothing queued does not retry and emits nothing`() = runTest(testDispatcher) {
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.OnRetryClicked("wh-1"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            expectNoEvents()
+        }
+        verify(exactly = 0) { retryScheduler.retryNow(any()) }
     }
 }

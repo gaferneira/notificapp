@@ -242,6 +242,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * **Query Parameters:** Optional URL query parameters (key-value pairs)
   * **Connection Testing:** Send a test payload to validate the URL, auth, headers, and connectivity before using it in a rule
   * **Delivery Status Indicator:** At-a-glance status of the most recent delivery attempt (Never attempted, Delivered, Configuration error, or Unreachable)
+  * **Manual Retry:** A webhook with queued (unresolved) deliveries shows "N queued" and a Retry button in the list; tapping it retries all of that webhook's queued deliveries immediately, including failed ones and confirms with a snackbar
 * **System Trigger:** User navigates to Settings → Webhooks, or clicks to add/edit a webhook while configuring a rule action.
 * **Technical Spec Reference:** `docs/specs/webhook-management/`
 
@@ -251,7 +252,8 @@ Notificapp lets users create automation rules that act on the notifications thei
     * Built-in notification fields: `title`, `content`, `app_name`, `package_name`, `timestamp`, `raw_content`
     * Any extracted fields (by field name) defined in the same rule
   * **Template Mode:** Author writes a custom JSON structure with `{{token}}` placeholders, substituted at delivery time. Same tokens available as in Fields Mode.
-  * **Delivery Tracking:** Each delivery is queued, retried on transient failures (network errors, 5xx responses), and logged with outcome (Success, Configuration error, Unreachable after retries). The webhook's "Delivery Status Indicator" surface shows the most recent result.
+  * **Delivery Tracking:** Each delivery is queued, retried on transient failures (5xx responses and timeouts on a 1m/5m/30m schedule; unreachable targets every 15 minutes with no cap, and immediately when the device switches network), and logged with outcome (Success, Configuration error, Unreachable after retries). The webhook's "Delivery Status Indicator" surface shows the most recent result.
+  * **Local Network Access (Android 17+):** webhooks targeting LAN hosts (e.g. a homelab) need the `ACCESS_LOCAL_NETWORK` runtime permission. The webhook editor requests it on Test and Save; without it, deliveries to LAN hosts fail fast as a Config error (not retried automatically) and are re-sent by the app-open sweep once granted.
   * **Multi-Webhook Rule:** A single rule can include multiple "Send webhook" actions, targeting different endpoints.
 * **System Trigger:** Runs automatically in the background the moment a monitored notification matches an enabled (non dry-run) rule, for every enabled "Send webhook" action in that rule.
 * **Technical Spec Reference:** `docs/specs/webhook-delivery/`, `docs/specs/rule-action-authoring/`

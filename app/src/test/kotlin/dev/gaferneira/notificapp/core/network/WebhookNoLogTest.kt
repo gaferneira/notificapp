@@ -18,6 +18,7 @@ import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import dev.gaferneira.notificapp.domain.model.WebhookTestResult
 import dev.gaferneira.notificapp.domain.repository.WebhookDeliveryRepository
 import dev.gaferneira.notificapp.domain.repository.WebhookRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeLocalNetworkAccess
 import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookDeliveryRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookRepository
 import io.kotest.matchers.shouldBe
@@ -107,7 +108,7 @@ class WebhookNoLogTest {
     @Test
     fun `malformed header value never logs the auth value`() = runTest(testDispatcher) {
         val client: OkHttpClient = mockk()
-        val testClient = WebhookTestClient(client, testDispatcher)
+        val testClient = WebhookTestClient(client, FakeLocalNetworkAccess(), testDispatcher)
         // A newline in a header value is disallowed by OkHttp's Headers.Builder.add() and
         // triggers a real IllegalArgumentException - never reaching client.newCall().
         val webhook = Webhook(
@@ -126,7 +127,7 @@ class WebhookNoLogTest {
     @Test
     fun `url rejected by OkHttp is reported as InvalidUrl, not InvalidHeaderValue`() = runTest(testDispatcher) {
         val client: OkHttpClient = mockk()
-        val testClient = WebhookTestClient(client, testDispatcher)
+        val testClient = WebhookTestClient(client, FakeLocalNetworkAccess(), testDispatcher)
         // WebhookTestClient.post doesn't re-validate the URL, so a caller bypassing
         // Webhook.validate() can still reach Request.Builder.url() with an unparseable string -
         // OkHttp rejects a URL with no http/https scheme with IllegalArgumentException.
@@ -149,7 +150,7 @@ class WebhookNoLogTest {
         val call: Call = mockk()
         every { client.newCall(any()) } returns call
         every { call.execute() } throws IOException("connection refused: $SECRET_AUTH_VALUE should not reach here regardless")
-        val testClient = WebhookTestClient(client, testDispatcher)
+        val testClient = WebhookTestClient(client, FakeLocalNetworkAccess(), testDispatcher)
 
         val result = testClient.post(webhookWithSecret())
 
@@ -163,7 +164,7 @@ class WebhookNoLogTest {
         val call: Call = mockk()
         every { client.newCall(any()) } returns call
         every { call.execute() } throws IOException("connection refused: $SECRET_AUTH_VALUE should not reach here regardless")
-        val deliveryClient = WebhookDeliveryClient(client, testDispatcher)
+        val deliveryClient = WebhookDeliveryClient(client, FakeLocalNetworkAccess(), testDispatcher)
 
         val result = deliveryClient.post(webhookWithSecret(), body = """{"secret":"$SECRET_AUTH_VALUE"}""")
 
@@ -174,7 +175,7 @@ class WebhookNoLogTest {
     @Test
     fun `WebhookDeliveryClient invalid request config never logs the auth value or payload`() = runTest(testDispatcher) {
         val client: OkHttpClient = mockk()
-        val deliveryClient = WebhookDeliveryClient(client, testDispatcher)
+        val deliveryClient = WebhookDeliveryClient(client, FakeLocalNetworkAccess(), testDispatcher)
         val webhook = Webhook(
             id = "wh-4",
             name = "Home Assistant",
@@ -214,7 +215,7 @@ class WebhookNoLogTest {
             every { close() } returns Unit
         }
         every { call.execute() } returns response
-        val deliveryClient = WebhookDeliveryClient(okHttpClient, testDispatcher)
+        val deliveryClient = WebhookDeliveryClient(okHttpClient, FakeLocalNetworkAccess(), testDispatcher)
         val enqueuer = mockk<WebhookDeliveryEnqueuer>(relaxed = true)
         val context: Context = mockk(relaxed = true)
         val factory = object : WorkerFactory() {

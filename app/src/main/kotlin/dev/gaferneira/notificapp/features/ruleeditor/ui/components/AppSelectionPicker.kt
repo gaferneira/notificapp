@@ -62,6 +62,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.common.isDebugNotificationSource
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.LocalIoDispatcher
 import dev.gaferneira.notificapp.domain.model.AppInfo
@@ -353,7 +354,8 @@ private suspend fun loadInstalledApps(
             // Filter out system apps without launch intent (likely not notification senders)
             // But keep apps that can send notifications
             (app.flags and ApplicationInfo.FLAG_SYSTEM) == 0 ||
-                packageManager.getLaunchIntentForPackage(app.packageName) != null
+                packageManager.getLaunchIntentForPackage(app.packageName) != null ||
+                isDebugNotificationSource(app.packageName)
         }
         .sortedBy { app ->
             packageManager.getApplicationLabel(app).toString()

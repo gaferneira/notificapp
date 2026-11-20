@@ -7,11 +7,14 @@ import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.action.WebhookRetryScheduler
+import dev.gaferneira.notificapp.domain.repository.WebhookDeliveryRepository
 import dev.gaferneira.notificapp.domain.repository.WebhookRepository
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookListContract.UiEffect
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookListContract.UiEvent
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookListContract.UiState
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
@@ -26,12 +29,15 @@ import javax.inject.Inject
 @HiltViewModel
 class WebhookListViewModel @Inject constructor(
     private val webhookRepository: WebhookRepository,
+    private val webhookDeliveryRepository: WebhookDeliveryRepository,
+    private val retryScheduler: WebhookRetryScheduler,
     private val navigationHandler: NavigationHandler,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MviViewModel<UiState, UiEvent, UiEffect>(UiState()) {
 
     init {
         observeWebhooks()
+        observeQueuedCounts()
     }
 
     override fun onEvent(event: UiEvent) {
@@ -41,6 +47,7 @@ class WebhookListViewModel @Inject constructor(
             is UiEvent.OnDeleteClicked -> setState { copy(pendingDeleteId = event.id) }
             is UiEvent.OnConfirmDelete -> confirmDelete()
             is UiEvent.OnDismissDeleteConfirmation -> setState { copy(pendingDeleteId = null) }
+            is UiEvent.OnRetryClicked -> retry(event.id)
             is UiEvent.OnDismissError -> setState { copy(error = null) }
         }
     }
@@ -60,6 +67,23 @@ class WebhookListViewModel @Inject constructor(
                     Timber.e(e, "Failed to delete webhook: $id")
                     sendEffect(UiEffect.ShowError("Failed to delete webhook"))
                 }
+        }
+    }
+
+    private fun retry(id: String) {
+        val queued = uiState.value.queuedCounts[id] ?: 0
+        if (queued == 0) return
+        retryScheduler.retryNow(id)
+        val noun = if (queued == 1) "delivery" else "deliveries"
+        sendEffect(UiEffect.ShowMessage("Retrying $queued $noun…"))
+    }
+
+    private fun observeQueuedCounts() {
+        viewModelScope.launch {
+            webhookDeliveryRepository.observeUnresolvedCounts()
+                .flowOn(ioDispatcher)
+                .catch { e -> Timber.e(e, "Error observing queued webhook deliveries") }
+                .collect { counts -> setState { copy(queuedCounts = counts.toImmutableMap()) } }
         }
     }
 

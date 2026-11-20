@@ -32,7 +32,7 @@ class SendWebhookActionExecutorTest {
         val outcome = executor.execute(notification, action, emptyMap())
 
         outcome shouldBe ActionOutcome.SKIPPED
-        coVerify(exactly = 0) { enqueuer.enqueue(any(), any()) }
+        coVerify(exactly = 0) { enqueuer.enqueue(any(), any(), any()) }
     }
 
     @Test
@@ -40,7 +40,7 @@ class SendWebhookActionExecutorTest {
         val notification = createTestNotification()
         val action = createTestAction(type = ActionType.SEND_WEBHOOK, config = mapOf(WEBHOOK_ID_KEY to "wh-1"))
         every { payloadBuilder.build(notification, action, emptyMap()) } returns """{"title":"hi"}"""
-        coEvery { enqueuer.enqueue(any(), any()) } returns Unit
+        coEvery { enqueuer.enqueue(any(), any(), any()) } returns Unit
 
         val outcome = executor.execute(notification, action, emptyMap())
 
@@ -48,6 +48,7 @@ class SendWebhookActionExecutorTest {
         coVerify(exactly = 1) {
             enqueuer.enqueue(
                 match<WebhookDelivery> { it.webhookId == "wh-1" && it.payload == """{"title":"hi"}""" },
+                any(),
                 any(),
             )
         }

@@ -13,7 +13,7 @@ data class WebhookDelivery(
     val id: String = UUID.randomUUID().toString(),
     val webhookId: String,
     val payload: String,
-    /** `NETWORK`/`SERVER`/`CLIENT`, or null while still `PENDING` (no terminal failure yet). */
+    /** One of [WebhookFailureType], or null while still `PENDING` (no terminal failure yet). */
     val failureType: String? = null,
     val attemptCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
@@ -27,4 +27,19 @@ data class WebhookDelivery(
     override fun toString(): String = "WebhookDelivery(id=$id, webhookId=$webhookId, payload=REDACTED, " +
         "failureType=$failureType, attemptCount=$attemptCount, createdAt=$createdAt, " +
         "lastAttemptAt=$lastAttemptAt)"
+}
+
+/** Persisted values of [WebhookDelivery.failureType]. */
+object WebhookFailureType {
+    /** Target unreachable from here; waiting on a fixed cadence. */
+    const val NETWORK = "NETWORK"
+
+    /** 5xx/408/429 or post-connect timeout; retried on a schedule, terminal once exhausted. */
+    const val SERVER = "SERVER"
+
+    /** Other 4xx or a config error (bad URL, header, TLS); only manual retry re-sends it. */
+    const val CLIENT = "CLIENT"
+
+    /** Android 17 local-network permission missing; retried automatically (the user may grant it). */
+    const val LOCAL_NETWORK = "LOCAL_NETWORK"
 }

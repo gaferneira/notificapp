@@ -6,13 +6,11 @@ import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy.Builder
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import dagger.hilt.android.HiltAndroidApp
-import dev.gaferneira.notificapp.core.notification.action.WebhookRetrySweepWorker
+import dev.gaferneira.notificapp.core.data.local.DatabaseWarmer
+import dev.gaferneira.notificapp.core.notification.action.NetworkRetryDebouncer
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -32,6 +30,12 @@ class MyApplication :
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject
+    lateinit var databaseWarmer: DatabaseWarmer
+
+    @Inject
+    lateinit var networkRetryDebouncer: NetworkRetryDebouncer
+
     /**
      * On-demand WorkManager init (see the manifest's removed default `WorkManagerInitializer`),
      * wired with [HiltWorkerFactory] so `@HiltWorker` workers (webhook delivery, Phase 4 PR2)
@@ -46,13 +50,10 @@ class MyApplication :
         if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
 
         setStrictModePolicy()
+        databaseWarmer.warmUp()
 
         if (hasEnqueuedRetrySweepThisProcess.compareAndSet(false, true)) {
-            WorkManager.getInstance(this).enqueueUniqueWork(
-                WebhookRetrySweepWorker.UNIQUE_WORK_NAME,
-                ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<WebhookRetrySweepWorker>().build(),
-            )
+            networkRetryDebouncer.requestAutomaticRetry()
         }
     }
 

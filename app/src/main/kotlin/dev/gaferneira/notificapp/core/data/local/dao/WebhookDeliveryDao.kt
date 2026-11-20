@@ -22,9 +22,8 @@ internal interface WebhookDeliveryDao {
     suspend fun getById(id: String): WebhookDeliveryEntity?
 
     // Success deletes its row (markDelivered), so every row still present is unresolved -
-    // PENDING (crashed before its worker ran, or a NetworkError left it PENDING for Result.retry())
-    // or FAILED (SERVER/CLIENT) - and the app-open sweep must re-enqueue all of them (design.md's
-    // Data Flow: "pendingFailures().forEach { re-enqueue }" is not filtered by failure_type).
+    // PENDING (crashed before its worker ran), waiting (NETWORK) or FAILED (SERVER/CLIENT) - and the
+    // retry sweep must re-enqueue all of them (not filtered by failure_type).
     @Query("SELECT * FROM webhook_deliveries")
     suspend fun getAllUnresolved(): List<WebhookDeliveryEntity>
 

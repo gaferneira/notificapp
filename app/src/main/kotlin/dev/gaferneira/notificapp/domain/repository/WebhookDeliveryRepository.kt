@@ -1,11 +1,12 @@
 package dev.gaferneira.notificapp.domain.repository
 
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Repository for the `webhook_deliveries` queue/journal: one row per unresolved `SEND_WEBHOOK`
  * delivery. Success deletes the row ([markDelivered]); a terminal failure updates it in place
- * ([markFailed]) so [pendingFailures] can drain it on next app open.
+ * ([markFailed]) so [getAllUnresolved] can pick it up on the next retry sweep.
  */
 interface WebhookDeliveryRepository {
 
@@ -24,10 +25,13 @@ interface WebhookDeliveryRepository {
     /**
      * Removes the row without recording a failure: there is no longer a [dev.gaferneira.notificapp.domain.model.Webhook]
      * to ever retry against (its target was deleted), so nothing about this delivery should survive
-     * to be picked up by [pendingFailures] again.
+     * to be picked up by [getAllUnresolved] again.
      */
     suspend fun drop(id: String): Result<Unit>
 
-    /** All rows carrying a terminal failure, for the app-open retry sweep. */
-    suspend fun pendingFailures(): Result<List<WebhookDelivery>>
+    /** Every row still present (waiting, retrying or terminally failed), for the retry sweep. */
+    suspend fun getAllUnresolved(): Result<List<WebhookDelivery>>
+
+    /** Unresolved delivery count per webhook id, re-emitting on every queue change. Webhooks with none are absent. */
+    fun observeUnresolvedCounts(): Flow<Map<String, Int>>
 }

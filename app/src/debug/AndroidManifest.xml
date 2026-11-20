@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only manifest overlay. Makes the adb shell package visible to PackageManager (Android 11+
+  package visibility) so it can be picked as a monitored app and as a rule's app, letting rules be
+  tested with `adb shell cmd notification post`. See core/common/DebugNotificationSources.kt.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="com.android.shell" />
+    </queries>
+
+</manifest>

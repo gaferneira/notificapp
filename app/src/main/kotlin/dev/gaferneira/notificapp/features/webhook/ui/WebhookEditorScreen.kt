@@ -1,6 +1,10 @@
 package dev.gaferneira.notificapp.features.webhook.ui
 
+import android.Manifest
 import android.content.res.Configuration
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,11 +87,16 @@ fun WebhookEditorScreen(
         viewModel.onEvent(UiEvent.LoadWebhook(webhookId))
     }
 
+    val localNetworkLauncher = rememberLocalNetworkPermissionLauncher { granted ->
+        viewModel.onEvent(UiEvent.OnLocalNetworkPermissionResult(granted))
+    }
+
     CollectOneOffEffects(viewModel.effect) { effect ->
         when (effect) {
             is UiEffect.NavigateBack -> onBackClick()
             is UiEffect.ShowError -> snackbarHostState.showSnackbar(effect.message)
             is UiEffect.ShowTestResult -> snackbarHostState.showSnackbar(effect.result.toMessage())
+            is UiEffect.RequestLocalNetworkPermission -> localNetworkLauncher()
         }
     }
 
@@ -108,6 +117,24 @@ private fun WebhookTestResult.toMessage(): String = when (this) {
     is WebhookTestResult.NetworkError -> "Failed: no connection"
     is WebhookTestResult.InvalidHeaderValue -> "Failed: invalid header value"
     is WebhookTestResult.InvalidUrl -> "Failed: invalid URL"
+    is WebhookTestResult.LocalNetworkDenied -> "Failed: local network access denied"
+    is WebhookTestResult.TlsError -> "Failed: TLS/certificate error"
+}
+
+/**
+ * Returns a function that asks for the Android 17 local-network permission and reports the result
+ * through [onResult]. Below API 37 the permission does not exist, so it reports granted at once.
+ */
+@Composable
+private fun rememberLocalNetworkPermissionLauncher(onResult: (Boolean) -> Unit): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), onResult)
+    return {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            onResult(true)
+        } else {
+            launcher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

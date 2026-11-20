@@ -19,6 +19,7 @@ import dev.gaferneira.notificapp.core.notification.action.SnoozeActionExecutor
 import dev.gaferneira.notificapp.core.notification.action.SystemCurrentTimeProvider
 import dev.gaferneira.notificapp.core.notification.action.TorchController
 import dev.gaferneira.notificapp.core.notification.action.TtsController
+import dev.gaferneira.notificapp.core.notification.action.WebhookRetryTrigger
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmActionExecutor
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmController
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmPlayer
@@ -26,6 +27,7 @@ import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmUiIntentFac
 import dev.gaferneira.notificapp.core.notification.action.alarm.AndroidAlarmController
 import dev.gaferneira.notificapp.core.notification.action.alarm.AndroidAlarmPlayer
 import dev.gaferneira.notificapp.domain.action.ActionExecutor
+import dev.gaferneira.notificapp.domain.action.WebhookRetryScheduler
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.features.alarm.AlarmUiIntentFactoryImpl
 import javax.inject.Singleton
@@ -152,4 +154,11 @@ internal abstract class ActionModule {
     @IntoMap
     @ActionTypeKey(ActionType.SEND_REPLY)
     abstract fun bindSendReply(impl: NotificationReplyActionExecutor): ActionExecutor
+
+    /**
+     * Binds the [WebhookRetryScheduler] port (used by the webhook list's "Retry" action) to the
+     * WorkManager-backed [WebhookRetryTrigger].
+     */
+    @Binds
+    abstract fun bindWebhookRetryScheduler(impl: WebhookRetryTrigger): WebhookRetryScheduler
 }

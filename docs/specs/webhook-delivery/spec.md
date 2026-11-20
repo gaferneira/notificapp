@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Wire webhooks into the rule engine as a `SEND_WEBHOOK` action: build a JSON payload from the matched notification, POST it, classify failures (network / server / client), retry via WorkManager per a 3-way policy, and persist undelivered attempts to a failed-delivery queue that drains on app open.
+Wire webhooks into the rule engine as a `SEND_WEBHOOK` action: build a JSON payload from the matched notification, POST it, classify failures (network / server / client), retry via WorkManager per a 3-way policy, and persist undelivered attempts to a failed-delivery queue. Rows still waiting on connectivity or permission are drained by automatic sweeps on app start and on a validated network change; permanently failed rows are re-sent only by a manual retry.
 
 ## Requirements
 
@@ -15,12 +15,17 @@ The system SHALL POST a JSON payload to the configured webhook's URL (with its h
 - THEN the system sends an HTTP POST to the webhook's URL with the built payload, headers, and auth applied
 
 ### Requirement: Failure classification
-The system SHALL classify a delivery failure into exactly one of three categories: network (no connectivity / connection failure), server (5xx response or timeout), or client (4xx response). Each category SHALL drive a distinct retry policy.
+The system SHALL classify a delivery failure into exactly one of three categories: network (the target could not be reached from here), server (5xx response, or a timeout after connecting) or client (4xx response). Each category SHALL drive a distinct retry policy. Network versus server for I/O failures is decided by connection phase, not by exception type or message: a TLS handshake or peer-verification failure (`SSLHandshakeException`, `SSLPeerUnverifiedException`) is a client (config) error, never retried automatically; any other `SSLException` follows the rules below. A failure before a connection is established (DNS failure, no route, connection refused, connect timeout) is network; after a connection is established, a socket timeout is server and any other I/O failure is network.
 
 #### Scenario: Connection failure classified as network
 - GIVEN a webhook pointing at an unreachable host
 - WHEN the delivery attempt fails to connect
 - THEN the failure is classified as network
+
+#### Scenario: Connect timeout classified as network
+- GIVEN a webhook pointing at a private address that is not reachable from the current network
+- WHEN the connection attempt times out before a connection is established
+- THEN the failure is classified as network, not server
 
 #### Scenario: HTTP 500 classified as server
 - GIVEN a webhook endpoint that returns HTTP 500
@@ -33,27 +38,54 @@ The system SHALL classify a delivery failure into exactly one of three categorie
 - THEN the failure is classified as client
 
 ### Requirement: Network failure retry policy
-When a delivery fails with a network classification, the system SHALL enqueue the retry with a `Constraints(NetworkType.CONNECTED)` constraint rather than a timed backoff, so the attempt fires as soon as connectivity returns instead of burning attempts while offline.
+When a delivery fails with a network classification, the system SHALL keep the delivery queued with failure type `NETWORK` and re-enqueue it with a fixed 15-minute delay under a `Constraints(NetworkType.CONNECTED)` constraint. There SHALL be no attempt cap, and a network failure SHALL NOT consume the server-retry budget (attempt count unchanged). The system SHALL NOT use WorkManager's exponential backoff for this path.
 
-#### Scenario: Network failure waits for connectivity
-- GIVEN a webhook delivery fails because the device has no network connection
-- WHEN the retry is scheduled
-- THEN the retry work is constrained to run only once network connectivity is available
-- AND no fixed-delay backoff timer is used for this retry
+#### Scenario: Network failure retried every 15 minutes
+- GIVEN a webhook delivery fails because the target is not reachable from here
+- WHEN the failure is handled
+- THEN the row is persisted with failure type `NETWORK` and its attempt count unchanged
+- AND the delivery is re-enqueued with a 15-minute delay, repeating indefinitely while it stays unreachable
+
+### Requirement: Immediate retry on network change
+While the notification listener is connected, the system SHALL register a default-network callback and, when the default network reports the validated capability, trigger an automatic retry sweep immediately, ignoring triggers fewer than 30 seconds after the previous one (an unvalidated LAN-only network falls back to the 15-minute cadence). The automatic sweep SHALL re-enqueue only deliveries still waiting for connectivity or permission (failure type none, `NETWORK` or `LOCAL_NETWORK`), with no delay and the failure type reset. Rows failed as `CLIENT` or with exhausted `SERVER` retries SHALL NOT be re-sent automatically; only a manual retry re-sends them. The sweep SHALL skip any row whose delivery attempt is running at that moment, to avoid duplicate sends. Automatic and manual sweeps use separate unique work names so one never replaces the other.
+
+#### Scenario: Back on the home network
+- GIVEN deliveries waiting on a LAN-only webhook while the device was away
+- WHEN the device connects to a network
+- THEN all waiting deliveries are re-attempted immediately instead of waiting for the next 15-minute slot
+
+#### Scenario: Failed rows are not re-sent automatically
+- GIVEN a delivery failed as `CLIENT` (or exhausted its `SERVER` retries)
+- WHEN an automatic sweep runs
+- THEN that delivery is not re-enqueued
+
+#### Scenario: Running attempt is not replaced
+- GIVEN a delivery whose attempt is running
+- WHEN a sweep (automatic or manual) runs
+- THEN that delivery is skipped
+
+#### Scenario: Network flapping is debounced
+- GIVEN a retry sweep was triggered by a network change
+- WHEN another network becomes available less than 30 seconds later
+- THEN no additional sweep is triggered
+
+### Requirement: At-least-once delivery
+Each delivery SHALL use unique work named `webhook_delivery_<deliveryId>`. Immediate re-enqueues (the sweep) replace any waiting attempt; a delayed re-enqueue made by a running attempt is appended so it never cancels itself. Delivery is at-least-once: a replace while a request is in flight may cause the same payload to be received twice.
 
 ### Requirement: Server failure retry policy
-When a delivery fails with a server classification, the system SHALL retry with exponential backoff at 1 minute, 5 minutes, and 30 minutes, for a maximum of 3 attempts. If all attempts are exhausted, the delivery SHALL be persisted to the failed-delivery queue.
+When a delivery fails with a server classification, the system SHALL retry with exponential backoff at 1 minute, 5 minutes, and 30 minutes — at most 3 retries after the initial attempt (4 attempts in total). If all retries are exhausted, the delivery SHALL be persisted to the failed-delivery queue.
 
 #### Scenario: 5xx response retried with backoff
 - GIVEN a webhook endpoint that returns HTTP 503
 - WHEN the delivery is attempted
 - THEN the system retries at approximately 1 minute, then 5 minutes, then 30 minutes after each failure
-- AND after the third failed attempt the delivery is persisted to the failed-delivery queue
+- AND after the third failed retry the delivery is persisted to the failed-delivery queue
 
 #### Scenario: Timeout retried as server failure
 - GIVEN a webhook endpoint that does not respond before the request times out
 - WHEN the delivery is attempted
 - THEN the failure is classified as server and follows the same backoff schedule as a 5xx response
+- AND this applies to connect, read, and write timeouts alike (a socket timeout is never classified as network)
 
 ### Requirement: Client failure fails fast
 When a delivery fails with a client classification, the system SHALL NOT retry. After the single failed attempt, the delivery SHALL be persisted to the failed-delivery queue marked as a config error, distinct from an unreachable/server status.
@@ -68,7 +100,7 @@ When a delivery fails with a client classification, the system SHALL NOT retry. 
 The system SHALL persist deliveries that exhaust retries or fail fast to a Room-backed failed-delivery table, storing enough data (webhook id, built payload, failure classification) to retry the exact same attempt later. The queue SHALL be unbounded for MVP — no max-size or max-age eviction.
 
 #### Scenario: Exhausted server retry is queued
-- GIVEN a webhook delivery that exhausts all 3 server-failure retry attempts
+- GIVEN a webhook delivery that exhausts all 3 server-failure retries
 - WHEN the final attempt fails
 - THEN a row is persisted to the failed-delivery table with the webhook id, payload, and classification
 
@@ -78,7 +110,7 @@ The system SHALL persist deliveries that exhaust retries or fail fast to a Room-
 - THEN the new row is persisted without any eviction of existing rows
 
 ### Requirement: Retry on app open
-The system SHALL attempt to redeliver every row currently in the failed-delivery queue when the app starts (`MyApplication.onCreate()`). A row that succeeds on retry SHALL be removed from the queue and update the owning webhook's `lastDeliveryStatus`/`lastDeliveryAt`. A row that fails again SHALL remain queued, reclassified per its new outcome.
+The system SHALL run an automatic retry sweep (rows with failure type none, `NETWORK` or `LOCAL_NETWORK`) when the app starts (`MyApplication.onCreate()`), through the same debouncer as network changes so the startup sweep and the listener's initial network callback collapse into one. A row that succeeds on retry SHALL be removed from the queue and update the owning webhook's `lastDeliveryStatus`/`lastDeliveryAt`. A row that fails again SHALL remain queued, reclassified per its new outcome.
 
 #### Scenario: Queued item retried and delivered on app open
 - GIVEN a failed-delivery row for a webhook that is now reachable
@@ -104,6 +136,16 @@ The system SHALL build the webhook payload from the matched notification and its
 - GIVEN a `SEND_WEBHOOK` action configured with a custom JSON template containing `{{amount}}` and `{{merchant}}`
 - WHEN the payload is built from a match with extracted values `amount = "42.00"` and `merchant = "Acme"`
 - THEN the built payload has those tokens replaced with the extracted values
+
+### Requirement: Local network access is checked before delivery
+On Android 17+ the system SHALL check, before each delivery attempt, whether the webhook host resolves to a local-network address while the `ACCESS_LOCAL_NETWORK` permission is not granted. If so it MUST NOT send the request and MUST treat the attempt as a configuration error.
+
+#### Scenario: Delivery to a LAN address without the permission fails fast
+- GIVEN a webhook whose host resolves to a LAN address and the local-network permission is not granted
+- WHEN a delivery is attempted
+- THEN no HTTP request is sent
+- AND the delivery is marked failed with failure type `LOCAL_NETWORK` and the webhook status becomes Config error
+- AND it is not retried by WorkManager, but is re-sent by the automatic retry sweep (app start, validated network change) and by manual retry once the permission is granted
 
 ### Requirement: Sensitive payload data is never logged
 The system MUST NOT write queued payload contents, webhook `authValue`, or other sensitive extracted field data to logs at any point — enqueue, retry attempt, success, or failure.

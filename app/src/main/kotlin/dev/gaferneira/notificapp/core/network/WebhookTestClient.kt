@@ -6,6 +6,7 @@ import dev.gaferneira.notificapp.domain.model.HttpMethod
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookAuth
 import dev.gaferneira.notificapp.domain.model.WebhookTestResult
+import dev.gaferneira.notificapp.domain.network.LocalNetworkAccess
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -23,6 +24,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import timber.log.Timber
 import java.io.IOException
 import javax.inject.Inject
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 private const val AUTHORIZATION_HEADER = "Authorization"
@@ -41,10 +44,15 @@ private class WebhookUrlException(cause: Throwable) : Exception(cause)
  */
 internal class WebhookTestClient @Inject constructor(
     private val client: OkHttpClient,
+    private val localNetworkAccess: LocalNetworkAccess,
     @Dispatcher(DispatcherType.IO) private val io: CoroutineDispatcher,
 ) {
 
     suspend fun post(webhook: Webhook): WebhookTestResult = withContext(io) {
+        if (localNetworkAccess.isBlocked(webhook.url)) {
+            Timber.w("Local network access denied for webhook %s", webhook.id)
+            return@withContext WebhookTestResult.LocalNetworkDenied
+        }
         try {
             val request = buildRequest(webhook)
             client.newCall(request).execute().use { response ->
@@ -75,6 +83,12 @@ internal class WebhookTestClient @Inject constructor(
             // no-log guarantee.
             Timber.e("Invalid header value for webhook %s", webhook.id)
             WebhookTestResult.InvalidHeaderValue
+        } catch (e: SSLHandshakeException) {
+            Timber.e("TLS handshake failed for webhook %s", webhook.id)
+            WebhookTestResult.TlsError
+        } catch (e: SSLPeerUnverifiedException) {
+            Timber.e("TLS peer verification failed for webhook %s", webhook.id)
+            WebhookTestResult.TlsError
         } catch (e: IOException) {
             Timber.e("Network error sending test payload for webhook %s", webhook.id)
             WebhookTestResult.NetworkError

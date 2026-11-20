@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.notification.action
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -12,6 +13,7 @@ import dev.gaferneira.notificapp.core.network.DeliveryResult
 import dev.gaferneira.notificapp.core.network.WebhookDeliveryClient
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
+import dev.gaferneira.notificapp.domain.model.WebhookFailureType
 import dev.gaferneira.notificapp.domain.repository.WebhookDeliveryRepository
 import dev.gaferneira.notificapp.domain.repository.WebhookRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,8 +29,11 @@ import androidx.work.ListenableWorker.Result as WorkResult
  * `runAttemptCount` is NOT the source of truth for the server-retry cap - the persisted row's
  * `attemptCount` is, since a fresh [WebhookDeliveryEnqueuer]-built [androidx.work.WorkRequest] per
  * attempt (design.md's retry-timing decision) resets `runAttemptCount` back to 0 every time.
- * [WorkResult.retry] is reserved exclusively for the network-classified path, where a single
- * long-lived request legitimately waits on the `Constraints(NetworkType.CONNECTED)` gate.
+ * [WorkResult.retry] is never used: a network-classified failure (target unreachable from here,
+ * e.g. a LAN-only host while away) is re-enqueued on a fixed [NETWORK_RETRY_DELAY_MS] cadence with
+ * no attempt cap, and is retried sooner by `WebhookRetryTrigger` when the device's network changes.
+ * Delayed re-enqueues use [ExistingWorkPolicy.APPEND_OR_REPLACE] so they never cancel this running
+ * attempt. Delivery is at-least-once (see [WebhookDeliveryEnqueuer]).
  */
 @HiltWorker
 @Suppress("LongParameterList") // Hilt worker: assisted (context, params) + 4 collaborators + injected dispatcher, mirrors ProcessNotificationUseCase's precedent
@@ -65,9 +70,10 @@ internal class WebhookDeliveryWorker @AssistedInject constructor(
 
         when (deliveryClient.post(webhook, delivery.payload)) {
             is DeliveryResult.Delivered -> onDelivered(delivery.id, webhook.id)
-            DeliveryResult.NetworkError -> onNetworkError(delivery.id)
+            DeliveryResult.NetworkError -> onNetworkError(delivery)
             is DeliveryResult.ServerError -> onServerError(delivery, webhook.id)
-            is DeliveryResult.ClientError -> onClientError(delivery, webhook.id)
+            is DeliveryResult.ClientError -> onClientError(delivery, webhook.id, WebhookFailureType.CLIENT)
+            DeliveryResult.LocalNetworkDenied -> onClientError(delivery, webhook.id, WebhookFailureType.LOCAL_NETWORK)
         }
     }
 
@@ -78,33 +84,40 @@ internal class WebhookDeliveryWorker @AssistedInject constructor(
         return WorkResult.success()
     }
 
-    private fun onNetworkError(deliveryId: String): WorkResult {
-        // Row stays PENDING - the same WorkRequest retries under its original CONNECTED
-        // constraint once connectivity returns.
-        Timber.d("Network error delivering webhook delivery $deliveryId, will retry")
-        return WorkResult.retry()
+    private suspend fun onNetworkError(delivery: WebhookDelivery): WorkResult {
+        // The target is not reachable from here: wait on a fixed cadence without consuming the
+        // server-retry budget (attemptCount unchanged). The enqueuer persists the NETWORK row.
+        Timber.d("Network error delivering webhook delivery ${delivery.id}, retrying in 15 minutes")
+        enqueuer.enqueue(
+            delivery.copy(failureType = WebhookFailureType.NETWORK, lastAttemptAt = System.currentTimeMillis()),
+            initialDelayMillis = NETWORK_RETRY_DELAY_MS,
+            existingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
+        )
+        return WorkResult.success()
     }
 
     private suspend fun onServerError(delivery: WebhookDelivery, webhookId: String): WorkResult {
         val at = System.currentTimeMillis()
         val nextAttempt = delivery.attemptCount + 1
-        return if (nextAttempt < MAX_SERVER_ATTEMPTS) {
+        val retryDelay = SERVER_RETRY_DELAYS_MS.getOrNull(delivery.attemptCount)
+        return if (retryDelay != null) {
             enqueuer.enqueue(
                 delivery.copy(attemptCount = nextAttempt, lastAttemptAt = at),
-                initialDelayMillis = SERVER_RETRY_DELAYS_MS[delivery.attemptCount],
+                initialDelayMillis = retryDelay,
+                existingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
             )
             WorkResult.success()
         } else {
-            deliveryRepo.markFailed(delivery.id, FAILURE_TYPE_SERVER, nextAttempt, at)
+            deliveryRepo.markFailed(delivery.id, WebhookFailureType.SERVER, nextAttempt, at)
             webhookRepo.updateDeliveryStatus(webhookId, WebhookDeliveryStatus.UNREACHABLE, at)
                 .onFailure { Timber.w("Failed to update delivery status for webhook $webhookId") }
             WorkResult.failure()
         }
     }
 
-    private suspend fun onClientError(delivery: WebhookDelivery, webhookId: String): WorkResult {
+    private suspend fun onClientError(delivery: WebhookDelivery, webhookId: String, failureType: String): WorkResult {
         val at = System.currentTimeMillis()
-        deliveryRepo.markFailed(delivery.id, FAILURE_TYPE_CLIENT, delivery.attemptCount, at)
+        deliveryRepo.markFailed(delivery.id, failureType, delivery.attemptCount, at)
         webhookRepo.updateDeliveryStatus(webhookId, WebhookDeliveryStatus.CONFIG_ERROR, at)
             .onFailure { Timber.w("Failed to update delivery status for webhook $webhookId") }
         return WorkResult.failure()
@@ -114,12 +127,14 @@ internal class WebhookDeliveryWorker @AssistedInject constructor(
         /** [androidx.work.Data] key carrying the `webhook_deliveries` row id - never the payload itself. */
         const val KEY_DELIVERY_ID = "delivery_id"
 
-        private const val FAILURE_TYPE_SERVER = "SERVER"
-        private const val FAILURE_TYPE_CLIENT = "CLIENT"
+        /** Fixed wait between attempts while the target is unreachable (network-classified failures). */
+        const val NETWORK_RETRY_DELAY_MS = 15L * 60_000L
 
-        private const val MAX_SERVER_ATTEMPTS = 3
-
-        /** Roadmap-locked per-attempt delay schedule for server-classified failures: 1m, 5m, 30m. */
+        /**
+         * Roadmap-locked retry schedule for server-classified failures: one retry per entry (1m,
+         * 5m, 30m), indexed by the row's `attemptCount`. Once every delay is used, the next server
+         * failure marks the delivery failed (UNREACHABLE).
+         */
         private val SERVER_RETRY_DELAYS_MS = listOf(1L, 5L, 30L).map { it * 60_000L }
     }
 }

@@ -2,6 +2,9 @@ package dev.gaferneira.notificapp.testutil.fakes
 
 import dev.gaferneira.notificapp.domain.model.WebhookDelivery
 import dev.gaferneira.notificapp.domain.repository.WebhookDeliveryRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Deterministic in-memory [WebhookDeliveryRepository] fake for VM/worker tests, mirroring
@@ -35,5 +38,14 @@ class FakeWebhookDeliveryRepository(initial: List<WebhookDelivery> = emptyList()
         return Result.success(Unit)
     }
 
-    override suspend fun pendingFailures(): Result<List<WebhookDelivery>> = Result.success(deliveries.values.filter { it.failureType != null })
+    override suspend fun getAllUnresolved(): Result<List<WebhookDelivery>> = Result.success(deliveries.values.toList())
+
+    private val unresolvedCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Drives [observeUnresolvedCounts] directly, independent of the stored rows. */
+    fun setUnresolvedCounts(counts: Map<String, Int>) {
+        unresolvedCounts.value = counts
+    }
+
+    override fun observeUnresolvedCounts(): Flow<Map<String, Int>> = unresolvedCounts.asStateFlow()
 }

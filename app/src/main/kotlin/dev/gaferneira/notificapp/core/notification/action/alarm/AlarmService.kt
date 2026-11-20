@@ -232,6 +232,9 @@ class AlarmService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
             .setAutoCancel(false)
+            // Android 14+ lets users swipe away ongoing foreground-service notifications. The
+            // service keeps running, so treat a swipe as Dismiss or the ring becomes unstoppable.
+            .setDeleteIntent(actionIntent(ACTION_DISMISS, REQUEST_DISMISS))
             .addAction(0, getString(R.string.alarm_action_dismiss), actionIntent(ACTION_DISMISS, REQUEST_DISMISS))
 
         // Only offer Snooze while it's still enabled and not yet exhausted for this episode.

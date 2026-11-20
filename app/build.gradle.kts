@@ -191,6 +191,8 @@ dependencies {
     // Network - plain OkHttp Call for the webhook test-payload egress (no Retrofit; URLs are
     // fully user-entered/dynamic)
     implementation(libs.okhttp)
+    // Debug-only HTTP logging (gated on BuildConfig.DEBUG in NetworkModule; stripped by R8 in release)
+    implementation(libs.okhttp.logging.interceptor)
 
     // Linear-time regex engine for user-written patterns (ADR 016)
     implementation(libs.re2j)
@@ -206,6 +208,7 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 
     // Android Testing
     androidTestImplementation(libs.bundles.android.test)

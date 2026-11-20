@@ -44,6 +44,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -58,7 +60,9 @@ import dev.gaferneira.notificapp.features.webhook.contract.WebhookListContract.U
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookListContract.UiState
 import dev.gaferneira.notificapp.features.webhook.viewmodel.WebhookListViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 
 /**
  * Webhook List screen: view, edit, and delete user-defined webhooks.
@@ -80,6 +84,7 @@ fun WebhookListScreen(
         when (effect) {
             is UiEffect.NavigateToEditor -> Unit // navigation handled via NavigationHandler
             is UiEffect.ShowError -> snackbarHostState.showSnackbar(effect.message)
+            is UiEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
         }
     }
 
@@ -131,6 +136,8 @@ private fun WebhookListScreenContent(
                 uiState.webhooks.isEmpty() -> EmptyState(modifier = Modifier.align(Alignment.Center))
                 else -> WebhookList(
                     webhooks = uiState.webhooks,
+                    queuedCounts = uiState.queuedCounts,
+                    onRetry = { onEvent(UiEvent.OnRetryClicked(it)) },
                     onEdit = { onEvent(UiEvent.OnEditClicked(it)) },
                     onDelete = { onEvent(UiEvent.OnDeleteClicked(it)) },
                     modifier = Modifier.fillMaxSize(),
@@ -161,6 +168,8 @@ private fun WebhookListScreenContent(
 @Composable
 private fun WebhookList(
     webhooks: ImmutableList<Webhook>,
+    queuedCounts: ImmutableMap<String, Int>,
+    onRetry: (String) -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -172,6 +181,8 @@ private fun WebhookList(
         items(items = webhooks, key = { it.id }) { webhook ->
             WebhookListItem(
                 webhook = webhook,
+                queuedCount = queuedCounts[webhook.id] ?: 0,
+                onRetry = { onRetry(webhook.id) },
                 onClick = { onEdit(webhook.id) },
                 onDelete = { onDelete(webhook.id) },
             )
@@ -182,6 +193,8 @@ private fun WebhookList(
 @Composable
 private fun WebhookListItem(
     webhook: Webhook,
+    queuedCount: Int,
+    onRetry: () -> Unit,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -216,6 +229,9 @@ private fun WebhookListItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 DeliveryStatusRow(status = webhook.lastDeliveryStatus, lastDeliveryAt = webhook.lastDeliveryAt)
+                if (queuedCount > 0) {
+                    QueuedRow(count = queuedCount, webhookName = webhook.name, onRetry = onRetry)
+                }
             }
             IconButton(onClick = onDelete) {
                 Icon(
@@ -265,6 +281,38 @@ private fun DeliveryStatusRow(
             style = MaterialTheme.typography.bodySmall,
             color = tint,
         )
+    }
+}
+
+/** "N queued" line with a Retry action, shown only while a webhook has unresolved deliveries. */
+@Composable
+private fun QueuedRow(
+    count: Int,
+    webhookName: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val retryDescription = if (count == 1) {
+        "Retry 1 queued delivery for $webhookName"
+    } else {
+        "Retry $count queued deliveries for $webhookName"
+    }
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = "$count queued",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(
+            onClick = onRetry,
+            modifier = Modifier.semantics { contentDescription = retryDescription },
+        ) {
+            Text("Retry")
+        }
     }
 }
 
@@ -350,6 +398,46 @@ private fun WebhookListScreenEmptyPreviewDark() {
     NotificappTheme {
         WebhookListScreenContent(
             uiState = UiState(webhooks = persistentListOf(), isLoading = false),
+            onEvent = {},
+            onBackClick = {},
+        )
+    }
+}
+
+private val queuedPreviewWebhook = Webhook(
+    id = "queued-preview",
+    name = "Home Assistant",
+    url = "http://homeassistant.local:8123/api/webhook/abc",
+    lastDeliveryStatus = WebhookDeliveryStatus.UNREACHABLE,
+    lastDeliveryAt = System.currentTimeMillis() - 5 * 60_000,
+)
+
+@Preview(showBackground = true, device = "id:pixel_5")
+@Composable
+private fun WebhookListScreenQueuedPreview() {
+    NotificappTheme {
+        WebhookListScreenContent(
+            uiState = UiState(
+                webhooks = persistentListOf(queuedPreviewWebhook, Webhook(name = "Slack", url = "https://hooks.slack.com/services/xxx")),
+                isLoading = false,
+                queuedCounts = persistentMapOf(queuedPreviewWebhook.id to 3),
+            ),
+            onEvent = {},
+            onBackClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, device = "id:pixel_5", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun WebhookListScreenQueuedPreviewDark() {
+    NotificappTheme {
+        WebhookListScreenContent(
+            uiState = UiState(
+                webhooks = persistentListOf(queuedPreviewWebhook),
+                isLoading = false,
+                queuedCounts = persistentMapOf(queuedPreviewWebhook.id to 1),
+            ),
             onEvent = {},
             onBackClick = {},
         )
