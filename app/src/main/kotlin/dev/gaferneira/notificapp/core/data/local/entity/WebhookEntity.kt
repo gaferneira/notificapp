@@ -48,7 +48,7 @@ internal data class WebhookEntity(
 
     /**
      * Discriminator string of [dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus]
-     * (Phase 4 PR2). See
+     * . See
      * [dev.gaferneira.notificapp.core.data.local.mapper.WebhookMapper] for flatten/reconstruct
      * logic.
      */
@@ -65,8 +65,8 @@ internal data class WebhookEntity(
     /**
      * Redacts [headers] values AND [authValue] so a future maintainer logging this entity
      * (instead of a scalar field, per this repo's existing per-field logging convention) never
-     * leaks a plaintext secret via the default data-class `toString()` - see design.md's no-log
-     * guarantee.
+     * leaks a plaintext secret via the default data-class `toString()` (webhook no-log
+     * guarantee).
      */
     override fun toString(): String = "WebhookEntity(id=$id, name=$name, url=$url, " +
         "headers=${headers.mapValues { "REDACTED" }}, authType=$authType, " +

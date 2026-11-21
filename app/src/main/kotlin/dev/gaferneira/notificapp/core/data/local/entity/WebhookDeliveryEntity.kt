@@ -51,8 +51,8 @@ internal data class WebhookDeliveryEntity(
 ) {
     /**
      * Redacts [payload] (may carry extracted-field secrets) so a future maintainer logging this
-     * entity never leaks plaintext via the default data-class `toString()` - see design.md's
-     * no-log guarantee.
+     * entity never leaks plaintext via the default data-class `toString()` (webhook no-log
+     * guarantee).
      */
     override fun toString(): String = "WebhookDeliveryEntity(id=$id, webhookId=$webhookId, " +
         "payload=REDACTED, failureType=$failureType, attemptCount=$attemptCount, " +

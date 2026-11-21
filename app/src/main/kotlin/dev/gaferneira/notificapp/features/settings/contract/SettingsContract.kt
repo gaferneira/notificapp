@@ -34,6 +34,8 @@ object SettingsContract {
         val appLanguage: AppLanguage = AppLanguage.SYSTEM,
         /** One-shot storage usage snapshot; null until loaded */
         val storageStats: StorageStats? = null,
+        /** Whether a local crash report exists (shows the "Last crash report" row) */
+        val hasCrashReport: Boolean = false,
         /** Whether the screen is loading */
         val isLoading: Boolean = true,
         /** Error message if loading failed */
@@ -79,6 +81,12 @@ object SettingsContract {
         /** User picked a new app language from the selection dialog */
         data class AppLanguageChanged(val language: AppLanguage) : UiEvent()
 
+        /** User asked to share the last crash report */
+        data object OnShareCrashReportClicked : UiEvent()
+
+        /** User asked to delete the last crash report */
+        data object OnDeleteCrashReportClicked : UiEvent()
+
         /** User refreshed the settings */
         data object OnRefresh : UiEvent()
 
@@ -104,6 +112,9 @@ object SettingsContract {
 
         /** Open the system battery optimization settings (UI launches the platform intent) */
         data object OpenBatteryOptimizationSettings : UiEffect()
+
+        /** Open the share sheet with the crash report text (UI launches the platform intent) */
+        data class ShareCrashReport(val report: String) : UiEffect()
 
         /** Collected data was cleared successfully */
         data object DataCleared : UiEffect()

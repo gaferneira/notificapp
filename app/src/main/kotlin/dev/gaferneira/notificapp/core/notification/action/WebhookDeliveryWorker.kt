@@ -24,11 +24,11 @@ import androidx.work.ListenableWorker.Result as WorkResult
 /**
  * Attempts one delivery of the `webhook_deliveries` row referenced by [KEY_DELIVERY_ID],
  * classifying the outcome and mapping it to a WorkManager [WorkResult] + the persisted queue +
- * the webhook's tri-state indicator, per design.md's Data Flow table.
+ * the webhook's tri-state indicator.
  *
  * `runAttemptCount` is NOT the source of truth for the server-retry cap - the persisted row's
  * `attemptCount` is, since a fresh [WebhookDeliveryEnqueuer]-built [androidx.work.WorkRequest] per
- * attempt (design.md's retry-timing decision) resets `runAttemptCount` back to 0 every time.
+ * attempt resets `runAttemptCount` back to 0 every time.
  * [WorkResult.retry] is never used: a network-classified failure (target unreachable from here,
  * e.g. a LAN-only host while away) is re-enqueued on a fixed [NETWORK_RETRY_DELAY_MS] cadence with
  * no attempt cap, and is retried sooner by `WebhookRetryTrigger` when the device's network changes.

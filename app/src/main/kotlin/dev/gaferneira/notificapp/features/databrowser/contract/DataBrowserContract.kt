@@ -182,8 +182,8 @@ sealed interface DataBrowserEvent {
 /**
  * UI Effects (one-time events) for DataBrowserScreen.
  *
- * Export is a streamed, potentially large write (design.md: "never a single in-memory
- * materialization"), so the effect only tells the UI *when* to open a real file `OutputStream` -
+ * Export is a streamed, potentially large write (never a single in-memory
+ * materialization), so the effect only tells the UI *when* to open a real file `OutputStream` -
  * it never carries the exported content itself. The UI opens a cache-file sink on
  * [RequestExportSink] and calls `DataBrowserViewModel.exportTo(sink, format)` directly (a plain
  * suspend function, not routed through [DataBrowserEvent]/this channel, since only the UI layer

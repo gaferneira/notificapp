@@ -47,13 +47,13 @@ The rule-sharing wire format (`ConditionDto` / `RuleWireMapper`) SHALL represent
 - **THEN** the re-imported rule's conditions match the originals in type and value
 
 ### Requirement: Condition combinator persists through storage round-trip
-The system SHALL persist each rule's `conditionLogic` field (`ALL` or `ANY`) in the `rules` table, defaulting to `ALL`. Entity-to-domain mappers SHALL round-trip the value losslessly; pre-existing rows or rows with unrecognized combinator values SHALL default to `ALL`.
+The system SHALL persist each rule's `conditionLogic` field (`ALL` or `ANY`) in the `rules` table, defaulting to `ALL`. Entity-to-domain mappers SHALL round-trip the value losslessly; rows with a missing or unrecognized combinator value SHALL default to `ALL`.
 
 #### Scenario: Persisted rule round-trips its combinator
 - **WHEN** a `Rule` with `conditionLogic = ANY` is mapped to its Room entity and back to a domain `Rule`
 - **THEN** the resulting `Rule.conditionLogic` is `ANY`
 
-#### Scenario: Pre-existing rows default to ALL
+#### Scenario: Rows without a combinator default to ALL
 - **WHEN** a Room entity row has no explicit `condition_logic` value or an unrecognized string value
 - **THEN** it maps to domain `conditionLogic = ALL`
 
@@ -84,8 +84,8 @@ The rule-sharing wire format SHALL include the rule's `conditionLogic` field. De
 - **WHEN** a rule with `conditionLogic = ANY` is exported and the resulting JSON is immediately re-imported
 - **THEN** the re-imported rule has `conditionLogic = ANY`
 
-### Requirement: Sharing format v2 carries rules and their redacted webhooks
-The rule-sharing wire format SHALL be an envelope `{ format: "notificapp-rules", schemaVersion: 2, webhooks: [...], rules: [...] }` holding one or more rules plus the webhooks their `send_webhook` actions use. Each exported webhook SHALL carry a file-local `ref`, and each `send_webhook` action SHALL reference it through `webhook_ref` instead of the database `webhook_id`. Exported webhooks SHALL be redacted: the auth value is never written and every header and query-parameter value is replaced by a placeholder (names are kept). Device-local action config SHALL NOT be exported: `webhook_id`, and for `create_alarm` the `alarm_sound_uri` / `alarm_background_image_uri` (a custom-image background type is reset to the default). On import, a `send_webhook` action with no webhook reference SHALL be created disabled and listed in the import result's `needsSetupActions`, which the import dialogs show as a warning; an alarm without custom sound/background uses the defaults. See `docs/rule-format.md`.
+### Requirement: Sharing format carries rules and their redacted webhooks
+The rule-sharing wire format SHALL be an envelope `{ format: "notificapp-rules", schemaVersion: 1, webhooks: [...], rules: [...] }` holding one or more rules plus the webhooks their `send_webhook` actions use. Each exported webhook SHALL carry a file-local `ref`, and each `send_webhook` action SHALL reference it through `webhook_ref` instead of the database `webhook_id`. Exported webhooks SHALL be redacted: the auth value is never written and every header and query-parameter value is replaced by a placeholder (names are kept). Device-local action config SHALL NOT be exported: `webhook_id`, and for `create_alarm` the `alarm_sound_uri` / `alarm_background_image_uri` (a custom-image background type is reset to the default). On import, a `send_webhook` action with no webhook reference SHALL be created disabled and listed in the import result's `needsSetupActions`, which the import dialogs show as a warning; an alarm without custom sound/background uses the defaults. See `docs/rule-format.md`.
 
 #### Scenario: Round trip of several rules sharing a webhook
 - **WHEN** two rules that use the same webhook are encoded together and decoded again

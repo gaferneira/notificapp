@@ -309,7 +309,7 @@ private fun ChecklistRow(
 
 /**
  * TEMPLATE-mode JSON body editor with an "Insert field" chip row that inserts `{{token}}` at the
- * text field's current cursor position - the primary authoring path (task 5.5).
+ * text field's current cursor position - the primary authoring path.
  */
 @Composable
 private fun TemplateEditorSection(

@@ -71,8 +71,7 @@ class RuleActionTest {
 
     @Test
     fun `snooze mode defaults to DURATION when not configured`() {
-        // Given: a snooze action with no explicit mode - covers rules saved/exported before
-        // SCHEDULED mode existed
+        // Given: a snooze action with no explicit mode - covers a rule saved without a mode key
         val action = RuleAction.createSnooze(id = "action-1", durationMinutes = 15)
 
         action.getSnoozeMode() shouldBe SnoozeMode.DURATION
@@ -170,9 +169,9 @@ class RuleActionTest {
     }
 
     @Test
-    fun `legacy alarm rule with no snooze keys resolves snooze max count to the closed-loop default`() {
-        // A rule persisted before this option existed: no ALARM_SNOOZE_MAX_COUNT_KEY in config at
-        // all, not even an invalid value - the infinite-snooze bug this default closes.
+    fun `alarm rule with no snooze keys resolves snooze max count to the closed-loop default`() {
+        // A rule with no ALARM_SNOOZE_MAX_COUNT_KEY in config at
+        // all, not even an invalid value: the default keeps snoozing bounded.
         val action = RuleAction(id = "action-1", type = ActionType.CREATE_ALARM)
 
         action.getAlarmSnoozeMaxCount() shouldBe DEFAULT_ALARM_SNOOZE_MAX_COUNT

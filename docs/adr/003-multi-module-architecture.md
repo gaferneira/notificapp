@@ -1,39 +1,29 @@
-# ADR 003 – Monolithic-First with Planned Multi-Module Extraction
+# ADR 003 – Single Module with Module-Shaped Packages
 
 ## Status
-Accepted (multi-module extraction deferred)
+Accepted
 
 ## Context
-Multi-module Gradle projects offer parallel development, incremental builds, and enforced boundaries — but carry real setup and maintenance costs (module configuration, convention plugins, cross-module navigation wiring). Notificapp is an early-stage MVP built by a small team where iteration speed matters more than build parallelism, and the product concept is still evolving (see `docs/roadmap.md`), so module boundaries drawn today may be wrong tomorrow.
+Multi-module Gradle projects bring parallel builds and enforced boundaries, but also configuration, convention-plugin and cross-module navigation costs. Notificapp is developed by a small team where iteration speed matters more than build parallelism, so module boundaries drawn up front risk being wrong.
 
 ## Decision
-Start with a **single `:app` module**, but organize packages as if modules already existed, so extraction later is mechanical:
+Ship a **single `:app` module** and organize packages as if modules already existed, so a later split is mechanical:
 
-- **`core/*` packages** (`common`, `data`, `di`, `extraction`, `ui`) hold shared infrastructure
-- **`domain/`** holds pure Kotlin models and repository interfaces
-- **`features/*` packages** hold one self-contained package per screen/feature, each with `contract/`, `ui/`, and `viewmodel/` sub-packages
-- Package dependency rules mirror future module boundaries: `features → domain + core/ui`, `core/data → domain`, `core/extraction → domain`, no cross-feature dependencies
+- **`core/*`**: shared infrastructure: `backup`, `common`, `crash`, `data`, `di`, `extraction`, `network`, `notification` (with `action/`), `rulesharing`, `ui`.
+- **`domain/`**: pure Kotlin: `action`, `model`, `network`, `repository`.
+- **`features/*`**: one self-contained package per feature (`alarm`, `appselection`, `backup`, `databrowser`, `home`, `inbox`, `insights`, `notification`, `notificationdetail`, `onboarding`, `ruledetails`, `ruleeditor`, `rules`, `ruletemplates`, `settings`, `webhook`), with `contract/`, `ui/` and `viewmodel/` sub-packages. `features/notification` is the Android boundary (listener service, raw notification reader).
+- **Dependency rules** mirror future module boundaries and are checked by `./gradlew architectureCheck`: features depend on `domain`, `core/ui` and pure-Kotlin `core/*` services; `core/data` implements `domain/repository`; `core/extraction` and `domain/**` are pure Kotlin; `core/**` never imports `features/**` (except the `core/di` composition root); no cycles and no cross-feature dependencies.
 
-Planned extraction path when the project grows (roughly one module per existing package):
-
-```
-:app
-├── :core:model, :core:data, :core:extraction, :core:notification, :core:ui
-└── :feature:inbox, :feature:ruleeditor, :feature:rules, :feature:notificationdetail,
-    :feature:appselection, :feature:onboarding, :feature:settings
-```
-
-Triggers to revisit: build times become painful, a second contributor team forms, or the extraction engine is wanted as a standalone library (`:core:extraction` is the most likely first extraction).
+If the project outgrows one module, the likely split is roughly one module per package (`:core:*`, `:feature:*`), with `:core:extraction` first. Triggers to revisit: painful build times, a second contributor team, or wanting the extraction engine as a standalone library.
 
 ## Consequences
 
 **Positive:**
-- Zero module-configuration overhead during the exploratory MVP phase
-- Feature-first packaging keeps pivots cheap: deleting or reshaping a screen is a directory change
-- Dependency discipline is preserved by convention, making later modularization low-risk
-- Single module keeps the OpenSpec/agent workflow simple (one source set, one test task)
+- No module-configuration overhead.
+- Feature-first packaging keeps reshaping or deleting a screen a directory-level change.
+- Enforced package rules keep later modularization low-risk.
 
 **Negative:**
-- Package-level boundaries are convention, not compiler-enforced — violations are possible and have occurred
-- No incremental build benefits until extraction happens
-- All unit tests live in one `app/src/test` source set
+- Boundaries are checked by a build rule rather than the compiler.
+- No incremental-build gains from modularization.
+- All unit tests share one `app/src/test` source set.

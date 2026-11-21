@@ -185,12 +185,12 @@ private fun RuleAction?.toInitialDigestConfig(): DigestScheduleConfig {
 
 /**
  * Whether editing a throttle action from [initial] to [outcome]/[throttleWindowMinutes] should
- * stamp a fresh reset watermark (D5): the window duration changed, or the action is entering
+ * stamp a fresh reset watermark: the window duration changed, or the action is entering
  * throttle mode from a different (or absent) prior mode. Otherwise the prior watermark is
  * preserved, so an unrelated save on an already-throttling action doesn't reopen its window.
  *
  * `internal` (rather than `private`) so [dev.gaferneira.notificapp.features.ruleeditor.ui.SnoozeBottomSheetTest]
- * can unit-test the window-duration-change half of D5 directly, without standing up a
+ * can unit-test the window-duration-change half directly, without standing up a
  * Compose-UI/androidTest harness for a single pure decision function.
  */
 internal fun shouldResetThrottleWatermark(initial: RuleAction?, throttleWindowMinutes: Int): Boolean {

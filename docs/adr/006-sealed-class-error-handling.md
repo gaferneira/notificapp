@@ -4,35 +4,23 @@
 Accepted
 
 ## Context
-Exception handling across the app was inconsistent, with some layers throwing exceptions and others returning nulls. This led to unpredictable crash behavior and poor user experience when errors were not properly surfaced or handled.
+Layers must not mix thrown exceptions, nulls and ad-hoc error values. Errors need one typed representation that crosses layers and maps cleanly to user-facing text.
 
 ## Decision
-Implement a hierarchical error handling strategy using sealed classes:
-
-1. **Failure Sealed Class** (`core/common/Failure.kt`): Base class for all errors with specific subtypes:
-   - `NetworkConnection` – for connectivity issues
-   - `ServerError` – for HTTP error responses (includes status code)
-   - `ApplicationException` – for business logic errors
-   - `FeatureFailure` – abstract class for domain-specific errors
-   - `UnknownException` – fallback for unhandled exceptions
-
-2. **Throwable Extension**: `toFailure()` extension function analyzes exceptions and maps them to appropriate Failure types
-
-3. **UI Mapping**: `Failure.asUiText()` extension converts Failures to `UiText` for display, mapping specific errors to string resources
-
-4. **Result Pattern**: Repository methods return `Result<T>` allowing `fold()` handling of success/failure cases
+1. **`Failure` sealed class** (`core/common/Failure.kt`) with subtypes `ApplicationException`, `UnknownException`, `NetworkConnection`, `ServerError(code)` and the abstract `FeatureFailure` for feature-specific failures (for example `BackupFailure`, `RuleImportFailure`).
+2. **Mapping**: `Failure.analyzeCause(Throwable)` maps arbitrary throwables to a `Failure`; `Throwable.toFailureResult()` and `Failure.asResult()` wrap them in `Result.failure`. Repositories catch through `dbCatching` (`core/data/repository/RepositoryResult.kt`), which always lets `CancellationException` propagate.
+3. **`Result<T>`** is the return type of repository and use-case operations; failures are never thrown to ViewModels. `Resource<T>` (`core/ui/Resource.kt`) carries a `Failure` into UI state.
+4. **User-facing text**: ViewModels convert failures to `UiText` (string resources), never raw exception messages.
+5. **Enforcement**: `architectureCheck` rule 6 blocks new call sites that return a raw exception through `Result.failure(...)` from repositories and data sources (existing ones are grandfathered in the baseline).
 
 ## Consequences
 
 **Positive:**
-- Exhaustive when-expressions ensure all error cases are handled at compile time
-- Clear separation between technical failures (connectivity) and business failures (via `FeatureFailure` subtypes)
-- Consistent error mapping to user-friendly messages via string resources
-- Timber logging integrated for unhandled exceptions
-- Type-safe error propagation across layers
+- Exhaustive `when` over failures; typed propagation across layers.
+- Technical and feature failures are clearly separated.
+- User messages stay translatable.
 
 **Negative:**
-- Requires discipline to wrap all exceptions in Failure types
-- New error types require extending the sealed hierarchy
-- Mapping logic can become complex for edge cases
-- Some ambiguity exists: some ViewModels use try-catch while others rely on Result.fold
+- Discipline is needed to map every caught exception.
+- New failure kinds require extending the hierarchy.
+- Mapping can get intricate for edge cases.

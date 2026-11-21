@@ -1,10 +1,9 @@
 package dev.gaferneira.notificapp.core.network
 
 /**
- * Classified outcome of a real `SEND_WEBHOOK` delivery attempt (Phase 4 PR2), returned by
- * [WebhookDeliveryClient.post]. Distinct from `WebhookTestResult` (PR1's one-shot test payload
- * flow): this classification drives `WebhookDeliveryWorker`'s retry/backoff decision, per
- * design.md's Data Flow table.
+ * Classified outcome of a real `SEND_WEBHOOK` delivery attempt, returned by
+ * [WebhookDeliveryClient.post]. Distinct from `WebhookTestResult` (the one-shot test payload
+ * flow): this classification drives `WebhookDeliveryWorker`'s retry/backoff decision.
  */
 sealed interface DeliveryResult {
     /** 2xx response. */

@@ -28,9 +28,6 @@ import java.time.LocalTime
  */
 internal object RuleConditionMapper {
 
-    private const val LEGACY_NOT_CONTAINS = "NOT_CONTAINS"
-    private const val LEGACY_RAW_CONTENT = "RAW_CONTENT"
-
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -114,15 +111,13 @@ internal object RuleConditionMapper {
 
     private fun ConditionDto.toDomain(): RuleCondition = when (this) {
         is ConditionDto.ContentMatch -> {
-            // Legacy payload: NOT_CONTAINS was an operator before `negate` existed.
-            val legacyNotContains = operator == LEGACY_NOT_CONTAINS
             RuleCondition.ContentMatchCondition(
                 id = id,
-                condition = if (condition == LEGACY_RAW_CONTENT) MatchingCondition.TITLE_OR_CONTENT else MatchingCondition.valueOf(condition),
-                operator = if (legacyNotContains) MatchingOperator.CONTAINS else MatchingOperator.valueOf(operator),
-                values = values.ifEmpty { listOfNotNull(value) },
+                condition = MatchingCondition.valueOf(condition),
+                operator = MatchingOperator.valueOf(operator),
+                values = values,
                 ignoreCase = ignoreCase,
-                negate = negate || legacyNotContains,
+                negate = negate,
             )
         }
         is ConditionDto.ExtractedValue -> RuleCondition.ExtractedValueCondition(

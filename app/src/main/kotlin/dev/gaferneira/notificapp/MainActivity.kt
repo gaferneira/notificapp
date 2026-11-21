@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
             handleIncomingRuleFile(intent)
         }
 
-        // Interim retention sweep: apply the user's retention preference once per process
+        // Retention sweep: apply the user's retention preference once per process
         // lifetime, driven by their actual setting instead of a hardcoded window. Guarded so
         // config changes (e.g. rotation), which recreate the Activity and re-run onCreate,
         // don't re-issue the delete query every time.

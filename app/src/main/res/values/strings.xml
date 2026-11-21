@@ -814,7 +814,7 @@
     <string name="alarm_background_preset_lavender">Lavender</string>
     <string name="alarm_background_preset_coral">Coral</string>
 
-    <!-- Phase 5: rule editor localization sweep -->
+    <!-- Rule editor -->
     <string name="add_field_title_edit">Edit Field</string>
     <string name="add_field_smart_detection">SMART DETECTION</string>
     <string name="add_field_smart_amount_text">This method will automatically detect currency amounts in the text.</string>
@@ -1307,6 +1307,10 @@
     <string name="settings_about_tagline">Open Source • Privacy First • Local Processing</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_open_source_licenses">Open-source licenses</string>
+    <string name="settings_crash_report_title">Last crash report</string>
+    <string name="settings_crash_report_caption">The report stays on this device and is only shared if you choose to. It contains no notification content except what may appear in an error message.</string>
+    <string name="settings_crash_report_share">Share</string>
+    <string name="settings_crash_report_delete">Delete</string>
     <string name="settings_retry">Retry</string>
     <string name="home_banner_monitoring_paused">Monitoring paused</string>
     <string name="home_banner_monitoring_paused_resume">Resume</string>

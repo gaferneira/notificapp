@@ -429,7 +429,7 @@ private fun RestoreConfirmationDialog(
 private val PreviewManifest = BackupManifest(
     formatVersion = 1,
     appVersion = "1.0.0",
-    dbSchemaVersion = 3,
+    dbSchemaVersion = 1,
     createdAt = 1_760_000_000_000L,
     includesHistory = true,
     counts = mapOf("rules" to 6, "webhooks" to 2, "selectedApps" to 9, "notifications" to 1200, "executions" to 800),

@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,6 +72,7 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplateInfo
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplates
 import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.components.AppLogo
 import dev.gaferneira.notificapp.core.ui.components.IconBadge
 import dev.gaferneira.notificapp.core.ui.components.RuleTemplateCard
 import dev.gaferneira.notificapp.core.ui.components.SectionHeader
@@ -393,11 +393,7 @@ private fun HomeTopBar() {
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    imageVector = Icons.Outlined.NotificationsActive,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+                AppLogo(size = 28.dp)
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineSmall,

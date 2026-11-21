@@ -173,7 +173,8 @@ private fun ConditionAndAppSheets(
     if (uiState.isAppSheetVisible) {
         AppSelectionPicker(
             selectedApps = uiState.rule.targetApps,
-            enabledApps = uiState.enabledApps,
+            availableApps = uiState.enabledApps,
+            isLoading = uiState.isAppListLoading,
             onConfirm = { apps ->
                 onEvent(UiEvent.OnAppsSelected(apps.toImmutableList()))
             },

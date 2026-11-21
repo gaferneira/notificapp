@@ -18,7 +18,7 @@ import javax.inject.Inject
 
 /**
  * Writes a new `webhook_deliveries` row (PENDING) and enqueues the [WebhookDeliveryWorker] that
- * will attempt to deliver it, referenced only by the row id (design.md: WorkManager's `Data`
+ * will attempt to deliver it, referenced only by the row id (WorkManager's `Data`
  * store is uncapped-unencrypted, so the payload itself never goes through `inputData`).
  *
  * Also used by [WebhookRetrySweepWorker] to re-enqueue rows that already exist (app-open drain),
@@ -37,11 +37,11 @@ class WebhookDeliveryEnqueuer @Inject constructor(
     /**
      * Persists [delivery] (insert-or-replace) then enqueues delivery work for its row id, gated on
      * connectivity. Errors persisting the row are logged and swallowed - `SendWebhookActionExecutor`
-     * treats the action as "handed off" regardless (see design.md's executor contract).
+     * treats the action as "handed off" regardless.
      *
      * [initialDelayMillis] lets [WebhookDeliveryWorker] re-enqueue a server-classified failure on
-     * the roadmap-locked `[1m, 5m, 30m]` schedule - WorkManager's own `EXPONENTIAL` backoff from a
-     * 1-minute base can't express that curve (design.md's retry-timing decision).
+     * the fixed `[1m, 5m, 30m]` schedule - WorkManager's own `EXPONENTIAL` backoff from a
+     * 1-minute base can't express that curve.
      *
      * [existingWorkPolicy] decides what happens when work for this delivery already exists:
      * - [ExistingWorkPolicy.KEEP] (default): first enqueue from `SendWebhookActionExecutor`; the id is new.

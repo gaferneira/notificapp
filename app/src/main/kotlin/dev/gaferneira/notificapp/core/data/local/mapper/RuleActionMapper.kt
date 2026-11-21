@@ -13,7 +13,7 @@ import timber.log.Timber
 /**
  * Mapper functions for converting between RuleAction domain models and RuleActionEntity database models.
  *
- * Decoding policy: an action whose stored `type` is not a known [ActionType] (renamed/removed in a
+ * Decoding policy: an action whose stored `type` is not a known [ActionType] (for example, removed in a
  * later build) is logged and skipped by [toDomainList] so the rule still loads. A later save of that
  * rule will delete the skipped action (diff-sync), same as undecodable fields.
  */

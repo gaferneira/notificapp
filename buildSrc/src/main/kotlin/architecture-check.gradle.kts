@@ -4,11 +4,11 @@
 // Detekt's built-in rules can't express "forbidden here, except in that one
 // file" (visibility boundaries, dispatcher injection exceptions, etc.), so
 // these four checks are a small regex-based task instead of a custom Detekt
-// rule set. They exist because the same mistakes repeated across
-// audit/reports/*.md: prose-only rules in CLAUDE.md/ADRs kept getting
-// violated in freshly written code.
+// rule set. They exist because the same mistakes kept repeating in code
+// reviews: prose-only rules in CLAUDE.md/ADRs kept getting violated in
+// freshly written code.
 //
-// Pre-existing violations are grandfathered in config/architecture/baseline.txt
+// Known violations are grandfathered in config/architecture/baseline.txt
 // (same boy-scout policy as the Detekt baseline: shrink it, never grow it).
 // ---------------------------------------------------------------------------
 

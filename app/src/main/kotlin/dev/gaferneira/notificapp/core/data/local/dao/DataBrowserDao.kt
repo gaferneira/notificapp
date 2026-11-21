@@ -116,7 +116,7 @@ internal interface DataBrowserDao {
         hasDateToFilter: Boolean,
     ): List<CountBucket>
 
-    // LOCKED trend bucketing expression (design.md): buckets by the user's local calendar day.
+    // Trend bucketing expression: buckets by the user's local calendar day.
     @Query(
         """
         SELECT strftime('%Y-%m-%d', re.created_at / 1000, 'unixepoch', 'localtime') AS date, COUNT(*) AS count

@@ -30,8 +30,7 @@ sealed class Screen : NavKey {
 
     /**
      * Home dashboard - launch summary: monitoring status, starter rules or recurring-notification
-     * suggestions, weekly stats, and recent activity. Occupies the first bottom-nav slot Inbox
-     * previously held.
+     * suggestions, weekly stats, and recent activity. Occupies the first bottom-nav slot.
      */
     @Serializable
     data object Home : Screen()

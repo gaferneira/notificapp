@@ -6,20 +6,20 @@ import org.junit.jupiter.api.Test
 
 class NotificationBackupJsonTest {
 
-    private val legacyJson = """
+    private val jsonWithoutOffset = """
         {"id":"n1","packageName":"com.bank","appName":"Bank","title":"t","content":"c","rawContent":"raw","timestamp":100}
     """.trimIndent()
 
     @Test
     fun `a backup row without utcOffsetMinutes restores with the default offset`() {
-        val entity = BackupArchive.json.decodeFromString<NotificationEntity>(legacyJson)
+        val entity = BackupArchive.json.decodeFromString<NotificationEntity>(jsonWithoutOffset)
 
         entity.utcOffsetMinutes shouldBe 0
     }
 
     @Test
     fun `utcOffsetMinutes survives a backup round trip`() {
-        val entity = BackupArchive.json.decodeFromString<NotificationEntity>(legacyJson).copy(utcOffsetMinutes = -210)
+        val entity = BackupArchive.json.decodeFromString<NotificationEntity>(jsonWithoutOffset).copy(utcOffsetMinutes = -210)
 
         val encoded = BackupArchive.json.encodeToString(NotificationEntity.serializer(), entity)
 

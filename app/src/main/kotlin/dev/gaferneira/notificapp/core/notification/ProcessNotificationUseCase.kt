@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.core.notification
 
+import dev.gaferneira.notificapp.core.common.isBlockedPackage
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
@@ -34,8 +35,8 @@ import javax.inject.Inject
  * Orchestrates the notification processing pipeline: deduplication, persistence,
  * rule evaluation, and recording of rule executions.
  *
- * This is the non-Android core of what [NotificappListenerService] used to do inline.
- * The service still owns Android-specific concerns (SBN normalization, pre-filters,
+ * This is the non-Android core of notification handling.
+ * [NotificappListenerService] owns Android-specific concerns (SBN normalization, pre-filters,
  * action execution); everything else lives here so it can run on a plain JVM.
  *
  * @property deduplicator Detects duplicate notifications
@@ -70,6 +71,11 @@ class ProcessNotificationUseCase @Inject constructor(
      */
     suspend operator fun invoke(notification: Notification): Result<List<RuleExecution>> = withContext(ioDispatcher) {
         try {
+            if (isBlockedPackage(notification.packageName)) {
+                Timber.d("Blocked package ${notification.packageName}; notification ignored")
+                return@withContext Result.success(emptyList())
+            }
+
             if (userPreferencesRepository.observeMonitoringPaused().first()) {
                 Timber.d("Monitoring paused; skipping notification from ${notification.packageName}")
                 return@withContext Result.success(emptyList())
@@ -104,6 +110,10 @@ class ProcessNotificationUseCase @Inject constructor(
      */
     suspend fun evaluateAndPersist(notification: Notification): Result<List<RuleExecution>> = withContext(ioDispatcher) {
         try {
+            if (isBlockedPackage(notification.packageName)) {
+                return@withContext Result.success(emptyList())
+            }
+
             val rulesResult = ruleRepository.getRulesForApp(notification.packageName)
             if (rulesResult.isFailure) {
                 return@withContext Result.failure(rulesResult.exceptionOrNull()!!)

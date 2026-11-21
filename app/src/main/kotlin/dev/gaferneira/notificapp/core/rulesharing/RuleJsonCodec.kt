@@ -36,7 +36,7 @@ object RuleJsonCodec {
     }
 
     /**
-     * Serialize [rules] and the [webhooks] they reference to the shareable v2 JSON envelope.
+     * Serialize [rules] and the [webhooks] they reference to the shareable v1 JSON envelope.
      * Webhooks are redacted: no auth value ever appears in the output, and header/query values are
      * replaced by a placeholder. See [exportDto].
      */

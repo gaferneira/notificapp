@@ -65,14 +65,32 @@ The Rules-list "filter by app" facet SHALL include a rule under an app's facet b
 - **THEN** the exclude-mode rule does not appear in the filtered results
 
 ### Requirement: Wire format round-trips the app-scope mode without a schema-version bump
-The rule-sharing wire format (`RuleExportDto` / `RuleWireMapper`) SHALL carry `isIncludeMode` alongside `targetApps` so exported rules preserve app scope and round-trip on import without loss. `RULE_EXPORT_SCHEMA_VERSION` SHALL remain unchanged (project is pre-launch; no compatibility shim is required for this shape change per project policy). The existing golden-file wire-format test SHALL be updated to reflect the new field in its fixture, since the JSON shape changes even though the version number does not.
+The rule-sharing wire format (`RuleExportDto` / `RuleWireMapper`) SHALL carry `isIncludeMode` alongside `targetApps` so exported rules preserve app scope and round-trip on import without loss. The field is part of the v1 wire format (`RULE_EXPORT_SCHEMA_VERSION` = 1) and the golden-file wire-format fixture includes it.
 
 #### Scenario: Exported exclude-mode rule re-imports identically
 - **WHEN** an exclude-mode rule with `targetApps = [AppA]` is exported to the wire format and re-imported
 - **THEN** the re-imported rule has `isIncludeMode = false` and `targetApps = [AppA]`, matching the original
 
-#### Scenario: Golden fixture reflects the new field at the unchanged schema version
+#### Scenario: Golden fixture includes the field
 - **GIVEN** the golden-file wire-format test asserting the exact JSON shape of an exported rule
 - **WHEN** a rule containing `isIncludeMode` is exported
 - **THEN** the golden fixture includes the `isIncludeMode` field in its expected JSON
-- **AND** `schemaVersion` in the fixture remains `2`
+- **AND** `schemaVersion` in the fixture is `1`
+
+### Requirement: One installed-apps source with a hard block list
+Both the monitored-apps screen and the rule editor's app-scope picker SHALL list apps from the same source (`InstalledAppsRepository`): apps with a launcher activity (including preinstalled system apps such as an OEM SMS app), plus `com.android.shell` in debug builds only. The rule editor SHALL offer only monitored apps that this source still reports, so a rule cannot target an app that cannot be monitored. The packages `com.google.android.cellbroadcastreceiver`, `com.android.cellbroadcastreceiver` (emergency alerts), `com.android.systemui` and the app's own package SHALL never be listed, and the capture path (listener and `ProcessNotificationUseCase`) SHALL ignore notifications from them even if they were selected through an imported rule or restored backup.
+
+#### Scenario: Blocked package never appears in a picker
+- **GIVEN** the device has a cell broadcast receiver app with a launcher activity
+- **WHEN** either picker is opened
+- **THEN** that package is not listed
+
+#### Scenario: Debug shell only in debug builds
+- **GIVEN** a release build
+- **WHEN** either picker is opened
+- **THEN** `com.android.shell` is not listed (it is listed in debug builds, in both pickers)
+
+#### Scenario: Blocked package notification is ignored
+- **GIVEN** a rule targets `com.android.systemui` (e.g. imported) and the package is in the monitored list
+- **WHEN** a notification arrives from it
+- **THEN** it is not stored, no rule is evaluated and no action runs

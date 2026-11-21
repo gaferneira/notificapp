@@ -72,8 +72,10 @@ object RuleEditorContract {
         val showAttentionCard: Boolean = false,
         /** Validation errors by field */
         val validationErrors: Map<String, UiText> = emptyMap(),
-        /** List of enabled apps for filtering available apps in the picker */
+        /** Apps the scope picker offers: monitored apps that are still selectable per the shared installed-apps source */
         val enabledApps: ImmutableList<AppInfo> = persistentListOf(),
+        /** True until [enabledApps] was resolved for the first time */
+        val isAppListLoading: Boolean = true,
         /** Whether matching logic bottom sheet is visible */
         val isMatchingLogicSheetVisible: Boolean = false,
         /** Whether app selection bottom sheet is visible */

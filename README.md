@@ -43,9 +43,9 @@ Details in [PRIVACY.md](PRIVACY.md). Webhook delivery (to *your* servers) is opt
 
 ## Status
 
-Pre-release and under active development. Working today: notification capture, inbox with search/filters, the rule engine (conditions + extraction), rule editor, dismiss/snooze/alarm/flash actions, rule sharing (import/export) and backtesting, a data browser with CSV/JSON export, and webhooks. On the way: starter-template-first rule creation, a read-aloud action, full internationalization, an F-Droid release, and optional on-device AI extraction. See the full [roadmap](docs/roadmap.md).
+Version 1.0. Included: notification capture, inbox with search/filters, the rule engine (conditions + extraction), a rule editor with starter templates, dismiss/snooze/alarm/flash/read-aloud/send-reply (beta) actions, webhooks with a retry queue, rule sharing (import/export) and backtesting, an insights dashboard and a data browser with CSV/JSON export, password-encrypted backup and restore, a Quick Settings tile to pause monitoring, and English and Spanish translations. Next: finishing the translation of the remaining screens, the F-Droid release, and optional on-device AI extraction. See the full [roadmap](docs/roadmap.md).
 
-**Installation:** build from source for now (below). F-Droid is the planned primary distribution channel.
+**Installation:** build from source (below). Distribution is through F-Droid; Play Store distribution is deferred.
 
 ## Building from source
 
@@ -72,9 +72,9 @@ Contributions are welcome — **including from non-programmers**:
 
 | Doc | Contents |
 |-----|----------|
-| [Roadmap](docs/roadmap.md) | Product positioning, phases, what's in/out of scope |
+| [Roadmap](docs/roadmap.md) | Product positioning, v1 scope, post-v1 ideas, what's out of scope |
 | [Architecture](docs/ARCHITECTURE.md) | MVI + feature-first structure, rule pipeline, coding standards |
-| [ADRs](docs/adr/) | 13 architecture decision records |
+| [ADRs](docs/adr/) | 16 architecture decision records |
 | [Capabilities](docs/capabilities.md) | Present-tense map of every shipped feature |
 | [Privacy](PRIVACY.md) | What the app can see, stores, and (never) sends |
 

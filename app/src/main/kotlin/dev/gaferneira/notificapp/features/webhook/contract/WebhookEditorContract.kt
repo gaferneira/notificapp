@@ -17,7 +17,7 @@ object WebhookEditorContract {
 
     data class UiState(
         /** Loaded webhook id in edit mode, null when creating a new webhook. MUST be preserved
-         * on save - see design.md's editor ViewModel notes. */
+         * on save. */
         val id: String? = null,
         val name: String = "",
         val url: String = "",

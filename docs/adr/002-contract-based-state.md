@@ -4,26 +4,25 @@
 Accepted
 
 ## Context
-Each screen requires clear definition of three components: the state it displays, the events it can receive, and the effects it can trigger. Without a unified structure, these definitions become scattered and inconsistent across features, making the codebase harder to maintain and understand.
+Each screen has three things to define: the state it shows, the events it receives and the effects it emits. Scattered definitions make screens harder to find, review and test.
 
 ## Decision
-Define a Contract object for each screen/flow that contains:
+Every screen or flow declares its state, events and effects in a dedicated `contract/` package inside its feature (`features/[name]/contract/`), separate from `viewmodel/` and `ui/`:
 
-1. **UiState**: A data class with all screen properties (loading flags, data, error states)
-2. **UiEvent**: A sealed class hierarchy where each event represents a user action or system trigger
-3. **UiEffect**: A sealed class hierarchy for one-time side effects (navigation, snackbars, dialogs)
+1. **UiState**: an immutable data class with all screen properties (loading flags, data, errors).
+2. **UiEvent**: a sealed hierarchy; each member is a user action or system trigger.
+3. **UiEffect**: a sealed hierarchy for one-off effects (navigation, snackbars, dialogs).
 
-Contracts are declared as `object` types in a dedicated `contract/` package within each feature (`features/[name]/contract/`), separate from `viewmodel/` and `ui/`, providing a single source of truth for screen contracts. Example: `features/inbox/contract/InboxContract.kt` containing `UiState`, `UiEvent`, and `UiEffect` definitions, consumed by `features/inbox/viewmodel/InboxViewModel.kt`.
+The types are either nested in a `[Feature]Contract` object (for example `SettingsContract`) or declared at top level with feature-prefixed names (for example `InboxUiState`, `InboxEvent`, `InboxEffect` in `features/inbox/contract/`). The ViewModel in `viewmodel/` consumes them. A contract must not import `core.extraction` internals; the ViewModel maps to a feature-owned model (enforced by `architectureCheck`).
 
 ## Consequences
 
 **Positive:**
-- Screen state, events, and effects are co-located and discoverable
-- Sealed classes enable exhaustive `when` expressions with compiler checks
-- Clear contract makes UI logic testable and mockable
-- Pattern consistency across all features reduces cognitive load
+- State, events and effects are discoverable in one place.
+- Sealed hierarchies give exhaustive `when` checks.
+- ViewModels and UI are testable against a clear contract.
 
 **Negative:**
-- Additional boilerplate for simple screens
-- Contracts can become large for complex screens with many states/events
-- Requires discipline to keep events granular and focused
+- Extra boilerplate for simple screens (see ADR 011 for the bounded exception).
+- Contracts grow large on complex screens.
+- Events must be kept granular and focused.

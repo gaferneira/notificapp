@@ -86,6 +86,8 @@ fun SettingsScreen(
                 navigateTo(Routes.webhookList(), null)
             is UiEffect.OpenBatteryOptimizationSettings ->
                 openBatteryOptimizationSettings(context)
+            is UiEffect.ShareCrashReport ->
+                shareCrashReport(context, effect.report)
             is UiEffect.DataCleared ->
                 snackbarHostState.showSnackbar(context.getString(R.string.settings_clear_data_success))
             is UiEffect.ClearDataFailed ->
@@ -199,9 +201,24 @@ private fun SettingsSections(
                 versionName = BuildConfig.VERSION_NAME,
                 onOpenPrivacyPolicy = { openUrl(AppLinks.PRIVACY_POLICY_URL) },
                 onOpenLicenses = { openUrl(AppLinks.OPEN_SOURCE_LICENSES_URL) },
+                hasCrashReport = uiState.hasCrashReport,
+                onShareCrashReport = { onEvent(UiEvent.OnShareCrashReportClicked) },
+                onDeleteCrashReport = { onEvent(UiEvent.OnDeleteCrashReportClicked) },
             )
         }
     }
+}
+
+/** Opens the system share sheet with the report as plain text; the user picks the destination. */
+private fun shareCrashReport(context: android.content.Context, report: String) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, report)
+    }
+    context.startActivity(
+        android.content.Intent.createChooser(send, context.getString(R.string.settings_crash_report_share))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }
 
 @Composable

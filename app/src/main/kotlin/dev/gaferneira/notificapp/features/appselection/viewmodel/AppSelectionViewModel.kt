@@ -11,11 +11,11 @@ import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.SelectedApp
+import dev.gaferneira.notificapp.domain.repository.InstalledAppsRepository
 import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiEffect
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiEvent
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiState
-import dev.gaferneira.notificapp.features.appselection.data.InstalledAppsProvider
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -32,14 +32,14 @@ import javax.inject.Inject
  * Opt-in: nothing is selected (or saved) until the user chooses; refreshing the installed-app
  * list never modifies the saved selection.
  *
- * @param installedAppsProvider Resolves installed apps without an Android-static app-catalog lookup
+ * @param installedAppsRepository Resolves installed apps without an Android-static app-catalog lookup
  * @param selectedAppRepository Repository for selected apps
  * @param navigationHandler Handler for navigation commands
  * @param ioDispatcher Dispatcher for IO operations
  */
 @HiltViewModel
 class AppSelectionViewModel @Inject constructor(
-    private val installedAppsProvider: InstalledAppsProvider,
+    private val installedAppsRepository: InstalledAppsRepository,
     private val selectedAppRepository: SelectedAppRepository,
     private val navigationHandler: NavigationHandler,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
@@ -90,7 +90,7 @@ class AppSelectionViewModel @Inject constructor(
         loadJob = viewModelScope.launch(ioDispatcher) {
             if (showLoading) setState { copy(isLoading = true, error = null) }
 
-            val installedApps = runCatching { installedAppsProvider.getMonitorableApps() }
+            val installedApps = runCatching { installedAppsRepository.getInstalledApps() }
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrElse { error ->
                     Timber.e(error, "Failed to load installed apps")

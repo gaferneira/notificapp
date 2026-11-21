@@ -17,7 +17,7 @@ interface WebhookRepository {
 
     /**
      * Updates [Webhook.lastDeliveryStatus]/[Webhook.lastDeliveryAt] after a real
-     * `SEND_WEBHOOK` delivery attempt (Phase 4 PR2's `WebhookDeliveryWorker`). Distinct from
+     * `SEND_WEBHOOK` delivery attempt (`WebhookDeliveryWorker`). Distinct from
      * [saveWebhook] so a delivery-outcome update never re-runs [Webhook.validate] against
      * possibly-stale in-memory config.
      */

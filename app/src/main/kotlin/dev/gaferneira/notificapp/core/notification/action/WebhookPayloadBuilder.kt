@@ -23,8 +23,7 @@ import kotlinx.serialization.json.putJsonObject
 import javax.inject.Inject
 
 /**
- * Builds the outgoing JSON payload for a `SEND_WEBHOOK` action, pure Kotlin (no I/O), per
- * design.md's Payload Builder section.
+ * Builds the outgoing JSON payload for a `SEND_WEBHOOK` action, pure Kotlin (no I/O).
  *
  * [extractedFields] carries id, name and value per extracted field. `field.<fieldId>` tokens and
  * FIELDS-mode selections resolve by **id** (stable across renames); the FIELDS payload is keyed
@@ -75,7 +74,7 @@ class WebhookPayloadBuilder @Inject constructor() {
      * JSON-string-escapes [value] then strips the outer quotes added by
      * [kotlinx.serialization.json.Json.encodeToString], so it can be injected inside the author's
      * existing `"..."` in the template - guarantees a value containing `"`/`\`/newline can't break
-     * the document (design.md's JSON-safety note).
+     * the document.
      */
     private fun escapeJsonStringValue(value: String): String {
         val quoted = Json.encodeToString(String.serializer(), value)

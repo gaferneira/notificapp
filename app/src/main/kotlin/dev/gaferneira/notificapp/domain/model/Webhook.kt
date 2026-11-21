@@ -6,8 +6,7 @@ import java.util.UUID
 
 /**
  * A user-defined webhook: a name, a target URL, optional custom headers, and an optional auth
- * mechanism. This is CRUD + connection infrastructure only (Phase 4 PR1) - no rule-action
- * wiring, retry, or queueing yet.
+ * mechanism. Delivery (queueing, retry) lives in `core/notification/action`.
  */
 data class Webhook(
     val id: String = UUID.randomUUID().toString(),
@@ -18,7 +17,7 @@ data class Webhook(
     val method: HttpMethod = HttpMethod.POST,
     val queryParams: Map<String, String> = emptyMap(),
     val createdAt: Long = System.currentTimeMillis(),
-    /** Delivery outcome of the most recent `SEND_WEBHOOK` attempt (Phase 4 PR2). */
+    /** Delivery outcome of the most recent `SEND_WEBHOOK` attempt. */
     val lastDeliveryStatus: WebhookDeliveryStatus = WebhookDeliveryStatus.UNKNOWN,
     /** Timestamp of the most recent delivery attempt, or null if none recorded yet. */
     val lastDeliveryAt: Long? = null,
@@ -31,7 +30,7 @@ data class Webhook(
 ) {
 
     /**
-     * Validates this webhook per the Validation section of design.md:
+     * Validates this webhook as follows:
      * - [name] must not be blank.
      * - [url] must parse as a `http`/`https` URL.
      * - a [headers] entry must not collide (case-insensitively) with the active auth header
@@ -107,12 +106,12 @@ sealed interface WebhookAuth {
     data object None : WebhookAuth
 
     data class ApiKeyHeader(val headerName: String = DEFAULT_API_KEY_HEADER_NAME, val value: String) : WebhookAuth {
-        /** MUST NOT interpolate [value] directly - see the no-log guarantee in design.md. */
+        /** MUST NOT interpolate [value] directly: the webhook no-log guarantee. */
         override fun toString(): String = "ApiKeyHeader(headerName=$headerName, value=REDACTED)"
     }
 
     data class BearerToken(val value: String) : WebhookAuth {
-        /** MUST NOT interpolate [value] directly - see the no-log guarantee in design.md. */
+        /** MUST NOT interpolate [value] directly: the webhook no-log guarantee. */
         override fun toString(): String = "BearerToken(value=REDACTED)"
     }
 

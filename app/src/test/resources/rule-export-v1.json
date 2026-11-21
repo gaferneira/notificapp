@@ -1,6 +1,6 @@
 {
     "format": "notificapp-rules",
-    "schemaVersion": 2,
+    "schemaVersion": 1,
     "webhooks": [
         {
             "ref": "webhook-1",

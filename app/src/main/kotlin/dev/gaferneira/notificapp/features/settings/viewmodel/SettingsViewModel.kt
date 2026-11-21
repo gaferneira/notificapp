@@ -47,6 +47,7 @@ class SettingsViewModel @Inject constructor(
         observeMonitoringPaused()
         checkBatteryOptimizationStatus()
         loadStorageStats()
+        refreshCrashReport()
     }
 
     override fun onEvent(event: UiEvent) {
@@ -66,16 +67,14 @@ class SettingsViewModel @Inject constructor(
             is UiEvent.OnClearAllData -> clearAllData()
             is UiEvent.RetentionPeriodChanged -> setRetentionPeriod(event.period)
             is UiEvent.AppLanguageChanged -> setAppLanguage(event.language)
-            is UiEvent.OnRefresh -> {
-                // Data is already observed, refresh just clears errors
-                setState { copy(error = null) }
-            }
-            is UiEvent.OnDismissError -> {
-                setState { copy(error = null) }
-            }
+            is UiEvent.OnShareCrashReportClicked -> shareCrashReport()
+            is UiEvent.OnDeleteCrashReportClicked -> deleteCrashReport()
+            // Data is already observed, refresh just clears errors
+            is UiEvent.OnRefresh, is UiEvent.OnDismissError -> setState { copy(error = null) }
             is UiEvent.OnResume -> {
                 checkListenerStatus()
                 checkBatteryOptimizationStatus()
+                refreshCrashReport()
             }
         }
     }
@@ -144,6 +143,31 @@ class SettingsViewModel @Inject constructor(
     private fun checkBatteryOptimizationStatus() {
         viewModelScope.launch(ioDispatcher) {
             setState { copy(isIgnoringBatteryOptimizations = batteryOptimizationStatus.isIgnoringBatteryOptimizations()) }
+        }
+    }
+
+    private fun refreshCrashReport() {
+        viewModelScope.launch(ioDispatcher) {
+            val exists = dataActions.crashReportStore.read() != null
+            setState { copy(hasCrashReport = exists) }
+        }
+    }
+
+    private fun shareCrashReport() {
+        viewModelScope.launch(ioDispatcher) {
+            val report = dataActions.crashReportStore.read()
+            if (report == null) {
+                setState { copy(hasCrashReport = false) }
+            } else {
+                sendEffect(UiEffect.ShareCrashReport(report))
+            }
+        }
+    }
+
+    private fun deleteCrashReport() {
+        viewModelScope.launch(ioDispatcher) {
+            dataActions.crashReportStore.delete()
+            setState { copy(hasCrashReport = false) }
         }
     }
 

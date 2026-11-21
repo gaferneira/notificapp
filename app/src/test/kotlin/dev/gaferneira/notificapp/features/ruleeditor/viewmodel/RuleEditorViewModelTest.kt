@@ -15,6 +15,7 @@ import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.SelectedApp
 import dev.gaferneira.notificapp.domain.model.getThrottleResetAt
+import dev.gaferneira.notificapp.domain.repository.InstalledAppsRepository
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.domain.repository.RuleTemplateRepository
@@ -67,6 +68,7 @@ class RuleEditorViewModelTest {
     private lateinit var ruleRepository: RuleRepository
     private lateinit var notificationRepository: NotificationRepository
     private lateinit var selectedAppRepository: SelectedAppRepository
+    private lateinit var installedAppsRepository: InstalledAppsRepository
     private lateinit var ruleTemplateRepository: RuleTemplateRepository
     private lateinit var navigationHandler: NavigationHandler
     private lateinit var appMessenger: AppMessenger
@@ -80,6 +82,11 @@ class RuleEditorViewModelTest {
         ruleRepository = mockk()
         notificationRepository = mockk()
         selectedAppRepository = mockk()
+        installedAppsRepository = mockk()
+        coEvery { installedAppsRepository.getInstalledApps() } returns listOf(
+            AppInfo("com.a", "App A"),
+            AppInfo("com.b", "App B"),
+        )
         navigationHandler = mockk()
         ruleTemplateRepository = mockk()
         appMessenger = AppMessenger()
@@ -95,6 +102,7 @@ class RuleEditorViewModelTest {
         ruleRepository = ruleRepository,
         notificationRepository = notificationRepository,
         selectedAppRepository = selectedAppRepository,
+        installedAppsRepository = installedAppsRepository,
         ruleTemplateRepository = ruleTemplateRepository,
         ruleEngine = RuleEngine(),
         navigationHandler = navigationHandler,
@@ -147,6 +155,31 @@ class RuleEditorViewModelTest {
 
             // Then: the state reflects the mapped AppInfo list
             viewModel.uiState.value.enabledApps shouldBe listOf(AppInfo("com.a", "App A"))
+            viewModel.uiState.value.isAppListLoading shouldBe false
+        }
+
+        @Test
+        fun `monitored apps missing from the shared installed-apps source are not offered`() = runTest(testDispatcher) {
+            // Given: a monitored app (e.g. restored from a backup) that the source no longer reports
+            enabledAppsFlow.value = listOf(
+                SelectedApp(packageName = "com.a", appName = "App A"),
+                SelectedApp(packageName = "com.android.systemui", appName = "System UI"),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            // Then: only the app the source reports is exposed to the picker
+            viewModel.uiState.value.enabledApps shouldBe listOf(AppInfo("com.a", "App A"))
+        }
+
+        @Test
+        fun `a failing installed-apps source yields an empty picker list instead of crashing`() = runTest(testDispatcher) {
+            coEvery { installedAppsRepository.getInstalledApps() } throws IllegalStateException("boom")
+            val vm = createViewModel()
+            enabledAppsFlow.value = listOf(SelectedApp(packageName = "com.a", appName = "App A"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            vm.uiState.value.enabledApps shouldBe emptyList()
+            vm.uiState.value.isAppListLoading shouldBe false
         }
     }
 
@@ -1274,7 +1307,7 @@ class RuleEditorViewModelTest {
 
         @Test
         fun `removing empty Extract data clears without confirmation`() {
-            // Given: a legacy Extract-data action with no fields (e.g. loaded from an older rule)
+            // Given: an Extract-data action with no fields
             viewModel.onEvent(UiEvent.OnActionSaved(createTestAction(id = "save-1", type = ActionType.SAVE_DATA)))
 
             // When: removing it

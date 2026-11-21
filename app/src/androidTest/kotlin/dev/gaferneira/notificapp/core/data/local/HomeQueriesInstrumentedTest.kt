@@ -17,9 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * First instrumented Room test in this repo, covering this change's new schema pieces:
- * `suggestion_dismissals`' composite-PK REPLACE semantics, and the three new windowed/joined DAO
- * queries added to `RuleExecutionDao`/`NotificationDao`. Uses an in-memory DB (no SQLCipher
+ * Instrumented Room test covering `suggestion_dismissals`' composite-PK REPLACE semantics and the
+ * windowed/joined DAO queries of `RuleExecutionDao`/`NotificationDao`. Uses an in-memory DB (no SQLCipher
  * passphrase needed - production's `DatabaseModule.provideDatabase` encryption setup is
  * intentionally not exercised here).
  */

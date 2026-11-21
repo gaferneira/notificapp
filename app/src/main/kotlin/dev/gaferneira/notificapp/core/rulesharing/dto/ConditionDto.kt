@@ -1,7 +1,5 @@
 package dev.gaferneira.notificapp.core.rulesharing.dto
 
-import kotlinx.serialization.EncodeDefault
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -28,13 +26,9 @@ sealed class ConditionDto {
         @SerialName("id") override val id: String,
         @SerialName("condition") val condition: String,
         @SerialName("operator") val operator: String,
-        /** The texts to match (any of them). Absent in older files, which carry [value] instead. */
+        /** The texts to match (any of them). */
         @SerialName("values") val values: List<String> = emptyList(),
-        /** Legacy single value (older files and stored payloads); never written, read as `values = [value]`. */
-        @OptIn(ExperimentalSerializationApi::class)
-        @EncodeDefault(EncodeDefault.Mode.NEVER)
-        @SerialName("value") val value: String? = null,
-        /** Absent (older files) means case-insensitive. */
+        /** Absent means case-insensitive. */
         @SerialName("ignoreCase") val ignoreCase: Boolean = true,
         /** Inverts the match ("does not contain"...). Absent means `false`. */
         @SerialName("negate") val negate: Boolean = false,

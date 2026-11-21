@@ -39,14 +39,11 @@ The system SHALL dismiss the Android notification when a matched rule has an ena
 - **AND** the notification remains in the notification shade
 
 ### Requirement: Snooze action triggers scheduling
-(Replaces the requirement of the same name in the current spec, which incorrectly described `AlarmManager`-based scheduling and a `snoozed_notifications` database entry — neither was ever implemented.)
 The system SHALL snooze or drop the Android notification when a matched rule has an enabled `SNOOZE_NOTIFICATION` action, using `NotificationListenerService.snoozeNotification(sbnKey, durationMs)` for delivery-delaying modes and `SystemNotificationController.cancel(sbnKey)` for the drop path (not `AlarmManager` — no separate scheduling infrastructure is involved). The action's `config` map SHALL determine behavior, based on `snooze_mode`:
 
 - **`DURATION` mode (default):** the duration is read directly from `snooze_duration_minutes` in the config, defaulting to 15 minutes if not specified, converted to milliseconds.
 - **`SCHEDULED` mode:** the duration is computed as the time remaining until the next configured checkpoint (see the `snooze-scheduling` capability for checkpoint computation). If the current match is recognized as the release of a previously scheduled checkpoint, the system SHALL NOT snooze it again — the notification is left to show as posted. If the current time falls outside a configured recurrence window, the system SHALL NOT snooze it — the notification passes through immediately.
 - **`THROTTLE` mode:** the first match within the configured window SHALL post normally (no `snoozeNotification()` call); every subsequent match within that same window SHALL be dropped via `SystemNotificationController.cancel(sbnKey)` (never delayed, queued, or rescheduled). See the `snooze-scheduling` capability for window and scope semantics.
-
-(Previously: covered only `DURATION` and `SCHEDULED` modes; the drop path via `cancel()` did not exist for this action.)
 
 #### Scenario: Rule with duration-mode snooze action
 - **WHEN** a notification matches a rule with an enabled `SNOOZE_NOTIFICATION` action in `DURATION` mode configured for 10 minutes
@@ -62,7 +59,7 @@ The system SHALL snooze or drop the Android notification when a matched rule has
 - **THEN** the system snoozes the notification until that checkpoint
 
 #### Scenario: Scheduled-mode release is not re-snoozed
-- **WHEN** a notification reappears because a previously scheduled `SCHEDULED`-mode snooze checkpoint was reached
+- **WHEN** a notification reappears because a scheduled `SCHEDULED`-mode snooze checkpoint was reached
 - **AND** the reappearance re-matches the same rule
 - **THEN** the system does NOT call `snoozeNotification()` again for it
 - **AND** the notification remains visible
@@ -134,7 +131,7 @@ When several rules match one notification, the system SHALL collect the enabled 
 - **THEN** only the first in match order executes and the other is recorded as `SUPPRESSED`
 
 ### Requirement: ActionExecutor interface
-The system SHALL provide an `ActionExecutor` interface in the domain layer that accepts a notification and a list of triggered `RuleAction` objects, and executes each action. The Android implementation SHALL be injected via Hilt.
+The system SHALL provide an `ActionExecutor` interface in the domain layer, with one implementation per `ActionType`, whose `execute(notification, action, extractedFields: ExtractedFields): ActionOutcome` runs a single `RuleAction` against a notification and returns its outcome. `extractedFields` carries the matched rule's extracted values (empty when the rule has no enabled `SAVE_DATA` action). `ActionDispatcher` looks up the executor for each action and calls it. The Android implementations SHALL be injected via Hilt.
 
 An executor MAY hand an action off to a longer-lived component (for example, a foreground service) rather than completing all of the action's observable effects within the `execute` call. For such actions, an `ActionOutcome.SUCCESS` return SHALL mean "the action was successfully initiated," not "the action's effects have finished." The `CREATE_ALARM` executor works this way: it starts the alarm foreground service and returns, while the alarm continues ringing under that service's ownership.
 
@@ -182,13 +179,6 @@ The `SAVE_DATA` action's persistence effect is a pipeline concern: `SaveDataActi
 - **WHEN** a notification matches a rule with an enabled `CREATE_ALARM` action and no enabled `SAVE_DATA` action
 - **THEN** the alarm action executes and its outcome is recorded on the rule execution
 - **AND** no extracted field values are persisted
-
-### Requirement: Legacy rules with fields retain an Extract-data action
-Because extraction fields and the `SAVE_DATA` action were previously decoupled, a stored rule MAY have non-empty fields without a `SAVE_DATA` action. To preserve existing capture behavior after gating is introduced, the system SHALL ensure that any rule with non-empty fields and no `SAVE_DATA` action is normalized to include an enabled `SAVE_DATA` action (at load time or via migration).
-
-#### Scenario: Fields-bearing rule without action is normalized
-- **WHEN** a stored rule has non-empty fields and no `SAVE_DATA` action
-- **THEN** the system treats the rule as having an enabled `SAVE_DATA` action so its field values continue to be persisted
 
 ### Requirement: Send-webhook action execution
 The system SHALL enqueue a webhook delivery when a matched rule has an enabled `SEND_WEBHOOK` action, via a `SendWebhookActionExecutor` bound into the `ActionExecutor` Hilt multibinding alongside the other per-type executors (mirrors `FlashAlertActionExecutor`). The executor SHALL build the payload from the action's `WebhookActionConfig` and enqueue a WorkManager `CoroutineWorker` for delivery; it SHALL NOT perform the HTTP call synchronously on the calling thread.

@@ -79,11 +79,11 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.coil.AppIconData
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.domain.model.AppCategoryKey
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiEffect
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiEvent
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiState
-import dev.gaferneira.notificapp.features.appselection.data.AppCategoryKey
 import dev.gaferneira.notificapp.features.appselection.viewmodel.AppSelectionViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf

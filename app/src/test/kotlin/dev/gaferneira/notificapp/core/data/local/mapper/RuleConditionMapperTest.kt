@@ -40,7 +40,7 @@ class RuleConditionMapperTest {
     }
 
     @Test
-    fun `case-sensitive content condition round-trips and a legacy payload without ignoreCase loads as true`() {
+    fun `case-sensitive content condition round-trips and a payload without ignoreCase loads as true`() {
         val condition = RuleCondition.ContentMatchCondition(
             id = "c1",
             condition = MatchingCondition.TEXT_CONTENT,
@@ -50,14 +50,14 @@ class RuleConditionMapperTest {
         )
         RuleConditionMapper.toDomain(RuleConditionMapper.toEntity(condition, ruleId)) shouldBe condition
 
-        val legacy = RuleConditionMapper.toEntity(condition, ruleId).copy(
-            payload = """{"type":"content_match","id":"c1","condition":"TEXT_CONTENT","operator":"CONTAINS","value":"Total"}""",
+        val withoutIgnoreCase = RuleConditionMapper.toEntity(condition, ruleId).copy(
+            payload = """{"type":"content_match","id":"c1","condition":"TEXT_CONTENT","operator":"CONTAINS","values":["Total"]}""",
         )
-        RuleConditionMapper.toDomain(legacy) shouldBe condition.copy(ignoreCase = true)
+        RuleConditionMapper.toDomain(withoutIgnoreCase) shouldBe condition.copy(ignoreCase = true)
     }
 
     @Test
-    fun `negated condition round-trips and a legacy NOT_CONTAINS payload loads as negated CONTAINS`() {
+    fun `negated condition round-trips`() {
         val condition = RuleCondition.ContentMatchCondition(
             id = "c1",
             condition = MatchingCondition.TEXT_CONTENT,
@@ -66,22 +66,6 @@ class RuleConditionMapperTest {
             negate = true,
         )
         RuleConditionMapper.toDomain(RuleConditionMapper.toEntity(condition, ruleId)) shouldBe condition
-
-        val legacy = RuleConditionMapper.toEntity(condition, ruleId).copy(
-            payload = """{"type":"content_match","id":"c1","condition":"TEXT_CONTENT","operator":"NOT_CONTAINS","value":"spam"}""",
-        )
-        RuleConditionMapper.toDomain(legacy) shouldBe condition.copy(operator = MatchingOperator.CONTAINS)
-    }
-
-    @Test
-    fun `a legacy RAW_CONTENT payload loads as TITLE_OR_CONTENT`() {
-        val legacy = RuleConditionMapper.toEntity(
-            RuleCondition.ContentMatchCondition("c1", MatchingCondition.TITLE, MatchingOperator.CONTAINS, listOf("otp")),
-            ruleId,
-        ).copy(payload = """{"type":"content_match","id":"c1","condition":"RAW_CONTENT","operator":"CONTAINS","value":"otp"}""")
-
-        RuleConditionMapper.toDomain(legacy) shouldBe
-            RuleCondition.ContentMatchCondition("c1", MatchingCondition.TITLE_OR_CONTENT, MatchingOperator.CONTAINS, listOf("otp"))
     }
 
     @Test
@@ -98,17 +82,6 @@ class RuleConditionMapperTest {
         RuleConditionMapper.toDomain(entity) shouldBe condition
         entity.payload shouldContain """"values":["shipped","out for delivery"]"""
         entity.payload shouldNotContain """"value":"""
-    }
-
-    @Test
-    fun `a legacy single value payload loads as a one-element list`() {
-        val legacy = RuleConditionMapper.toEntity(
-            RuleCondition.ContentMatchCondition("c1", MatchingCondition.TITLE, MatchingOperator.CONTAINS, listOf("otp")),
-            ruleId,
-        ).copy(payload = """{"type":"content_match","id":"c1","condition":"TITLE","operator":"CONTAINS","value":"otp"}""")
-
-        RuleConditionMapper.toDomain(legacy) shouldBe
-            RuleCondition.ContentMatchCondition("c1", MatchingCondition.TITLE, MatchingOperator.CONTAINS, listOf("otp"))
     }
 
     @Test

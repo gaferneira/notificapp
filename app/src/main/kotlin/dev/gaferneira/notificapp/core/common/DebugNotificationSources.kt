@@ -14,4 +14,4 @@ const val ADB_SHELL_PACKAGE = "com.android.shell"
  * adb-posted notifications. Always false in release builds. The package is made visible to
  * PackageManager by `app/src/debug/AndroidManifest.xml`.
  */
-fun isDebugNotificationSource(packageName: String): Boolean = BuildConfig.DEBUG && packageName == ADB_SHELL_PACKAGE
+fun isDebugNotificationSource(packageName: String, isDebugBuild: Boolean = BuildConfig.DEBUG): Boolean = isDebugBuild && packageName == ADB_SHELL_PACKAGE

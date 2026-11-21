@@ -315,7 +315,7 @@ class SnoozeActionExecutorTest {
 
     @Test
     fun `scheduled mode with zero interval yields SKIPPED and never snoozes`() = runTest {
-        // Given: a recurring schedule with interval 0 (previously division by zero)
+        // Given: a recurring schedule with interval 0 (must not divide by zero)
         val controller = mockk<SystemNotificationController>(relaxed = true)
         val action = RuleAction.createScheduledSnooze(
             id = "a",

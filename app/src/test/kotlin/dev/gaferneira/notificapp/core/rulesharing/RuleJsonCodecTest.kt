@@ -171,8 +171,8 @@ class RuleJsonCodecTest {
 
         RuleJsonCodec.decode(encoded).getOrThrow().single().rule.saveDataFields().map { it.method } shouldBe methods
 
-        val legacy = """{"format":"notificapp-rules","schemaVersion":2,"rules":[{"id":"r","name":"R","description":"","category":"","isActive":true,"isDryRun":false,"targetApps":[],"conditions":[],"actions":[{"id":"a","type":"save_data","isEnabled":true,"config":{},"fields":[{"id":"f1","name":"A","fieldType":"currency","isRequired":false,"method":{"type":"smart_amount"}},{"id":"f2","name":"D","fieldType":"date","isRequired":false,"method":{"type":"smart_date"}}]}],"createdAt":0,"updatedAt":0}]}"""
-        RuleJsonCodec.decode(legacy).getOrThrow().single().rule.saveDataFields().map { it.method } shouldBe
+        val withoutOccurrence = """{"format":"notificapp-rules","schemaVersion":1,"rules":[{"id":"r","name":"R","description":"","category":"","isActive":true,"isDryRun":false,"targetApps":[],"conditions":[],"actions":[{"id":"a","type":"save_data","isEnabled":true,"config":{},"fields":[{"id":"f1","name":"A","fieldType":"currency","isRequired":false,"method":{"type":"smart_amount"}},{"id":"f2","name":"D","fieldType":"date","isRequired":false,"method":{"type":"smart_date"}}]}],"createdAt":0,"updatedAt":0}]}"""
+        RuleJsonCodec.decode(withoutOccurrence).getOrThrow().single().rule.saveDataFields().map { it.method } shouldBe
             listOf(ExtractionMethod.SmartAmountDetection(), ExtractionMethod.SmartDateDetection())
     }
 
@@ -304,14 +304,14 @@ class RuleJsonCodecTest {
 
     @Test
     fun `decoding JSON without deleteRawContentAfterExtraction defaults it to false`() {
-        // Given: a hand-crafted export JSON from before this field existed
+        // Given: a hand-crafted export JSON that omits this field
         val encoded = RuleJsonCodec.encode(rule)
-        val legacyJson = encoded.replace(Regex(""",?\s*"deleteRawContentAfterExtraction"\s*:\s*(true|false)"""), "")
+        val jsonWithoutField = encoded.replace(Regex(""",?\s*"deleteRawContentAfterExtraction"\s*:\s*(true|false)"""), "")
 
         // When: decoding it
-        val result = RuleJsonCodec.decode(legacyJson)
+        val result = RuleJsonCodec.decode(jsonWithoutField)
 
-        // Then: decoding still succeeds and the field defaults to false (backward-tolerant)
+        // Then: decoding still succeeds and the field defaults to false (tolerant of a missing field)
         result.isSuccess shouldBe true
         result.getOrThrow().single().rule.deleteRawContentAfterExtraction shouldBe false
     }
@@ -432,27 +432,21 @@ class RuleJsonCodecTest {
     }
 
     @Test
-    fun `condition negate round-trips on the wire and legacy not_contains imports as negated contains`() {
+    fun `condition negate round-trips on the wire`() {
         val negated = rule.copy(conditions = persistentListOf(createTestCondition(id = "c1", value = "spam", negate = true)))
         val encoded = RuleJsonCodec.encode(negated)
         encoded shouldContain "\"negate\": true"
         RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe negated.conditions
-
-        val legacy = RuleJsonCodec.encode(negated.copy(conditions = persistentListOf(createTestCondition(id = "c1", value = "spam"))))
-            .replace("\"contains\"", "\"not_contains\"")
-        RuleJsonCodec.decode(legacy).getOrThrow().single().rule.conditions shouldBe negated.conditions
     }
 
     @Test
-    fun `title_or_content round-trips and legacy raw_content imports as title_or_content`() {
+    fun `title_or_content round-trips`() {
         val combined = rule.copy(
             conditions = persistentListOf(createTestCondition(id = "c1", condition = MatchingCondition.TITLE_OR_CONTENT, value = "otp")),
         )
         val encoded = RuleJsonCodec.encode(combined)
         encoded shouldContain "\"title_or_content\""
         RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe combined.conditions
-
-        RuleJsonCodec.decode(encoded.replace("title_or_content", "raw_content")).getOrThrow().single().rule.conditions shouldBe combined.conditions
     }
 
     private fun encodeWithConditionValue(value: String, operator: MatchingOperator = MatchingOperator.CONTAINS): String = RuleJsonCodec.encode(rule.copy(conditions = persistentListOf(createTestCondition(id = "c1", operator = operator, value = value))))
@@ -479,13 +473,6 @@ class RuleJsonCodecTest {
         encoded shouldContain "\"values\""
         encoded shouldNotContain "\"value\":"
         RuleJsonCodec.decode(encoded).getOrThrow().single().rule.conditions shouldBe several.conditions
-    }
-
-    @Test
-    fun `a legacy single value decodes to a one-element list`() {
-        val legacy = withContentValues("[]").replace("\"values\": []", "\"value\": \"otp\"")
-
-        (RuleJsonCodec.decode(legacy).getOrThrow().single().rule.conditions.single() as RuleCondition.ContentMatchCondition).values shouldBe listOf("otp")
     }
 
     @Test

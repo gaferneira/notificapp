@@ -90,18 +90,18 @@ A rule's conditions combine according to its `conditionLogic` field: `ALL` (AND 
 
 #### Scenario: Default combinator is ALL
 - **WHEN** a `Rule` is constructed without explicitly setting `conditionLogic`
-- **THEN** its `conditionLogic` defaults to `ALL` and it evaluates with AND semantics (preserving pre-change behavior)
+- **THEN** its `conditionLogic` defaults to `ALL` and it evaluates with AND semantics (AND semantics)
 
-### Requirement: Content-match condition preserves existing behavior
-`ContentMatchCondition` SHALL carry the same `field` + `operator` + `values` shape and evaluation semantics that `RuleCondition` had before this change (all existing `MatchingCondition` fields and `MatchingOperator` operators, unchanged). Rules that previously used only content conditions SHALL match identically to their pre-change behavior.
+### Requirement: Content-match condition shape
+`ContentMatchCondition` SHALL carry a `field` + `operator` + `values` shape, supporting every `MatchingCondition` field and every `MatchingOperator` operator.
 
-#### Scenario: Content-only rule matches exactly as before
-- **WHEN** a rule has only `ContentMatchCondition`s and a notification satisfies the same field/operator/value combination it satisfied before this change
-- **THEN** the rule matches, with the same result as the pre-change implementation
+#### Scenario: Content-only rule matches on field, operator and value
+- **WHEN** a rule has only `ContentMatchCondition`s and a notification satisfies the field/operator/value combination
+- **THEN** the rule matches
 
-#### Scenario: All existing matching operators keep working
-- **WHEN** a `ContentMatchCondition` uses any pre-existing `MatchingOperator` (e.g. `CONTAINS`, `EQUALS`, `STARTS_WITH`)
-- **THEN** it evaluates using that operator's unchanged semantics
+#### Scenario: Every matching operator evaluates
+- **WHEN** a `ContentMatchCondition` uses any `MatchingOperator` (e.g. `CONTAINS`, `EQUALS`, `STARTS_WITH`)
+- **THEN** it evaluates using that operator's semantics
 
 ### Requirement: Content-match text semantics
 `ContentMatchCondition` SHALL carry `ignoreCase: Boolean` (default `true`). It applies to every operator, including `REGEX_MATCH` (compiled with `IGNORE_CASE`). Before comparing, the notification text and every non-regex condition value SHALL be normalized: Unicode NFC, and NBSP (U+00A0) / narrow NBSP (U+202F) folded to a plain space; the condition value SHALL also be trimmed at match time (storage keeps what the user typed, and the editor trims on confirm). A `REGEX_MATCH` pattern is never rewritten or trimmed, but the text it runs against is normalized.
@@ -117,7 +117,7 @@ A rule's conditions combine according to its `conditionLogic` field: `ALL` (AND 
 - **THEN** the condition matches
 
 ### Requirement: Negated content conditions
-`ContentMatchCondition` SHALL carry `negate: Boolean` (default `false`) that inverts the operator's result; there is no `NOT_CONTAINS` operator. A missing title/content is treated as empty text, so a negated condition on a notification without that field matches (e.g. "content does not contain X" matches a title-only notification). A stored or imported legacy `not_contains` operator SHALL load as `CONTAINS` with `negate = true`. The editor exposes negation as part of the operator list: a grouped menu (Text: contains the word, contains, starts with, ends with, equals; Exclude: the "does not ..." twin of each; Advanced: matches / does not match regex) whose entries set `operator` and `negate` together, with no separate invert switch for content conditions; the condition summary uses the inverted phrasing ("does not contain"). New content conditions default to "contains the word" on Title or content; a rule created from a notification keeps its prefilled `contains` (on the title, or on title-or-content when the value is a body line). The "Look in" field picker is ordered Title or content, Title, Content, App name, Package name (advanced).
+`ContentMatchCondition` SHALL carry `negate: Boolean` (default `false`) that inverts the operator's result; there is no `NOT_CONTAINS` operator. A missing title/content is treated as empty text, so a negated condition on a notification without that field matches (e.g. "content does not contain X" matches a title-only notification). The editor exposes negation as part of the operator list: a grouped menu (Text: contains the word, contains, starts with, ends with, equals; Exclude: the "does not ..." twin of each; Advanced: matches / does not match regex) whose entries set `operator` and `negate` together, with no separate invert switch for content conditions; the condition summary uses the inverted phrasing ("does not contain"). New content conditions default to "contains the word" on Title or content; a rule created from a notification keeps its prefilled `contains` (on the title, or on title-or-content when the value is a body line). The "Look in" field picker is ordered Title or content, Title, Content, App name, Package name (advanced).
 
 #### Scenario: Negated contains
 - **WHEN** a `CONTAINS "urgent"` condition with `negate = true` meets the content `Weekly digest: 3 new items`
@@ -128,7 +128,7 @@ A rule's conditions combine according to its `conditionLogic` field: `ALL` (AND 
 - **THEN** it matches
 
 ### Requirement: Title-or-content matching field
-`MatchingCondition.TITLE_OR_CONTENT` (wire `title_or_content`) SHALL be satisfied when the operator holds for the notification title OR for its content, each evaluated separately; `negate` applies to the combined result ("neither title nor content"). It replaces `RAW_CONTENT`, which still loads from storage and imports as `TITLE_OR_CONTENT`. `Notification.rawContent` remains available to webhooks and search but is no longer a condition field.
+`MatchingCondition.TITLE_OR_CONTENT` (wire `title_or_content`) SHALL be satisfied when the operator holds for the notification title OR for its content, each evaluated separately; `negate` applies to the combined result ("neither title nor content"). `Notification.rawContent` remains available to webhooks and search but is no longer a condition field.
 
 #### Scenario: Either field satisfies the condition
 - **WHEN** a `TITLE_OR_CONTENT` `CONTAINS "delivered"` condition meets title `Amazon` and content `Your package was delivered`, or title `Package delivered` and content `Left at the door`
@@ -179,7 +179,7 @@ Every user-supplied regular expression (`REGEX_MATCH` conditions and `RegexPatte
 
 ### Requirement: Any-of values
 
-`ContentMatchCondition` SHALL carry `values: List<String>` (non-empty; blank entries are not allowed) instead of a single value. The condition is satisfied when ANY value satisfies the operator; with `negate` it is satisfied only when NONE does. This applies to every operator, including `REGEX_MATCH` (any pattern matches) and `CONTAINS_WORD`. A value whose regex cannot be evaluated (too complex, unsupported, invalid) is skipped when another value matches, and otherwise fails the condition closed even when negated. Storage and wire carry a `values` array; a legacy `value` string decodes to a one-element list. Import rejects (typed `BlankConditionValue`) an empty `values` list or any blank entry, and (`InvalidRegex`) any regex entry that does not compile. The editor takes several values as removable input chips below the input (an add button or Enter adds the typed text; a duplicate is ignored, case-insensitively while ignoring case; the "matches when any of these values does" helper shows only with two or more values; the text still being typed counts as one more value on save; at least one is required); the summary reads `contains 'a' or 'b'`, and for a negated list `does not contain any of 'a', 'b'`.
+`ContentMatchCondition` SHALL carry `values: List<String>` (non-empty; blank entries are not allowed) instead of a single value. The condition is satisfied when ANY value satisfies the operator; with `negate` it is satisfied only when NONE does. This applies to every operator, including `REGEX_MATCH` (any pattern matches) and `CONTAINS_WORD`. A value whose regex cannot be evaluated (too complex, unsupported, invalid) is skipped when another value matches, and otherwise fails the condition closed even when negated. Storage and wire carry a `values` array. Import rejects (typed `BlankConditionValue`) an empty `values` list or any blank entry, and (`InvalidRegex`) any regex entry that does not compile. The editor takes several values as removable input chips below the input (an add button or Enter adds the typed text; a duplicate is ignored, case-insensitively while ignoring case; the "matches when any of these values does" helper shows only with two or more values; the text still being typed counts as one more value on save; at least one is required); the summary reads `contains 'a' or 'b'`, and for a negated list `does not contain any of 'a', 'b'`.
 
 #### Scenario: Any of several values
 - **WHEN** a `contains` condition has values `delivered`, `shipped`, `out for delivery` and the text is "Your parcel is out for delivery"
@@ -188,10 +188,6 @@ Every user-supplied regular expression (`REGEX_MATCH` conditions and `RegexPatte
 #### Scenario: Negated any-of
 - **WHEN** a negated `contains` condition has values `newsletter`, `digest` and the text is "Weekly digest"
 - **THEN** it does not match
-
-#### Scenario: Legacy single value
-- **WHEN** a stored or imported condition has `"value": "otp"`
-- **THEN** it loads with `values` = `["otp"]`
 
 ### Requirement: Condition sheet shows a live match check
 When the rule editor has a sample notification, the condition sheet SHALL show, under the value input (or under the family fields for the others), one line with an icon and text (never colour alone) saying whether the condition as currently filled in matches that notification, recomputed on every change. It SHALL run only the condition being edited through the engine (`RuleEngine.matchesCondition`): content conditions on the notification text; extracted-value conditions after extracting the referenced field from the sample (a failed extraction reads as not matching); day-of-week and time-range conditions against the sample's capture time, worded "Matches when this notification arrived". It SHALL be hidden without a sample and while the condition is incomplete or invalid (no value, invalid regex, no day selected, unparseable operand). The four condition-type chips SHALL lay out as a 2x2 grid, and the disabled "Extracted value" chip SHALL be explained by a caption ("add an Extract data field first").

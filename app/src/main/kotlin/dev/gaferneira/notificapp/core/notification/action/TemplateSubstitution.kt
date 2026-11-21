@@ -35,8 +35,7 @@ internal fun builtinTokenValues(notification: Notification): Map<String, String>
  * Resolves a single `{{token}}` match (the captured group, without braces) to its raw string
  * value: a [builtins] hit, or - for a `field.<fieldId>`-prefixed token - the matching entry in
  * [extractedFields]. An unknown token resolves to an empty string rather than failing the whole
- * template - see design.md's "strict at authoring, lenient at runtime" note on the webhook
- * TEMPLATE mode, which applies equally here.
+ * template (strict at authoring, lenient at runtime, as in the webhook TEMPLATE mode).
  */
 internal fun resolveTemplateToken(token: String, builtins: Map<String, String>, extractedFields: ExtractedFields): String = builtins[token]
     ?: token.takeIf { it.startsWith(WEBHOOK_FIELD_ID_PREFIX) }

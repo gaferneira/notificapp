@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test
 import androidx.work.ListenableWorker.Result as WorkResult
 
 /**
- * Unit tests for [WebhookDeliveryWorker] per design.md's Testing Strategy, built via
+ * Unit tests for [WebhookDeliveryWorker] built via
  * `work-testing`'s [TestListenableWorkerBuilder] with a [WorkerFactory] that hands back this
  * worker's mocked collaborators directly (the production `@HiltWorker` constructor isn't a plain
  * `(Context, WorkerParameters)` 2-arg constructor, so `DefaultWorkerFactory`'s reflection-based

@@ -35,14 +35,15 @@ Extraction is one action among many in the rules engine — but it is the **diff
 
 Areas already built and in the app, one line each. **For the full functional detail of what each does, see [`capabilities.md`](capabilities.md)** — that is the present-tense record of the app's behavior and the doc kept in sync with the code. This roadmap stays forward-looking; it does not duplicate feature detail here (that duplication had already drifted out of sync).
 
-- **Foundation** — MVI + feature-first architecture, Hilt DI, Room (13 entities, incl. FTS4 search tables), Navigation3; onboarding, app selection, notification capture (dedupe + normalization), inbox, notification detail, rules list, multi-step rule editor, settings
+- **Foundation** — MVI + feature-first architecture, Hilt DI, Room (14 entities, incl. FTS4 search tables; SQLCipher-encrypted), Navigation3; onboarding, app selection, notification capture (dedupe + normalization), inbox, notification detail, rules list, multi-step rule editor, settings
 - **Rule engine** — condition matching (6 operators, invertible, plus conditions on extracted values) + field extraction (12 methods), pure-Kotlin `RuleMatcher`/`FieldExtractor`
 - **Action system** — dismiss, snooze (duration / scheduled / throttle), alarm (with full-screen UI + built-in snooze), flash alert, per-action cooldowns, extract-data; per-action outcomes (`SUCCESS`/`FAILED`/`SKIPPED`/`SUPPRESSED`) surfaced in detail
 - **Rule trust & sharing** — backtest against history, dry-run mode, versioned JSON import/export (`RuleJsonCodec`, golden-file-pinned), improved conditionals (day-of-week, time-range, include/exclude app scope)
 - **Starter templates & data browser** — curated starter rules; Data tab is an Insights dashboard (overview tiles, activity chart, extracted totals, top/quiet rules, action outcomes, webhook health, top apps) that drills down to the Extracted data browser (browse/filter/search, swipe delete with undo), CSV/JSON export, single + bulk delete, retention sweep + settings, storage usage view
 - **Webhooks** — webhook library (methods, headers, auth, query params, test payload), `SEND_WEBHOOK` action (fields + template payload modes), WorkManager delivery with retry/backoff + local queue + per-webhook status
 - **Repo, trust & privacy** — README + `CONTRIBUTING`/issue+PR templates/`CODE_OF_CONDUCT`/`SECURITY`, CI (Spotless + Detekt + tests + debug build), GPL-3.0 license, `PRIVACY.md`
-- **Tech-debt hardening** — see the Detekt/architecture baseline policies in `CLAUDE.md` and git history for the TD-1..16 record
+- **Release hardening** — R8 code and resource shrinking on release builds, a local crash report the user can share from Settings > About (never sent automatically), and the v1 freeze of the database schema, rule export format and backup format (fixtures pinned in tests)
+- **Tech-debt hardening** — see the Detekt/architecture baseline policies in `CLAUDE.md`
 
 ---
 
@@ -102,13 +103,22 @@ Additive and migration-safe by design (new action types use schemaless config; n
 - [ ] **Webhook delivery history** — a delivery log table to enable success-rate stats (Insights webhook health only shows last status, last delivery and pending retries today)
 - [ ] **Inline error on Insights period switch** — show the error inline (keeping the previous data) instead of a full-screen error
 - **Daily/weekly digest notification** — "This week: 23 transactions, €412 total", computed locally from extracted values
-- **Per-rule health stats** — the Rule Details screen now shows a Statistics card (7/30-day, total, last triggered, test vs live); the "matched 0 times in 30 days" indicator is partially done (shown as Quiet rules on Insights, not yet in the Rules list); a dead rule silently not firing violates "never fail silently", and the `RuleExecution` data already exists
+- **Per-rule health stats** — the Rule Details screen shows a Statistics card (7/30-day, total, last triggered, test vs live); the "matched 0 times in 30 days" indicator is partially done (shown as Quiet rules on Insights, not yet in the Rules list); a dead rule silently not firing violates "never fail silently", and the `RuleExecution` data already exists
 - **Bulk re-extraction** — "Re-extract past notifications" from Rule Details: after fixing a rule's extraction, re-run only its extraction over stored history (backtest-style preview of old → new values, then a transactional apply), replacing extracted values while preserving execution history/outcomes and never re-running actions; redacted notifications are skipped and reported. v1 ships the single-notification version in Notification Detail
 
 ### Backup & data model
 
 - **Local backup/restore** — shipped as a password-encrypted `.notificapp-backup` file (rules, webhooks, settings, apps, optional history; see `docs/specs/backup/spec.md`). Stays local-first; keep the container and archive format stable from the first release. Follow-ups: scheduled backup to a persisted folder, merge restore.
 - **Optional `value_currency` column** — only if cross-currency grouping is ever built; additive nullable column, back-fillable from `value_text`.
+
+### UX follow-ups
+
+Open items from the retired screen-by-screen UX audit, each re-verified against the code.
+
+- [ ] **App icons (shared `AppIcon`, Inbox)** — `core/ui/components/AppIcon.kt` and the Inbox card decode `PackageManager.getApplicationIcon` synchronously inside `remember` (jank on fast scroll); move them to the Coil `AppIconData` fetcher that App Selection and Notification Detail already use
+- [ ] **Inbox** — the search field is always visible (~72dp of viewport); collapse it into the app bar
+- [ ] **Rules** — the `RulesScreen` loading/error previews use `MaterialTheme` instead of `NotificappTheme`
+- [ ] **Notification Detail** — no instrumented UI tests yet (only `HomeScreenContentTest` exists under `androidTest/features`)
 
 ### Community Rules Gallery
 

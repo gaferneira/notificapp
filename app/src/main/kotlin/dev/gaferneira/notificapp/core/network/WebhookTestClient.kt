@@ -35,12 +35,11 @@ private class WebhookUrlException(cause: Throwable) : Exception(cause)
 
 /**
  * Sends a one-shot test payload to a user-configured [Webhook] URL. This is the app's first
- * network egress (ADR 012, design.md).
+ * network egress (ADR 012).
  *
  * Deliberately catches ALL relevant exceptions locally and NEVER throws or delegates to
  * `Result<T>`/`Failure.analyzeCause` - it always returns a [WebhookTestResult] directly, so the
- * `Failure` hierarchy is never involved in this flow. See design.md's "Send Test Payload" data
- * flow section for the full rationale.
+ * `Failure` hierarchy is never involved in this flow.
  */
 internal class WebhookTestClient @Inject constructor(
     private val client: OkHttpClient,
@@ -61,7 +60,7 @@ internal class WebhookTestClient @Inject constructor(
                 }
                 // Read the body once as a string; never trust Content-Length/contentLength(),
                 // since a chunked response (contentLength() == -1) would otherwise bypass this
-                // check - see design.md.
+                // check.
                 val body = response.body?.string()
                 if (body.isNullOrBlank()) {
                     WebhookTestResult.Success(response.code)
@@ -74,13 +73,13 @@ internal class WebhookTestClient @Inject constructor(
         } catch (e: WebhookUrlException) {
             // Request.Builder.url() rejected webhook.url - it can be stricter than the
             // java.net.URI check in Webhook.validate(). Never log the raw exception
-            // message/cause - see design.md's no-log guarantee.
+            // message/cause (no-log guarantee).
             Timber.e("Invalid URL for webhook %s", webhook.id)
             WebhookTestResult.InvalidUrl
         } catch (e: IllegalArgumentException) {
             // Disallowed characters (e.g. a stray newline/tab) in a header value, raised by
-            // Headers.Builder.add(). Never log the raw exception message/cause - see design.md's
-            // no-log guarantee.
+            // Headers.Builder.add(). Never log the raw exception message/cause (no-log
+            // guarantee).
             Timber.e("Invalid header value for webhook %s", webhook.id)
             WebhookTestResult.InvalidHeaderValue
         } catch (e: SSLHandshakeException) {
@@ -129,7 +128,7 @@ internal class WebhookTestClient @Inject constructor(
             .build()
     }
 
-    /** Fixed sample payload per design.md - no per-webhook customization in this PR. */
+    /** Fixed sample payload - no per-webhook customization. */
     private fun samplePayload(): String {
         val payload: JsonObject = buildJsonObject {
             put("event", "test")

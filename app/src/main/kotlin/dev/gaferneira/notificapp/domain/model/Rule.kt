@@ -14,7 +14,7 @@ import kotlinx.collections.immutable.persistentListOf
  * `@Immutable` is a promise to the Compose compiler that this type is stable across
  * recompositions (all properties are read-only and never mutate in place) so composables reading
  * a [Rule] can be skipped when it's unchanged, even though its `List` properties are themselves
- * unstable interfaces the compiler can't otherwise prove immutable (see ADR/audit UI-001).
+ * unstable interfaces the compiler can't otherwise prove immutable (UI-001).
  */
 @Immutable
 data class Rule(

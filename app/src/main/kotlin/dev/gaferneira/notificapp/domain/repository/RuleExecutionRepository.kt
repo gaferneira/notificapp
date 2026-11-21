@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
  * A rule execution records when a rule matched a notification, together with
  * the fields extracted from it. This is the sole abstraction consumers should
  * use to reach "extracted data" — no DAO or entity should be referenced
- * outside `core/data` and `core/di` (see Roadmap TD-1).
+ * outside `core/data` and `core/di`.
  */
 interface RuleExecutionRepository {
 

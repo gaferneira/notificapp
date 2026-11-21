@@ -18,16 +18,20 @@ Notificapp needs it for one purpose: reading the text of notifications **from th
 
 ## What we never do
 
-- No data transmission off your device, except to webhook URLs you explicitly configure and trigger
-- No analytics, telemetry, crash reporting, or tracking of any kind
+- No data transmission off your device, except to webhook URLs you explicitly configure (deliveries are sent when a rule with a webhook action fires, or when you tap "Send test payload")
+- No analytics, telemetry, automatic crash reporting, or tracking of any kind (the local crash report below is never sent by the app)
 - No advertising, no third-party SDKs that phone home
 - No accounts, no login, no cloud AI
 
 ## Network access
 
-Starting with this version, Notificapp requests the **INTERNET** permission. This is used for exactly one thing: sending a webhook POST request to a URL *you* configure, and only when you explicitly trigger it — by tapping "Send test payload" in the webhook editor, or, once rule-action wiring ships, when a rule with a webhook action fires. No other network traffic happens: no analytics, no update checks, no background calls.
+Notificapp requests three network-related permissions:
 
-The destination URL, any custom headers, and the authentication method/value are entirely user-configured — Notificapp never sends data to a URL you didn't enter yourself, and there is still no server of ours involved.
+- **INTERNET**: used for exactly one thing, sending webhook requests to a URL *you* configure. A request is sent when a rule with a "Send webhook" action fires, when a queued delivery is retried, or when you tap "Send test payload" in the webhook editor. No other network traffic happens: no analytics, no update checks, no background calls to anything else.
+- **ACCESS_NETWORK_STATE**: lets the app notice when the device's network changes, so a webhook delivery that could not reach its target is retried sooner. It reads connectivity state only and sends nothing.
+- **ACCESS_LOCAL_NETWORK** (Android 17 and later): required by Android to reach hosts on your local network, such as a Home Assistant server at home. The webhook editor asks for it when you test or save a webhook; it is not used for anything else.
+
+The destination URL, any custom headers, and the authentication method/value are entirely user-configured. Notificapp never sends data to a URL you didn't enter yourself, and there is no server of ours involved.
 
 ## Retry queue for webhook deliveries
 
@@ -35,7 +39,14 @@ When a rule with a "Send webhook" action fires, the delivery isn't sent inline �
 
 - **Encrypted at rest.** The queued payload (which can carry extracted notification data) lives in the same SQLCipher-encrypted database as everything else in the app — there is no separate, unencrypted staging file or cache.
 - **Never logged.** The payload body, the destination URL, request headers, and the authentication value are never written to logs, exceptions, or crash output, in the queue or anywhere else in the delivery path. Log lines only ever reference the webhook's internal id, never its contents.
-- **Local only, drained automatically.** A queued row is deleted as soon as delivery succeeds. If it fails, it's retried on-device (WorkManager) up to a fixed schedule; anything still unresolved is retried again the next time you open the app. Nothing about the queue introduces a new network destination — deliveries only ever go to the URL you configured for that webhook.
+- **Local only, drained automatically.** A queued row is deleted as soon as delivery succeeds. If it fails, it's retried on-device (WorkManager). When the target can't be reached from the network you are on (for example a home server while you are away), the delivery is retried every 15 minutes with no limit on the number of attempts, and sooner when your device's network changes. When the server answers with an error, it is retried a limited number of times (after 1, 5 and 30 minutes) and then marked as failed. Requests rejected as misconfigured (for example a wrong URL or credentials) are not retried. Failed rows are tried again the next time you open the app. Nothing about the queue introduces a new network destination — deliveries only ever go to the URL you configured for that webhook.
+
+## Local crash report
+
+If the app crashes, it writes one plain-text report to a file in its private storage (`crash/last_crash_report.txt`, overwritten on each crash). It contains the time, the app version, the Android SDK version, the device manufacturer and model, the thread name and the stack trace. It never contains logs, rules or database contents, although a stack trace's error message could incidentally include text from the failing operation.
+
+- **Stored only on your device.** The app never sends it anywhere, automatically or otherwise.
+- **Shared only if you choose.** After a crash, Settings > About shows a "Last crash report" row with Share (it opens Android's share sheet so you decide where it goes) and Delete.
 
 ## Your controls
 

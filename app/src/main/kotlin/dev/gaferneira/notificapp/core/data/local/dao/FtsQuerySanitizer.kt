@@ -4,8 +4,8 @@ package dev.gaferneira.notificapp.core.data.local.dao
  * Turns free-text user input into a safe SQLite FTS4 MATCH expression (DATA-04). Splits on
  * whitespace, drops FTS4 syntax characters (`"`, `*`, `-`, `(`, `)`) from each token so user input
  * can't be interpreted as query operators, then wraps every token as a quoted prefix match
- * (`"term"*`) joined with implicit AND — the closest FTS4 equivalent of the old `LIKE '%term%'`
- * "contains all these words" behavior. Accent and case folding is left to the index tokenizer
+ * (`"term"*`) joined with implicit AND — the FTS4 equivalent of a `LIKE '%term%'`
+ * "contains all these words" search. Accent and case folding is left to the index tokenizer
  * (`unicode61`, `remove_diacritics=2`), so tokens pass through unchanged.
  */
 internal object FtsQuerySanitizer {

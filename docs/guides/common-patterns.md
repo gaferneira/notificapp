@@ -29,13 +29,13 @@ Step-by-step checklists for recurring implementation tasks. Referenced from `CLA
 4. Persist + share it: add a variant to `ExtractionMethodDto` (`core/rulesharing/dto/FieldDto.kt`, snake_case `@SerialName`) and both `when`s in `RuleWireMapper.kt` (Room storage reuses the same DTO); extend `RuleFieldMapperTest`, the golden fixture and `rule-export-v1.json`, and the table in `docs/rule-format.md`
 5. Add a `MethodType` entry (with EN + ES strings) and state/events in `AddFieldContract`/`AddFieldViewModel`
 6. If users should be able to arrive at the method by tapping a value in the sample, teach `core/extraction/ExtractionProposer` to propose it (add a `Reason`, build candidate methods in `manualProposals`/`smartProposals`; every proposal is auto-verified through `FieldExtractor`, so add a case to `ExtractionProposerTest`), and add it to `MethodType.AUTOMATIC` or `MethodType.MANUAL` so it appears in the grouped dropdown (the `MethodType.of` mapping and `AddFieldViewModel.withMethod` must cover it)
-7. Add a config composable in `features/ruleeditor/ui/fieldconfig/` and one `when` branch in `AddFieldBottomSheet.kt`'s `AddFieldBottomSheetContent` (per TD-13)
+7. Add a config composable in `features/ruleeditor/ui/fieldconfig/` and one `when` branch in `AddFieldBottomSheet.kt`'s `AddFieldBottomSheetContent`
 
 ## Adding a New Action Type
 
 1. Add the type to `ActionType` (domain model); keep config in `RuleAction.config` (`Map<String, String>`) with typed accessor methods. Only `SAVE_DATA` ("Extract data") uses `RuleAction.fields: List<RuleField>` — extraction fields are structured (a sealed `ExtractionMethod`) and don't belong in the string `config` map, so they're a first-class property instead; every other action type leaves `fields` empty.
 2. Implement execution as an `ActionExecutor` (`domain/action/ActionExecutor.kt`) and register it in `core/di/ActionModule.kt` via `@Binds @IntoMap @ActionTypeKey(ActionType.X)` — the `ActionDispatcher` picks it up automatically; no service edits needed
-3. Add a config composable in `features/ruleeditor/ui/actionconfig/` and one `when` branch in `ActionBottomSheet.kt`'s `ActionsContent` (per TD-13 — don't grow the sheet itself, it only dispatches)
+3. Add a config composable in `features/ruleeditor/ui/actionconfig/` and one `when` branch in `ActionBottomSheet.kt`'s `ActionsContent` (don't grow the sheet itself, it only dispatches)
 4. Record execution outcome on the `RuleExecution`
 
 ## Adding a New core/ui Component

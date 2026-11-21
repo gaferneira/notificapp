@@ -44,7 +44,7 @@ class DatabaseMigrationTest {
     fun exportedCurrentSchema_validatesAgainstCurrentMigrations() {
         helper.createDatabase(TEST_DB, AppDatabase.CURRENT_VERSION).close()
 
-        // v1 is the release baseline (pre-launch history was squashed into it, see ADR 015), so there is
+        // v1 is the baseline schema (ADR 015), so there is
         // nothing to replay yet. After the first schema bump, start from 1 and replay every migration.
         helper.runMigrationsAndValidate(TEST_DB, AppDatabase.CURRENT_VERSION, true, *APP_DATABASE_MIGRATIONS).close()
     }

@@ -5,7 +5,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
 /**
- * Unit tests for [shouldResetThrottleWatermark], the pure decision function backing D5's
+ * Unit tests for [shouldResetThrottleWatermark], the pure decision function backing the
  * window-duration-change half (the disable->re-enable half lives in `RuleEditorViewModel.toggled`
  * and is covered by `RuleEditorViewModelTest`). Exercised directly rather than through a
  * Compose/androidTest harness since the repo has no existing Compose-UI-test convention and this

@@ -6,7 +6,6 @@
     <ID>CyclomaticComplexMethod:AddFieldViewModel.kt$AddFieldViewModel$override fun onEvent(event: UiEvent)</ID>
     <ID>CyclomaticComplexMethod:AddFieldViewModel.kt$AddFieldViewModel$private fun initialize(field: RuleField?, notification: Notification?)</ID>
     <ID>CyclomaticComplexMethod:AddFieldViewModel.kt$AddFieldViewModel$private fun saveField()</ID>
-    <ID>CyclomaticComplexMethod:PackageManagerInstalledAppsProvider.kt$PackageManagerInstalledAppsProvider$override suspend fun getMonitorableApps(): List&lt;AppInfo&gt;</ID>
     <ID>CyclomaticComplexMethod:RuleEditorViewModel.kt$RuleEditorViewModel$override fun onEvent(event: UiEvent)</ID>
     <ID>CyclomaticComplexMethod:SnoozeScheduleCalculator.kt$SnoozeScheduleCalculator$fun nextCheckpoint(now: LocalDateTime, schedule: SnoozeSchedule): LocalDateTime?</ID>
     <ID>InstanceOfCheckForException:NotificationDetailViewModel.kt$NotificationDetailViewModel$e is CancellationException</ID>
@@ -15,19 +14,15 @@
     <ID>LongMethod:AddFieldBottomSheet.kt$@Composable private fun PreviewResultCard( result: AddFieldContract.PreviewResult, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:AddFieldBottomSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AddFieldBottomSheetContent( uiState: UiState, onEvent: (UiEvent) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:AddFieldViewModel.kt$AddFieldViewModel$private fun initialize(field: RuleField?, notification: Notification?)</ID>
-    <ID>LongMethod:AppSelectionPicker.kt$@Composable private fun AppListItem( app: AppDisplayInfo, isSelected: Boolean, onToggle: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
-    <ID>LongMethod:AppSelectionPicker.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AppSelectionPicker( selectedApps: ImmutableList&lt;AppInfo&gt;, enabledApps: ImmutableList&lt;AppInfo&gt;, onConfirm: (List&lt;AppInfo&gt;) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>LongMethod:InboxScreen.kt$@Composable private fun NotificationCard( notification: NotificationItem, onClick: () -&gt; Unit, )</ID>
     <ID>LongMethod:InboxScreen.kt$@Composable private fun NotificationColumn( notifications: LazyPagingItems&lt;InboxListItem&gt;, onNotificationClick: (String) -&gt; Unit, )</ID>
     <ID>LongMethod:InboxScreen.kt$@Preview(showBackground = true, name = "Inbox Preview - Direct Items") @Composable fun PreviewInboxScreenDirect()</ID>
-    <ID>LongMethod:PackageManagerInstalledAppsProvider.kt$PackageManagerInstalledAppsProvider$override suspend fun getMonitorableApps(): List&lt;AppInfo&gt;</ID>
     <ID>LongMethod:SettingsScreen.kt$@Composable private fun AboutCard()</ID>
     <ID>LongMethod:SettingsScreen.kt$@Composable private fun MonitoredAppsCard( appsCount: Int, onSelectApps: () -&gt; Unit, )</ID>
     <ID>LongMethod:SnoozeConfig.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun SnoozeDurationSelector( selectedMinutes: Int, onDurationChange: (Int) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:SnoozeScheduleSelectors.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun BatchAtTimeSelector( config: BatchAtTimeConfig, onConfigChange: (BatchAtTimeConfig) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:SnoozeScheduleSelectors.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun DigestScheduleSelector( config: DigestScheduleConfig, onConfigChange: (DigestScheduleConfig) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongParameterList:TestFixtures.kt$( id: String = "test-id", packageName: String = "com.test.app", appName: String = "Test App", title: String? = "Test Title", content: String? = "Test Content", rawContent: String = "Test Title\nTest Content", timestamp: Long = 0L, isProcessed: Boolean = false, appliedRulesCount: Int = 0, sbnKey: String? = null, )</ID>
-    <ID>LoopWithTooManyJumpStatements:PackageManagerInstalledAppsProvider.kt$PackageManagerInstalledAppsProvider$for</ID>
     <ID>MatchingDeclarationName:MainBottomNav.kt$AppDestinations</ID>
     <ID>ReturnCount:NotificappListenerService.kt$NotificappListenerService$override fun onNotificationPosted(sbn: StatusBarNotification?)</ID>
     <ID>ReturnCount:NotificappListenerService.kt$NotificappListenerService$private fun shouldSkipNotification(sbn: StatusBarNotification): Boolean</ID>
@@ -36,7 +31,6 @@
     <ID>SpreadOperator:UiText.kt$UiText$(id = id, *args)</ID>
     <ID>SpreadOperator:UiText.kt$UiText$(id, *args)</ID>
     <ID>SwallowedException:InboxScreen.kt$e: Exception</ID>
-    <ID>SwallowedException:PackageManagerInstalledAppsProvider.kt$PackageManagerInstalledAppsProvider$e: Exception</ID>
     <ID>SwallowedException:RuleMatcher.kt$RuleMatcher$e: Exception</ID>
     <ID>SwallowedException:UserPreferencesLocalDataSource.kt$UserPreferencesLocalDataSource$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AddFieldViewModel.kt$AddFieldViewModel$e: Exception</ID>
@@ -46,7 +40,6 @@
     <ID>TooGenericExceptionCaught:NotificappListenerService.kt$NotificappListenerService$e: Exception</ID>
     <ID>TooGenericExceptionCaught:NotificationDetailViewModel.kt$NotificationDetailViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:NotificationRepositoryImpl.kt$NotificationRepositoryImpl$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:PackageManagerInstalledAppsProvider.kt$PackageManagerInstalledAppsProvider$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ProcessNotificationUseCase.kt$ProcessNotificationUseCase$e: Exception</ID>
     <ID>TooGenericExceptionCaught:Resource.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:RuleExecutionRepositoryImpl.kt$RuleExecutionRepositoryImpl$e: Exception</ID>

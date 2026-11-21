@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.core.notification
 
+import dev.gaferneira.notificapp.BuildConfig
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
@@ -78,6 +79,31 @@ class ProcessNotificationUseCaseTest {
         coVerify(exactly = 0) { notificationRepository.saveNotification(any()) }
         coVerify(exactly = 0) { ruleRepository.getRulesForApp(any()) }
         coVerify(exactly = 0) { ruleExecutionRepository.saveExecution(any(), any(), any()) }
+        coVerify(exactly = 0) { actionDispatcher.executeAll(any(), any()) }
+    }
+
+    @Test
+    fun `blocked package is ignored before dedup, save, or rule evaluation`() = runTest(testDispatcher) {
+        listOf(
+            "com.google.android.cellbroadcastreceiver",
+            "com.android.cellbroadcastreceiver",
+            "com.android.systemui",
+            BuildConfig.APPLICATION_ID,
+        ).forEach { blocked ->
+            // Given: a notification from a blocked package (e.g. selected via an imported rule)
+            val notification = createTestNotification(packageName = blocked)
+
+            // When: both entry points run
+            val captured = useCase.invoke(notification)
+            val evaluated = useCase.evaluateAndPersist(notification)
+
+            // Then: nothing is captured or acted on
+            captured shouldBe Result.success(emptyList())
+            evaluated shouldBe Result.success(emptyList())
+        }
+        coVerify(exactly = 0) { deduplicator.isDuplicate(any()) }
+        coVerify(exactly = 0) { notificationRepository.saveNotification(any()) }
+        coVerify(exactly = 0) { ruleRepository.getRulesForApp(any()) }
         coVerify(exactly = 0) { actionDispatcher.executeAll(any(), any()) }
     }
 

@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Defines the Home launch screen that replaces Inbox as the first bottom-nav destination: it surfaces monitoring health, a path to the first rule, last-7-days activity, and recent rule executions, so the app answers "is this working, what should I do next?" on open — without touching Inbox's own code or reachability.
+Defines the Home launch screen, the first bottom-nav destination: it surfaces monitoring health, a path to the first rule, last-7-days activity, and recent rule executions, so the app answers "is this working, what should I do next?" on open — while Inbox stays reachable as its own screen.
 
 ## Requirements
 
-### Requirement: Home replaces Inbox in the first bottom-nav slot
-`AppDestinations.HOME` SHALL occupy the first bottom-nav slot previously held by `AppDestinations.INBOX`; only Inbox's nav-bar entry point moves. Reached without route arguments, Inbox SHALL behave as before (its saved filters apply); the optional per-visit `initialStatus` and `since` route arguments are used only by the stats tiles.
+### Requirement: Home occupies the first bottom-nav slot
+`AppDestinations.HOME` SHALL occupy the first bottom-nav slot; Inbox is not a bottom-nav destination and is reached from Home and other entry points. Reached without route arguments, Inbox SHALL apply its saved filters; the optional per-visit `initialStatus` and `since` route arguments are used only by the stats tiles.
 
 #### Scenario: App launches to Home
 - GIVEN a user opens the app
@@ -15,9 +15,9 @@ Defines the Home launch screen that replaces Inbox as the first bottom-nav desti
 - THEN Home is shown and Home occupies the first bottom-nav slot
 
 #### Scenario: Inbox remains fully functional when reached
-- GIVEN Inbox is no longer a bottom-nav destination
+- GIVEN Inbox is not a bottom-nav destination
 - WHEN the user navigates to Inbox via any remaining entry point
-- THEN Inbox renders and behaves exactly as before this change
+- THEN Inbox renders its full list, search and filters
 
 ### Requirement: Loading and error states
 Home SHALL show a centered progress indicator (with an accessibility description) until its first data emission, and SHALL render no banner, stats, or activity while loading. IF observing the underlying data fails, Home SHALL show an error message with a "Retry" action instead of content; "Retry" SHALL return Home to the loading state and re-observe the data.
@@ -78,7 +78,7 @@ Home SHALL show a battery-optimization hint card when notification access is on,
 - WHEN Home renders
 - THEN the hint card is not shown
 
-### Requirement: First-run checklist replaces the banner and offers templates
+### Requirement: First-run checklist stands in for the banner and offers templates
 WHEN the user has zero rules, Home SHALL show a "Get started" checklist INSTEAD of the monitoring banner, with three steps: notification access, monitored apps, and first rule. Steps 1 and 2 SHALL be derived from the current monitoring status (no persisted state), show completion, and offer an action (enable access / choose apps) while incomplete. Step 3 SHALL be the current step, SHALL NOT be gated on steps 1-2, and SHALL host curated starter templates from `core/rulesharing/RuleTemplates` (first three), a "See more templates" action, and a "Create from scratch" action. A progress indicator SHALL show completed steps out of 3. First run is defined as zero rules, zero last-7-days stats, and no recent activity; in first run the stats row and recent activity SHALL be hidden.
 
 #### Scenario: Zero-rule user sees the checklist

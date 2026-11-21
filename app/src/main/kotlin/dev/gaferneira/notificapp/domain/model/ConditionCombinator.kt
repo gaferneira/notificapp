@@ -12,7 +12,7 @@ enum class ConditionCombinator {
     ;
 
     companion object {
-        /** Maps a stored/wire string to its combinator, defaulting to [ALL] for unknown or legacy values. */
+        /** Maps a stored/wire string to its combinator, defaulting to [ALL] for unknown values. */
         fun fromStorageValue(value: String): ConditionCombinator = runCatching { valueOf(value) }.getOrDefault(ALL)
     }
 }

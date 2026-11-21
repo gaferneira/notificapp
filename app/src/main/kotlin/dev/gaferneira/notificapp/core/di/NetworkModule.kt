@@ -20,7 +20,7 @@ private const val HTTP_LOG_TAG = "OkHttp"
  * Dagger module for the app's network client (webhook test payload + delivery, ADR 012).
  *
  * Release builds add no logging interceptor - request/response headers and bodies must never be
- * dumped, since they can carry [WebhookAuth] secrets (design.md's no-log guarantee). Debug builds
+ * dumped, since they can carry [WebhookAuth] secrets (the webhook no-log guarantee, see ADR 012). Debug builds
  * log full traffic (BODY) to logcat under the [HTTP_LOG_TAG] tag for development, with the
  * `Authorization` and default API-key header values redacted. A user-named API-key header is NOT
  * redacted in debug builds - see the debug-build exception in `docs/specs/webhook-management/spec.md`.

@@ -32,8 +32,7 @@ private const val HTTP_TOO_MANY_REQUESTS = 429
 
 /**
  * Sends a real `SEND_WEBHOOK` delivery [post] to a user-configured [Webhook], classifying the
- * outcome into a [DeliveryResult] for `WebhookDeliveryWorker`'s retry decision (design.md's Data
- * Flow table). Shares the [NetworkModule][dev.gaferneira.notificapp.core.di.NetworkModule]
+ * outcome into a [DeliveryResult] for `WebhookDeliveryWorker`'s retry decision. Shares the [NetworkModule][dev.gaferneira.notificapp.core.di.NetworkModule]
  * `OkHttpClient` with `WebhookTestClient` - distinct because delivery sends a custom [body] and
  * needs 3-way classification, while the test flow sends a fixed sample body.
  *
@@ -42,8 +41,8 @@ private const val HTTP_TOO_MANY_REQUESTS = 429
  * [DeliveryResult.ServerError]. This relies on the injected [OkHttpClient] being built with
  * [ConnectionPhaseListener.FACTORY] (done in `NetworkModule`).
  *
- * Never throws, never logs URL/headers/body/exception message (only `webhook.id`) - see
- * design.md's no-log guarantee.
+ * Never throws, never logs URL/headers/body/exception message (only `webhook.id`): the webhook
+ * no-log guarantee.
  */
 internal class WebhookDeliveryClient @Inject constructor(
     private val client: OkHttpClient,

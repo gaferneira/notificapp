@@ -75,41 +75,63 @@ Notificapp currently uses a **single-module (monolithic) structure** for rapid M
 
 ```
 app/src/main/kotlin/dev/gaferneira/notificapp/
-├── MainActivity.kt
+├── MainActivity.kt, MainViewModel.kt, MyApplication.kt
 ├── core/
-│   ├── common/                # Shared types (Failure.kt)
+│   ├── backup/                # Encrypted backup container (BackupCrypto, BackupFileStore, BackupFailure)
+│   ├── common/                # Shared types (Failure, BlockedPackages, ContentHasher, DebugNotificationSources)
+│   ├── crash/                 # Local crash report (CrashReportHandler, CrashReportFormatter, FileCrashReportStore)
 │   ├── data/                  # Data layer (persistence, Room, DataStore)
-│   │   ├── local/             # AppDatabase, converters, DAOs, entities, mappers
+│   │   ├── backup/            # BackupArchive (what a backup contains)
+│   │   ├── export/            # CSV/JSON serializers for the data export
+│   │   ├── local/             # AppDatabase, converters, DAOs, entities, mappers, migration/, security/
+│   │   │                      # (KeyStore-backed SQLCipher passphrase)
 │   │   ├── preferences/       # DataStore-backed user preferences
-│   │   └── repository/        # Repository implementations (NotificationRepositoryImpl, 
-│   │                          # RuleRepositoryImpl, SelectedAppRepositoryImpl, 
-│   │                          # UserPreferencesRepositoryImpl)
+│   │   └── repository/        # Repository implementations (one *Impl per domain/repository interface,
+│   │                          # plus InstalledAppsRepositoryImpl, RuleTemplateRepositoryImpl)
 │   ├── di/                    # Dependency injection modules (Hilt)
 │   ├── extraction/            # Core extraction engine (pure Kotlin, no Android deps)
 │   │   ├── RuleEngine         # Pure evaluate(notification, rules) -> List<RuleMatch>; no I/O
 │   │   ├── RuleMatcher        # Pattern matching logic (pure Kotlin)
-│   │   └── FieldExtractor     # Field extraction with patterns (pure Kotlin)
+│   │   ├── FieldExtractor     # Field extraction with patterns (pure Kotlin)
+│   │   └── UserRegex, Smart*Detector, FieldSuggester, ExtractionPreviewer, ...
+│   ├── network/               # Webhook HTTP clients (WebhookDeliveryClient, WebhookTestClient), LocalNetworkAccess impl
+│   ├── notification/          # NotificationNormalizer, NotificationDeduplicator, ProcessNotificationUseCase,
+│   │   │                      # retention/clear use cases, RecurringNotificationSuggester
+│   │   └── action/            # ActionDispatcher, ActionPlan, per-type ActionExecutors, webhook delivery workers, alarm/
+│   ├── rulesharing/           # Rule import/export (RuleJsonCodec, DTOs, RuleTemplates); pure Kotlin
 │   └── ui/                    # Shared UI layer
+│       ├── components/        # Shared visual primitives (cards, badges, pills, charts)
 │       ├── mvi/               # Base MVI classes (MviViewModel, CollectOneOffEffects)
 │       ├── navigation/        # Navigation (Screen, Routes, Navigator, NavigationHandler)
-│       ├── theme/             # Material 3 theme
-│       └── utils/             # UI utilities
+│       ├── mapping/, text/    # Shared UI mappings and display text
+│       ├── theme/             # Material 3 theme, tokens, component styles
+│       └── locale/, coil/, messaging/, utils/
 ├── domain/
-│   ├── model/                 # Domain models (Notification, Rule, RuleExecution, AppInfo, 
-│   │                          # SelectedApp, preferences, etc.)
-│   └── repository/            # Repository interfaces (NotificationRepository, 
-│                              # RuleRepository, SelectedAppRepository, 
-│                              # UserPreferencesRepository)
+│   ├── action/                # ActionExecutor, WebhookRetryScheduler
+│   ├── model/                 # Domain models (Notification, Rule, RuleAction, RuleExecution, ActionOutcome,
+│   │                          # Webhook, Insights, preferences, etc.)
+│   ├── network/               # LocalNetworkAccess
+│   └── repository/            # Repository interfaces: Backup, DataBrowser, Insights, InstalledApps,
+│                              # Notification, RuleExecution, Rule, RuleTemplate, SelectedApp, StorageStats,
+│                              # SuggestionDismissal, UserPreferences, WebhookDelivery, Webhook
 ├── features/                  # Feature screens (one package per screen/feature)
+│   ├── alarm/                 # Full-screen alarm UI
 │   ├── appselection/          # App selection screen
+│   ├── backup/                # Backup & restore screen
+│   ├── databrowser/           # Extracted data browser and export
+│   ├── home/                  # Home dashboard
 │   ├── inbox/                 # Inbox screen - list of notifications
-│   ├── notification/          # Notification system integration (NotificappListenerService,
-│   │                          # RawNotificationReader - the Android-facing boundary)
+│   ├── insights/              # Insights dashboard (Data tab)
+│   ├── notification/          # NotificappListenerService, RawNotificationReader, MonitoringTileService
+│   │                          # (the Android-facing boundary)
 │   ├── notificationdetail/    # Notification detail screen
 │   ├── onboarding/            # Onboarding screen
+│   ├── ruledetails/           # Rule details and statistics
 │   ├── ruleeditor/            # Rule editor screen with UI components
 │   ├── rules/                 # Rules management screen
-│   └── settings/              # Settings screen
+│   ├── ruletemplates/         # Starter rule templates
+│   ├── settings/              # Settings screen
+│   └── webhook/               # Webhook library and editor
 └── util/                      # Miscellaneous utilities
 ```
 
@@ -205,8 +227,8 @@ flowchart LR
 4. **Deduplicate**: `NotificationDeduplicator` checks for duplicates (same content within time window)
 5. **Persist**: `NotificationRepository` saves new notification to database
 6. **Match & Extract**: `RuleEngine.evaluate(notification, rules)` (rules loaded via `RuleRepository`) returns pure `RuleMatch` results — `RuleMatcher` checks conditions, `FieldExtractor` extracts fields; no I/O in this step
-7. **Execute Actions**: `ActionDispatcher` runs each matched rule's actions through the `ActionExecutor` registered for its `ActionType` (Hilt multibindings), recording a per-action `ActionOutcome` (`SUCCESS`/`FAILED`/`SKIPPED`). Dismiss/snooze reach the live listener via the narrow `SystemNotificationController` interface
-8. **Save**: `ProcessNotificationUseCase` saves `RuleExecution` (with a per-action `ActionResult` snapshot: id, type, outcome and an optional stable `reason` code such as `superseded_by_dismiss`, stored as the tolerantly decoded `action_results` JSON column per ADR 015) and `ExtractedFieldValue` rows via `RuleExecutionRepository`, transactionally
+7. **Execute Actions**: `ActionDispatcher` runs each matched rule's actions through the `ActionExecutor` registered for its `ActionType` (Hilt multibindings), recording a per-action `ActionOutcome` (`SUCCESS`/`FAILED`/`SKIPPED`/`SUPPRESSED`). Execution is two-phase, planned by the pure `ActionPlan`: phase one runs every rule's enabled non-terminal actions, phase two runs at most one terminal action (dismiss or snooze; the first dismiss in match order wins, else the first snooze), and every other enabled terminal action is recorded as `SUPPRESSED` without executing. Dismiss/snooze reach the live listener via the narrow `SystemNotificationController` interface
+8. **Save**: `ProcessNotificationUseCase` saves `RuleExecution` (with a per-action `ActionResult` snapshot: id, type, outcome and an optional stable `reason` code such as `superseded_by_dismiss` or `superseded_by_snooze`, stored as the tolerantly decoded `action_results` JSON column per ADR 015) and `ExtractedFieldValue` rows via `RuleExecutionRepository`, transactionally
 9. **Display**: UI screens query repositories to show notifications, rules, and execution results (including per-action outcome glyphs in Notification Detail)
 
 ### Design Rationale
@@ -247,7 +269,7 @@ flowchart LR
 
 ### Data Layer
 
-- **Room**: Local database for notifications and events
+- **Room** + **SQLCipher**: Local, always-encrypted database for notifications, rules and executions
 - **Kotlin Serialization**: JSON for rule definitions and export
 
 ### Asynchronous Programming
@@ -262,8 +284,9 @@ flowchart LR
 - **Kotest**: Assertions and matchers
 - **MockK**: Mocking framework
 - **Turbine**: Flow testing
+- **Robolectric**: Android-framework tests on the JVM (JUnit 4 runner via the Vintage engine), used for WorkManager, alarm and `PackageManager`-backed code
 
-*Note: 722 unit tests (76 files) run against these frameworks, covering the extraction engine, `ProcessNotificationUseCase`, action executors, webhook delivery, CSV/JSON export, repositories, mappers, and ~18 ViewModels (one per feature screen); remaining gaps are mostly instrumented/UI tests.*
+*Note: 2,300+ unit tests (150+ test files) run against these frameworks, covering the extraction engine, `ProcessNotificationUseCase`, action executors, webhook delivery, backup/restore, CSV/JSON export, repositories, mappers, and the ViewModels of the feature screens; remaining gaps are mostly instrumented/UI tests.*
 
 ### Other
 
@@ -283,8 +306,8 @@ flowchart LR
 
 **Components:**
 
-- Composable functions organized by feature (AppSelectionScreen, InboxScreen, RuleEditorScreen, RulesScreen, NotificationDetailScreen, OnboardingScreen, SettingsScreen)
-- ViewModels (AppSelectionViewModel, InboxViewModel, RuleEditorViewModel, RulesViewModel, NotificationDetailViewModel, OnboardingViewModel, SettingsViewModel)
+- Composable functions organized by feature, one package per screen under `features/` (appselection, backup, databrowser, home, inbox, insights, notificationdetail, onboarding, ruledetails, ruleeditor, rules, ruletemplates, settings, webhook, alarm)
+- A ViewModel per screen (e.g. `InboxViewModel`, `RuleEditorViewModel`, `SettingsViewModel`, `InsightsViewModel`)
 - UI state classes and contracts (UiState, UiEvent, UiEffect per screen)
 - Base MVI classes in `core/ui/mvi` (MviViewModel, CollectOneOffEffects)
 - Navigation infrastructure in `core/ui/navigation` (Screen, Routes, Navigator, NavigationHandler)
@@ -319,36 +342,44 @@ data class Notification(
     val isProcessed: Boolean = false,
     val appliedRulesCount: Int = 0,
     val sbnKey: String? = null,
+    val utcOffsetMinutes: Int, // device zone offset at capture time, for local-time conditions and insights
 )
 
-// User-defined extraction rule
-@Serializable
+// User-defined rule (the wire format for import/export is separate: core/rulesharing/dto)
+@Immutable
 data class Rule(
     val id: String,
     val name: String,
     val description: String?,
     val category: String? = null,
     val isActive: Boolean = true,
-    val targetApps: List<AppInfo>? = null, // null = applies to all apps
-    val conditions: List<RuleCondition> = emptyList(),
-    val fields: List<RuleField> = emptyList(),
-    val actions: List<RuleAction> = emptyList(),
+    val isDryRun: Boolean = false, // matches are logged but no actions execute
+    val deleteRawContentAfterExtraction: Boolean = false, // scrub the notification's free text after extraction
+    val targetApps: ImmutableList<AppInfo>? = null, // null = applies to all apps
+    val isIncludeMode: Boolean = true, // true: targetApps is an include-list; false: an exclude-list
+    val conditionLogic: ConditionCombinator = ConditionCombinator.ALL, // ALL = AND, ANY = OR
+    val conditions: ImmutableList<RuleCondition> = persistentListOf(),
+    val actions: ImmutableList<RuleAction> = persistentListOf(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 )
+// Extraction fields are not on Rule: they live on the SAVE_DATA RuleAction (RuleAction.fields);
+// read them with Rule.saveDataFields().
 
 // One record per rule match against a notification
 data class RuleExecution(
     val id: String,
     val notificationId: String?, // null once retention removed the notification (the execution is kept)
     val ruleId: String?, // null once the rule was deleted (history is kept)
-    val packageName: String, // snapshots of the source app / capture time, so history never needs the notification row
-    val appName: String,
-    val notificationTimestamp: Long,
-    val notificationUtcOffsetMinutes: Int,
+    val ruleName: String, // snapshot of the rule's name at execution time
+    val packageName: String = "", // snapshots of the source app / capture time, so history never needs the notification row
+    val appName: String = "",
+    val notificationTimestamp: Long = 0L,
+    val notificationUtcOffsetMinutes: Int = 0,
     // Snapshot of each enabled action at execution time; stored as the `action_results` JSON column
     val actionResults: List<ActionResult> = emptyList(), // ActionResult(actionId, type, outcome?, reason?)
     val extractedValues: List<ExtractedFieldValue> = emptyList(), // loaded from extracted_field_values (Room @Relation)
+    val wasDryRun: Boolean = false, // snapshot of the rule's dry-run flag at match time
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -384,8 +415,8 @@ data class ExtractedFieldValue(
 
 **Components:**
 
-- Repositories (NotificationRepository, RuleRepository, SelectedAppRepository, UserPreferencesRepository, WebhookRepository, DataBrowserRepository, RuleExecutionRepository — the last one wraps `RuleExecutionDao`/`ExtractedFieldValueDao`/`NotificationDao` writes in a single transaction)
-- Room database with 13 entities (NotificationEntity, RuleEntity, RuleConditionEntity, RuleFieldEntity, RuleActionEntity, RuleTargetAppEntity, RuleExecutionEntity, ExtractedFieldValueEntity, SelectedAppEntity, WebhookEntity, WebhookDeliveryEntity, plus NotificationFtsEntity and ExtractedFieldValueFtsEntity backing full-text search)
+- Repository implementations, one per interface in `domain/repository` (Notification, Rule, RuleExecution, SelectedApp, UserPreferences, Webhook, WebhookDelivery, DataBrowser, Insights, InstalledApps, RuleTemplate, StorageStats, SuggestionDismissal, Backup). `RuleExecutionRepository` wraps `RuleExecutionDao`/`ExtractedFieldValueDao`/`NotificationDao` writes in a single transaction
+- Room database with 14 entities (NotificationEntity, RuleEntity, RuleConditionEntity, RuleFieldEntity, RuleActionEntity, RuleTargetAppEntity, RuleExecutionEntity, ExtractedFieldValueEntity, SelectedAppEntity, WebhookEntity, WebhookDeliveryEntity, SuggestionDismissalEntity, plus NotificationFtsEntity and ExtractedFieldValueFtsEntity backing full-text search). The database is always SQLCipher-encrypted: the passphrase is generated once and stored encrypted by an Android KeyStore AES-GCM key (`core/data/local/security`)
 - DAOs for each entity
 - Mappers from entities to domain models
 - DataStore for user preferences (notification access settings, selected apps)
@@ -398,7 +429,7 @@ data class ExtractedFieldValue(
 - Provide reactive streams (Flow)
 - **History outlives rules**: `rule_executions.rule_id` and `extracted_field_values.rule_field_id` are nullable with `ON DELETE SET NULL`; `rule_executions.notification_id` is likewise nullable `ON DELETE SET NULL`, so retention removes only the raw notification and captured data stays until the user deletes it (explicit deletes remove executions in code, in one transaction). Each row snapshots what the UI needs (`rule_executions.rule_name`, `package_name`, `app_name`, `notification_timestamp`, `notification_utc_offset_minutes`, `extracted_field_values.field_name` / `field_type`), so queries that read history never need the notification row (title/content previews `LEFT JOIN notifications`) and `LEFT JOIN rules` / `rule_fields` and `COALESCE` to the snapshot (live name wins while the rule/field exists), and field-type filters read the snapshot `field_type`. Per-rule queries (stats, quiet rules) stay on the plain `rule_id`. UI must treat a null `ruleId` as "deleted": show the snapshot name, no navigation to the rule.
 
-**Schema evolution:** the Room schema is frozen at the first public release; later changes must be additive, migrated (`@AutoMigration` or a tested `Migration`), and never use `OnConflictStrategy.REPLACE` on tables with cascade children. See [ADR 015](adr/015-database-evolution-policy.md).
+**Schema evolution:** the Room schema (version 1, `app/schemas/**/1.json`) is the baseline; later changes must be additive, migrated (`@AutoMigration` or a tested `Migration`), and never use `OnConflictStrategy.REPLACE` on tables with cascade children. See [ADR 015](adr/015-database-evolution-policy.md).
 
 ### 4. Extraction Layer (`core/extraction`)
 
@@ -425,7 +456,7 @@ data class ExtractedFieldValue(
 
 - Rule loading (via `RuleRepository`) and persistence (via `RuleExecutionRepository`) live in `core/notification/ProcessNotificationUseCase`, not in `core/extraction` — this keeps `core/extraction → domain` as the only dependency direction
 - `RuleMatch` (`domain/model/RuleMatch.kt`) is the pure evaluation result returned by `RuleEngine`, before it is converted into a persisted `RuleExecution`
-- **Notification normalization** (`NotificationNormalizer`) lives in `core/notification/`, not extraction — it's pure Kotlin (takes `RawNotificationData`, no Android imports; TD-14). Only the thin `RawNotificationReader` extension functions in `features/notification/` touch `StatusBarNotification`/`PackageManager`. `NotificationDeduplicator` is also pure Kotlin and lives in `core/notification/` with `ProcessNotificationUseCase`
+- **Notification normalization** (`NotificationNormalizer`) lives in `core/notification/`, not extraction — it's pure Kotlin (takes `RawNotificationData`, no Android imports). Only the thin `RawNotificationReader` extension functions in `features/notification/` touch `StatusBarNotification`/`PackageManager`. `NotificationDeduplicator` is also pure Kotlin and lives in `core/notification/` with `ProcessNotificationUseCase`
 
 ## Coding Standards
 
@@ -488,9 +519,8 @@ data class ExtractedFieldValue(
 
 **Current Status:**
 
-- 229 passing tests in `app/src/test`: `RuleMatcherTest` (all operators), `FieldExtractorTest` (all extraction methods), `RealNotificationExtractionTest` (realistic notifications through the normalizer), `RuleEngineTest`, `ProcessNotificationUseCaseTest`, `ActionDispatcherTest`, per-executor tests, `NotificationNormalizerTest`, `RuleJsonCodecTest`/`RuleJsonCodecGoldenFileTest`, and four ViewModel test suites, with shared fixtures in `testutil/TestFixtures.kt`
-- `useJUnitPlatform()` wired in `app/build.gradle.kts`; `./gradlew test` is a real, meaningful gate
-- ViewModel and repository tests are still pending
+- 2,300+ unit tests across 150+ test files in `app/src/test`, covering every area in the Testing note above: `RuleMatcherTest` (all operators), `FieldExtractorTest` (all extraction methods), `RealNotificationExtractionTest`, `RuleEngineTest`, `ProcessNotificationUseCaseTest`, `ActionDispatcherTest`/`ActionPlan` tests, per-executor tests, `NotificationNormalizerTest`, `RuleJsonCodecTest`/`RuleJsonCodecGoldenFileTest`, `FrozenBackupRestoreTest`, repository and ViewModel suites for the feature screens, with shared fixtures in `testutil/TestFixtures.kt` and fakes in `testutil/fakes/`
+- `useJUnitPlatform()` wired in `app/build.gradle.kts`; `./gradlew test` is a real, meaningful gate. Instrumented tests (such as `DatabaseMigrationTest`) live in `app/src/androidTest` and need a device
 
 ### Dependency Injection
 
@@ -603,8 +633,8 @@ class MyViewModel @Inject constructor(
 
 ### Data Protection
 
-- Database can be encrypted if needed (SQLCipher)
-- No analytics or telemetry without explicit opt-in
+- The database is always encrypted (SQLCipher, KeyStore-backed passphrase)
+- No analytics or telemetry; the local crash report is never sent automatically and is shared only if the user taps Share
 - Clear data export for user portability
 
 ### Permissions
@@ -643,7 +673,7 @@ class MyViewModel @Inject constructor(
 
 ## Architecture References
 
-Key architectural decisions are documented as Architecture Decision Records. The canonical, always-current index — with statuses and conventions for adding new ones — lives at **[`docs/adr/README.md`](adr/README.md)**. Decisions referenced throughout this document (ADR 001–012) are all listed there.
+Key architectural decisions are documented as Architecture Decision Records. The canonical, always-current index — with statuses and conventions for adding new ones — lives at **[`docs/adr/README.md`](adr/README.md)**. Decisions referenced throughout this document (ADR 001–016) are all listed there.
 
 ## Resources
 

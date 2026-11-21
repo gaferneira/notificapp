@@ -44,7 +44,7 @@ class DataSummarySettingsTest {
     }
 
     @Test
-    fun `given stored preferences from before the summary existed, when decoded, then the defaults apply`() {
+    fun `given stored preferences without summary settings, when decoded, then the defaults apply`() {
         val json = Json { ignoreUnknownKeys = true }
 
         json.decodeFromString<UserPreferences>("{}").dataSummarySettings shouldBe DataSummarySettings()

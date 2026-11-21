@@ -7,7 +7,7 @@
 - **Architecture**: MVI (Model-View-Intent), feature-first packaging with shared `core/` infrastructure
 - **Language**: Kotlin — **UI**: Jetpack Compose + Material 3 — **DI**: Hilt — **Nav**: Navigation3 with custom Navigator (ADR 007)
 - **Build System**: Gradle with Kotlin DSL
-- **Testing**: JUnit 5, Kotest, MockK, Turbine — 700+ unit tests across 70+ files in `app/src/test`; remaining gaps are mostly instrumented/UI tests
+- **Testing**: JUnit 5, Kotest, MockK, Turbine — 2,300+ unit tests across 150+ test files in `app/src/test` (JUnit 5, plus Robolectric via the JUnit 4 Vintage engine); remaining gaps are mostly instrumented/UI tests
 - **Structure**: Monolithic (single app module) with clean package separation, designed for future modularization
 
 ## Development Status
@@ -144,21 +144,21 @@ Implemented in `buildSrc/src/main/kotlin/architecture-check.gradle.kts` (precomp
 3. **Effect collection** — one-off effects must go through `CollectOneOffEffects`, never a raw `viewModel.effect.collect { }`.
 4. **Platform statics** — no `PackageManager` / `Settings.Secure` inside `features/*/viewmodel` or `domain/**`.
 5. **Domain purity** — `domain/**` must never import `features/**` (graph flows `features → domain` only).
-6. **No raw exception leaks** — a repository/data-source catch must not return a raw exception via `Result.failure(...)`; map to `Failure` (ADR 006) first. Starts with 41 grandfathered call sites — see DATA-07 in `audit/reports/step_5_data.md`.
+6. **No raw exception leaks** — a repository/data-source catch must not return a raw exception via `Result.failure(...)`; map to `Failure` (ADR 006) first. Starts clean.
 7. **Contract purity** — a feature's `contract/` must not import `core.extraction` internals; map to a feature-owned model at the ViewModel boundary.
 8. **Design-system styling** — `core/ui/components/*` must not reintroduce ad-hoc `.copy(alpha = ...)` tonal-color literals; use `NotificappStyles`/`NotificappTokens` instead (Styles API). Only the alpha-copy pattern is matched; hardcoded shapes remain a convention enforced by review.
-9. **Hardcoded strings** — `features/{ruleeditor,settings,appselection,onboarding,notificationdetail}/ui/**` (files named `*Previews.kt` exempt) must not contain `Text("...")`/`text = "..."`-style prose literals outside `@Preview` functions; use `stringResource` (ADR 014). A line may opt out with a trailing `// i18n-ignore: reason` (technical samples only). Starts clean.
+9. **Hardcoded strings** — `features/{ruleeditor,settings,appselection,onboarding,notificationdetail,insights,databrowser}/ui/**` (files named `*Previews.kt` exempt) must not contain `Text("...")`/`text = "..."`-style prose literals outside `@Preview` functions; use `stringResource` (ADR 014). A line may opt out with a trailing `// i18n-ignore: reason` (technical samples only). Starts clean.
 10. **Core independence** — `core/**` must never import `features/**` (graph flows `features → core`, never back; avoids package cycles). `core/di` is exempt: Hilt modules are the composition root and bind feature-owned implementations. Shared UI mappings/text that both features and `core/ui` need (e.g. `ActionType.ui()`, condition display text) live in `core/ui/mapping` and `core/ui/text`. Starts clean.
 11. **No REPLACE on conflict** (ADR 015) — `@Insert(onConflict = OnConflictStrategy.REPLACE)` is forbidden in `core/data/local/dao` (it cascades deletes into child rows); use `@Upsert`. Leaf tables opt out with a trailing `// replace-ok: reason`. Starts clean.
 
-Rules 1-4, 8-11 start clean; 5-7 start with grandfathered violations under the same shrink-only boy-scout policy: touch a listed file → fix its entry and remove the line in the same PR. The build fails on any **new** violation not in the baseline.
+All eleven rules start clean: `config/architecture/baseline.txt` is empty. It stays as a shrink-only escape hatch (never add entries except for intentionally accepted debt called out in the PR description); the build fails on any violation not in the baseline.
 
 Not every audit finding is a mechanical rule — regex recompilation on hot paths (PERF-001/002) and N+1 DAO fan-out (PERF-008, DATA-01/03/05) need real data-flow analysis; a naive text-matching rule would be too fragile. Those stay as manual review checklist items in `.claude/commands/review-pr.md`.
 
 ## Error Handling & Privacy
 
 - **Errors**: sealed failures in `core/common/Failure.kt` (ADR 006); repositories return `Result<T>` and never throw to ViewModels; user-facing messages via `UiText`; log with Timber; handle malformed notifications / invalid rules gracefully.
-- **Privacy**: local-first (no cloud sync in MVP); user selects monitored apps; optional SQLCipher encryption; no telemetry without opt-in; user can export their data anytime. **Never commit** keystores, API keys, or `local.properties`.
+- **Privacy**: local-first (no cloud sync in MVP); user selects monitored apps; the database is always SQLCipher-encrypted (passphrase generated once, held by an Android KeyStore AES-GCM key); no telemetry without opt-in; user can export their data anytime. **Never commit** keystores, API keys, or `local.properties`.
 
 ## Code Location Map
 

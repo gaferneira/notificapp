@@ -77,9 +77,8 @@ const val MAX_ALARM_SNOOZE_DURATION_MINUTES = 60
 const val ALARM_SNOOZE_MAX_COUNT_KEY = "alarm_snooze_max_count"
 
 /**
- * Default maximum snooze count. Also the value legacy rules (persisted before this option
- * existed, with no `ALARM_SNOOZE_MAX_COUNT_KEY` in config) resolve to, closing the previously
- * unbounded snooze loop without touching stored data.
+ * Default maximum snooze count. Also the value a rule with no `ALARM_SNOOZE_MAX_COUNT_KEY` in
+ * config resolves to, so the snooze loop is always bounded.
  */
 const val DEFAULT_ALARM_SNOOZE_MAX_COUNT = 3
 
@@ -126,14 +125,12 @@ const val DEFAULT_ALARM_BACKGROUND_IMAGE_IS_DARK = true
 /**
  * Configuration key for the rule-safety cooldown, in seconds: after this alarm fires, further
  * matches are suppressed (backed by [dev.gaferneira.notificapp.core.notification.action.NotificationThrottleTracker])
- * until the window elapses. `0` disables cooldown - the alarm fires on every match, as before
- * this option existed.
+ * until the window elapses. `0` disables cooldown - the alarm fires on every match.
  */
 const val ALARM_COOLDOWN_SECONDS_KEY = "alarm_cooldown_seconds"
 
 /**
- * Default alarm cooldown in seconds - disabled, matching legacy rules persisted before this
- * option existed.
+ * Default alarm cooldown in seconds - disabled, so the alarm fires on every match.
  */
 const val DEFAULT_ALARM_COOLDOWN_SECONDS = 0
 
@@ -190,8 +187,7 @@ fun RuleAction.getAlarmSnoozeDurationMinutes(): Int = (
 
 /**
  * Get the maximum number of times this alarm may be snoozed, clamped to a sane range
- * regardless of what's stored in config. Legacy rules persisted before this option existed
- * (no key present) resolve to [DEFAULT_ALARM_SNOOZE_MAX_COUNT].
+ * regardless of what's stored in config. A rule with no key present resolves to [DEFAULT_ALARM_SNOOZE_MAX_COUNT].
  */
 fun RuleAction.getAlarmSnoozeMaxCount(): Int = (config[ALARM_SNOOZE_MAX_COUNT_KEY]?.toIntOrNull() ?: DEFAULT_ALARM_SNOOZE_MAX_COUNT)
     .coerceIn(MIN_ALARM_SNOOZE_MAX_COUNT, MAX_ALARM_SNOOZE_MAX_COUNT)
@@ -230,7 +226,7 @@ fun RuleAction.getAlarmCooldownSeconds(): Int = (config[ALARM_COOLDOWN_SECONDS_K
 
 /**
  * Grouping value object for the extended `CREATE_ALARM` options ([RuleAction.createAlarm]),
- * including the legacy `fullScreenEnabled` flag, that don't fit as flat parameters without
+ * including the `fullScreenEnabled` flag, that don't fit as flat parameters without
  * exceeding detekt's `LongParameterList` function threshold (6). [snooze] and [background] are
  * further grouped into their own value objects to keep this constructor comfortably under
  * detekt's separate, more permissive constructor threshold.

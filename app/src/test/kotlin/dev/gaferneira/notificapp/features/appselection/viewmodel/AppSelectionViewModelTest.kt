@@ -7,8 +7,8 @@ import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.SelectedApp
+import dev.gaferneira.notificapp.domain.repository.InstalledAppsRepository
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiEvent
-import dev.gaferneira.notificapp.features.appselection.data.InstalledAppsProvider
 import dev.gaferneira.notificapp.testutil.fakes.FakeSelectedAppRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test
 class AppSelectionViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
-    private lateinit var appsProvider: InstalledAppsProvider
+    private lateinit var appsProvider: InstalledAppsRepository
     private lateinit var selectedAppRepository: FakeSelectedAppRepository
     private lateinit var navigationHandler: NavigationHandler
 
@@ -49,7 +49,7 @@ class AppSelectionViewModelTest {
         preSelected: List<SelectedApp> = emptyList(),
         isInitialSetup: Boolean = preSelected.isEmpty(),
     ): AppSelectionViewModel {
-        appsProvider = mockk { coEvery { getMonitorableApps() } returns apps }
+        appsProvider = mockk { coEvery { getInstalledApps() } returns apps }
         selectedAppRepository = FakeSelectedAppRepository(initial = preSelected)
         return AppSelectionViewModel(appsProvider, selectedAppRepository, navigationHandler, testDispatcher).also {
             it.onEvent(UiEvent.OnScreenOpened(isInitialSetup))
@@ -138,7 +138,7 @@ class AppSelectionViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.uiState.value.isInitialSetup shouldBe true
-            coVerify(exactly = 1) { appsProvider.getMonitorableApps() }
+            coVerify(exactly = 1) { appsProvider.getInstalledApps() }
         }
 
         @Test
@@ -188,14 +188,14 @@ class AppSelectionViewModelTest {
 
         @Test
         fun `OnRefresh before the screen is opened does nothing`() = runTest(testDispatcher) {
-            appsProvider = mockk { coEvery { getMonitorableApps() } returns emptyList() }
+            appsProvider = mockk { coEvery { getInstalledApps() } returns emptyList() }
             selectedAppRepository = FakeSelectedAppRepository()
             val viewModel = AppSelectionViewModel(appsProvider, selectedAppRepository, navigationHandler, testDispatcher)
 
             viewModel.onEvent(UiEvent.OnRefresh)
             testDispatcher.scheduler.advanceUntilIdle()
 
-            coVerify(exactly = 0) { appsProvider.getMonitorableApps() }
+            coVerify(exactly = 0) { appsProvider.getInstalledApps() }
         }
     }
 
@@ -365,7 +365,7 @@ class AppSelectionViewModelTest {
 
         @Test
         fun `a provider failure surfaces an error and clears loading`() = runTest(testDispatcher) {
-            appsProvider = mockk { coEvery { getMonitorableApps() } throws IllegalStateException("boom") }
+            appsProvider = mockk { coEvery { getInstalledApps() } throws IllegalStateException("boom") }
             selectedAppRepository = FakeSelectedAppRepository()
             val viewModel = AppSelectionViewModel(appsProvider, selectedAppRepository, navigationHandler, testDispatcher)
             viewModel.onEvent(UiEvent.OnScreenOpened(isInitialSetup = true))
@@ -378,7 +378,7 @@ class AppSelectionViewModelTest {
 
         @Test
         fun `dismissing the error clears it`() = runTest(testDispatcher) {
-            appsProvider = mockk { coEvery { getMonitorableApps() } throws IllegalStateException("boom") }
+            appsProvider = mockk { coEvery { getInstalledApps() } throws IllegalStateException("boom") }
             selectedAppRepository = FakeSelectedAppRepository()
             val viewModel = AppSelectionViewModel(appsProvider, selectedAppRepository, navigationHandler, testDispatcher)
             viewModel.onEvent(UiEvent.OnScreenOpened(isInitialSetup = true))

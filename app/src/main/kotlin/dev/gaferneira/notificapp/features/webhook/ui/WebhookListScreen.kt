@@ -252,7 +252,7 @@ private fun WebhookListItem(
 }
 
 /**
- * Tri-state last-delivery indicator (task 5.10): delivered/config-error/unreachable, each with a
+ * Tri-state last-delivery indicator: delivered/config-error/unreachable, each with a
  * relative timestamp. Renders nothing for [WebhookDeliveryStatus.UNKNOWN] - a webhook never
  * referenced by a `SEND_WEBHOOK` action has no delivery history to show.
  */

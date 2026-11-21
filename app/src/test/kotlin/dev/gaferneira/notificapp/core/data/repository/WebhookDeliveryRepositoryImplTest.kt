@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 import java.sql.SQLException
 
 /**
- * Unit tests for [WebhookDeliveryRepositoryImpl] per design.md's Testing Strategy:
+ * Unit tests for [WebhookDeliveryRepositoryImpl] covering:
  * enqueue/markFailed/getAllUnresolved entity<->domain mapping, dao exception -> Result.failure.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

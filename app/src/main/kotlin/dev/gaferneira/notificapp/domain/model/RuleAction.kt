@@ -124,7 +124,7 @@ data class RuleAction(
         /**
          * Create an alarm action with an optional custom sound and vibration setting, plus the
          * extended alarm options ([AlarmOptionsConfig]: sound-enabled, vibration pattern,
-         * full-screen, snooze, and background). The extended options - including the legacy
+         * full-screen, snooze, and background). The extended options - including the
          * `fullScreenEnabled` flag - are grouped into a single value object rather than flattened
          * into individual parameters to keep this factory under detekt's `LongParameterList`
          * function threshold (6).

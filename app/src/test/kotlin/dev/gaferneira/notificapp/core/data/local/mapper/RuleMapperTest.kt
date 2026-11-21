@@ -84,8 +84,8 @@ class RuleMapperTest {
     }
 
     @Test
-    fun `pre-existing entity rows default conditionLogic to ALL`() {
-        // Given: an entity with no condition_logic value (simulating a pre-existing row)
+    fun `entity rows without a value default conditionLogic to ALL`() {
+        // Given: an entity with no condition_logic value (simulating a row without it)
         val rule = createTestRule(id = "rule-1")
         val entity = RuleMapper.toEntity(rule).copy(conditionLogic = "")
 

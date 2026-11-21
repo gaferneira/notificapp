@@ -30,7 +30,7 @@ class RuleMatcherTextMatchingTest {
         now,
     )
 
-    // region D1 - ignoreCase
+    // region ignoreCase
 
     @Test
     fun `contains ignores case by default`() {
@@ -69,7 +69,7 @@ class RuleMatcherTextMatchingTest {
 
     // endregion
 
-    // region D5 - normalization
+    // region normalization
 
     @Test
     fun `decomposed accents in the notification match a composed condition value`() {
@@ -106,7 +106,7 @@ class RuleMatcherTextMatchingTest {
 
     // endregion
 
-    // region D3 - negate
+    // region negate
 
     private fun matchesNegated(
         content: String?,
@@ -148,7 +148,7 @@ class RuleMatcherTextMatchingTest {
 
     // endregion
 
-    // region D2 - title or content
+    // region title or content
 
     private fun matchesTitleOrContent(
         title: String?,
@@ -199,7 +199,7 @@ class RuleMatcherTextMatchingTest {
 
     // endregion
 
-    // region D4 - contains word
+    // region contains word
 
     private fun matchesWord(content: String, value: String, ignoreCase: Boolean = true): Boolean = matches(content = content, operator = MatchingOperator.CONTAINS_WORD, value = value, ignoreCase = ignoreCase)
 

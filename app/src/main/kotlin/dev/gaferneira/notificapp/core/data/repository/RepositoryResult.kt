@@ -10,9 +10,9 @@ import timber.log.Timber
  * [CancellationException] always propagates, so structured concurrency stays intact.
  *
  * Centralizing the catch here means `TooGenericExceptionCaught` is a single, reviewed suppression
- * point instead of one per repository method (per TD-16 boy-scout policy).
+ * point instead of one per repository method.
  */
-@Suppress("TooGenericExceptionCaught") // sole authorized broad-catch boundary for repository DB errors (TD-16)
+@Suppress("TooGenericExceptionCaught") // sole authorized broad-catch boundary for repository DB errors
 internal inline fun <T> dbCatching(operation: String, block: () -> T): Result<T> = try {
     Result.success(block())
 } catch (e: CancellationException) {

@@ -88,7 +88,7 @@ import java.time.LocalTime
 /**
  * Bottom sheet for configuring matching logic (conditions), across all three [RuleCondition]
  * families: content-match, day-of-week, and time-range. A type picker dispatches to the relevant
- * config body (per TD-13 the sheet only dispatches, it doesn't own each family's UI).
+ * config body (the sheet only dispatches, it doesn't own each family's UI).
  * Uses its own MVI ViewModel for state management.
  *
  * @param initialCondition Pre-populated condition data when editing, or null for new condition
@@ -242,7 +242,7 @@ private fun ConditionForm(
     }
 }
 
-/** Condition body for the selected family (per TD-13 the sheet only dispatches). */
+/** Condition body for the selected family (the sheet only dispatches). */
 @Composable
 private fun ConditionFamilyContent(
     uiState: MatchingLogicContract.UiState,

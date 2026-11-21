@@ -4,29 +4,26 @@
 Accepted
 
 ## Context
-The codebase requires a clear, predictable UI state management pattern that ensures unidirectional data flow and eliminates race conditions common in traditional MVVM approaches. The project needs consistent handling of user actions, state updates, and side effects across all features.
+The UI needs a predictable state model with unidirectional data flow and one consistent way to handle user actions, state updates and one-off side effects across every feature.
 
 ## Decision
-Adopt the Model-View-Intent (MVI) pattern using a custom `MviViewModel` base class that enforces:
+Use Model-View-Intent through a shared `MviViewModel<UiState, UiEvent, UiEffect>` base class (`core/ui/mvi/MviViewModel.kt`) that enforces:
 
-1. **StateFlow for UI State**: A single `StateFlow<UiState>` provides immutable state updates that the UI observes
-2. **Channel for Effects**: One-time side effects (toasts, navigation) are sent through a `Channel<UiEffect>` converted to `Flow`
-3. **Abstract Event Handler**: All user actions flow through `onEvent(UiEvent)` method
-4. **Protected State Updates**: State changes only via `setState()` with reducer pattern using `copy()`
+1. **StateFlow for UI state**: a single `StateFlow<UiState>` (`uiState`) that the UI observes.
+2. **Channel for effects**: one-off effects (snackbars, navigation, sheets) go through `sendEffect()` into a buffered `Channel<UiEffect>` exposed as a `Flow` and collected with `CollectOneOffEffects`.
+3. **Single event entry point**: every user action goes through the abstract `onEvent(UiEvent)`.
+4. **Reducer-style updates**: state changes only through the protected `setState { copy(...) }`.
 
-The implementation resides in `core/ui/mvi/MviViewModel.kt` and all feature ViewModels extend this base class.
+Feature ViewModels extend this base class. The only exceptions are the bounded cases in ADR 011.
 
 ## Consequences
 
 **Positive:**
-- Unidirectional data flow eliminates state inconsistency bugs
-- Immutable state ensures predictable UI updates
-- Centralized event handling makes user action tracking straightforward
-- Side effects are isolated from state updates, preventing UI flickering
-- Base class enforces consistency across all screens
+- Unidirectional flow and immutable state make UI behavior predictable and testable.
+- Effects are isolated from state, so one-off signals do not replay on recomposition.
+- The base class keeps every screen consistent.
 
 **Negative:**
-- Slight boilerplate overhead compared to plain MVVM
-- All state changes must be explicit through reducer functions
-- Learning curve for developers unfamiliar with MVI pattern
-- Effects require careful lifecycle handling to avoid loss during configuration changes
+- Boilerplate compared with plain MVVM.
+- Contributors need to know the pattern.
+- Effects need care with lifecycle so they are not lost across configuration changes.

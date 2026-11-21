@@ -11,7 +11,7 @@ import java.time.LocalDate
  *
  * Handles serialization of polymorphic sealed classes to JSON strings for database storage.
  *
- * Note: RuleField, RuleCondition, and RuleAction are no longer stored as JSON lists - they have their own tables.
+ * Note: RuleField, RuleCondition, and RuleAction are not stored as JSON lists - they have their own tables.
  */
 class RuleTypeConverters {
 

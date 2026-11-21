@@ -42,7 +42,7 @@ import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 
-/** Default FIELDS-mode built-in selection for a brand-new `SEND_WEBHOOK` action (task 5.6). */
+/** Default FIELDS-mode built-in selection for a brand-new `SEND_WEBHOOK` action. */
 private val DEFAULT_CHECKED_BUILTINS = setOf(
     WEBHOOK_BUILTIN_TITLE,
     WEBHOOK_BUILTIN_CONTENT,
@@ -69,8 +69,7 @@ private val PREVIEW_SAMPLE_NOTIFICATION = System.currentTimeMillis().let { now -
  *
  * Observes [WebhookRepository.observeWebhooks] continuously so the picker refreshes live after an
  * inline "New webhook" round-trip through `WebhookEditorScreen`, auto-selecting the newest webhook
- * the first time a not-yet-seen id appears while nothing is selected yet (design.md's Rule Editor
- * UI section).
+ * the first time a not-yet-seen id appears while nothing is selected yet.
  */
 @HiltViewModel
 class WebhookConfigViewModel @Inject constructor(

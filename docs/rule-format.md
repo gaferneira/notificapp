@@ -2,7 +2,7 @@
 
 Notificapp rules (one or many, together with the webhooks they use) can be exported to a JSON file (or clipboard text) and imported back — by you, on another device, or by anyone using a rule you shared. This document specifies that format.
 
-This format is a **wire format only** — the source of truth is the normalized Room tables (`rules`, `rule_conditions`, `rule_fields`, `rule_actions`, `rule_target_apps`). The DTOs in `core/rulesharing/dto/` (not the domain models) are the canonical definition of this format: every field carries an explicit `@SerialName`, so a domain-model rename never changes exported JSON. `core/rulesharing/RuleWireMapper.kt` maps between the two; `core/rulesharing/RuleJsonCodec.kt` encodes/decodes. A golden-file test (`app/src/test/resources/rule-export-v2.json`) locks this exact shape — any change to it that isn't a deliberate `schemaVersion` bump is normally a test failure, not a silent break for every rule file already exported by users. The move of `fields` from the rule level onto the `save_data` action (below) is an exception made while the app has no real users yet: it's a deliberate breaking change to the shape without a version bump, and no back-compat decoding for the old shape exists — see "No back-compat" below.
+This format is a **wire format only** — the source of truth is the normalized Room tables (`rules`, `rule_conditions`, `rule_fields`, `rule_actions`, `rule_target_apps`). The DTOs in `core/rulesharing/dto/` (not the domain models) are the canonical definition of this format: every field carries an explicit `@SerialName`, so a domain-model rename never changes exported JSON. `core/rulesharing/RuleWireMapper.kt` maps between the two; `core/rulesharing/RuleJsonCodec.kt` encodes/decodes. A golden-file test (`app/src/test/resources/rule-export-v1.json`) locks this exact shape — the fixture is frozen at release v1, so any change to it that isn't a deliberate `schemaVersion` bump is a test failure, not a silent break for every rule file already exported by users.
 
 ## Envelope
 
@@ -11,14 +11,14 @@ Every exported file is a single JSON object:
 ```json
 {
   "format": "notificapp-rules",
-  "schemaVersion": 2,
+  "schemaVersion": 1,
   "webhooks": [ { ... } ],
   "rules": [ { ... } ]
 }
 ```
 
 - `format` — the constant `"notificapp-rules"`. Importers sniff it (a file picker or share target can't rely on extension or MIME type): a missing or different value fails the import with a "not a Notificapp rules file" error, before anything else is parsed.
-- `schemaVersion` — an integer, currently `2`. A future breaking change should bump this; `RuleJsonCodec.decode` rejects any `schemaVersion` newer than the app understands with a clear error, rather than silently misinterpreting it. Version 1 (one `rule` object, no webhooks) is not supported: it never shipped in a release.
+- `schemaVersion` — an integer, currently `1`. A future breaking change should bump this; `RuleJsonCodec.decode` rejects any `schemaVersion` newer than the app understands with a clear error, rather than silently misinterpreting it.
 - `webhooks` — the redacted webhooks used by the rules' `send_webhook` actions (see "`webhooks[]`" below). May be empty.
 - `rules` — one or more exported rules, each matching the `Rule` domain model (`domain/model/Rule.kt`) field-for-field. An empty array is rejected.
 
@@ -42,7 +42,7 @@ Save and Share both write `<name>.notificapp` with that MIME type. Notificapp op
 | `category`                | string?                                  | Optional.                                                                                                                                                                                                                                                                                                                                                                |
 | `isActive`                | boolean                                  | Ignored on import — imported rules are always activated.                                                                                                                                                                                                                                                                                                                 |
 | `isDryRun`                | boolean                                  | Ignored on import — **imported rules always start in dry-run mode**, regardless of what's in the file. This is a deliberate safety rule: you review what an imported rule would have done (via "Test against history" and its dry-run execution log) before trusting it to act on real notifications. See `docs/adr/` and the roadmap's Backtesting and Dry-Run section. |
-| `deleteRawContentAfterExtraction` | boolean                          | Optional, defaults to `false` if absent (older exports without this field decode fine). When `true`, once this rule matches and extracts data, the source notification's raw text (rawContent/content/title) is scrubbed - the notification row, its rule executions, and its extracted field values are all kept.                                                     |
+| `deleteRawContentAfterExtraction` | boolean                          | Optional, defaults to `false` if absent. When `true`, once this rule matches and extracts data, the source notification's raw text (rawContent/content/title) is scrubbed - the notification row, its rule executions, and its extracted field values are all kept.                                                     |
 | `targetApps`              | array of `{packageName, name}` \| `null` | `null` or an empty array means "all apps".                                                                                                                                                                                                                                                                                                                               |
 | `isIncludeMode`           | boolean                                  | `true` = [targetApps] is an include-list (rule fires only for listed apps). `false` = exclude-list (rule fires for every app NOT listed). Ignored when `targetApps` is `null` or empty.                                                                                                                                                                                  |
 | `conditionLogic`          | string                                   | `ALL` (default) = every condition must match (AND). `ANY` = at least one condition must match (OR). An unknown value (anything but `ALL`/`ANY`, case-sensitive) rejects the import with a typed error instead of silently becoming `ALL`; only an absent field defaults to `ALL`.                                                                                                                                                                                                                           |
@@ -79,10 +79,10 @@ Note: the URL itself is exported as-is (it is needed to find an existing webhook
 { "type": "content_match", "id": "...", "condition": "text_content", "operator": "contains", "values": ["Total"] }
 ```
 
-`condition` is one of: `text_content`, `title`, `app_name`, `package_name`, `title_or_content`. `title_or_content` is satisfied when the operator holds for the title or for the content (each evaluated on its own, so a phrase split across them never matches; with `negate` it means "neither title nor content"). The retired `raw_content` value still imports as `title_or_content`.
+`condition` is one of: `text_content`, `title`, `app_name`, `package_name`, `title_or_content`. `title_or_content` is satisfied when the operator holds for the title or for the content (each evaluated on its own, so a phrase split across them never matches; with `negate` it means "neither title nor content").
 `operator` is one of: `contains`, `contains_word`, `starts_with`, `ends_with`, `equals`, `regex_match`. `contains_word` is a whole-word match: the value (matched literally) may not be glued to a letter, digit or combining mark on either side, so `pin` matches "Your PIN is 1234" but not "pinned"; multi-word values such as `verification code` work.
-`negate` (optional, default `false`) inverts the result ("does not contain", "does not equal", ...). A missing title/content counts as empty text, so a negated condition on it matches. The retired `not_contains` operator still imports: it becomes `contains` with `negate: true`.
-`values` is a non-empty array of texts: the condition holds when ANY of them satisfies the operator (with `negate`: when NONE does), for every operator including `regex_match`. The older single `"value": "x"` form still imports as `"values": ["x"]` (and is never written). A `content_match` with no values or a blank entry, or a `regex_match` with an entry that is not a valid regular expression (or that uses lookarounds/backreferences, see below), fails the import (the whole rule is rejected with a clear message), including inside nested groups.
+`negate` (optional, default `false`) inverts the result ("does not contain", "does not equal", ...). A missing title/content counts as empty text, so a negated condition on it matches.
+`values` is a non-empty array of texts: the condition holds when ANY of them satisfies the operator (with `negate`: when NONE does), for every operator including `regex_match`. A `content_match` with no values or a blank entry, or a `regex_match` with an entry that is not a valid regular expression (or that uses lookarounds/backreferences, see below), fails the import (the whole rule is rejected with a clear message), including inside nested groups.
 **Regex dialect.** Every user regex (`regex_match` values and the `regex` extraction method) is [RE2 syntax](https://github.com/google/re2/wiki/Syntax), run on RE2/J in time linear in the text (ADR 016). Lookarounds (`(?=`, `(?!`, `(?<=`, `(?<!`), backreferences (`\\1`) and possessive/atomic groups are not supported and are rejected on import with a dedicated message; capture groups, non-capturing groups, `(?i)`, `\\p{L}` and lazy quantifiers work.
 
 `ignoreCase` (optional, default `true`) makes the comparison case-insensitive for every operator, including `regex_match`; `false` is exact-case. Before matching, both the notification text and non-regex values are normalized (Unicode NFC; NBSP and narrow NBSP become a plain space) and each value is trimmed; the stored `values` are never rewritten.
@@ -113,7 +113,7 @@ Compares a value this same rule extracts (its `save_data` fields). `comparator` 
 }
 ```
 
-A `group` condition nests its own `children` array (any mix of `content_match`, `day_of_week`, `time_range`, or another `group`), combined by its own `combinator` (`ALL`/`ANY`, same semantics as the rule-level `conditionLogic`; unknown values reject the import, same as above). A group with an empty `children` array never matches (fail-closed) and rejects the import with a typed `EmptyGroup` error, at any depth; only the rule's top-level `conditions` may be empty (global rule). This is additive to the wire format - it did not require a `schemaVersion` bump - but this app version's editor treats an imported group as **read-only**: it survives being loaded and re-saved untouched, is shown as a summary row ("Group: N conditions (ALL/ANY)"), and can be removed but not edited or created from the UI.
+A `group` condition nests its own `children` array (any mix of `content_match`, `day_of_week`, `time_range`, or another `group`), combined by its own `combinator` (`ALL`/`ANY`, same semantics as the rule-level `conditionLogic`; unknown values reject the import, same as above). A group with an empty `children` array never matches (fail-closed) and rejects the import with a typed `EmptyGroup` error, at any depth; only the rule's top-level `conditions` may be empty (global rule). This is additive to the wire format, but this app version's editor treats an imported group as **read-only**: it survives being loaded and re-saved untouched, is shown as a summary row ("Group: N conditions (ALL/ANY)"), and can be removed but not edited or created from the UI.
 
 **Depth limit:** nesting deeper than **5 levels** (the top-level `conditions` array is level 1, each `children` array is one level deeper) is rejected on import with a clear error. This bounds what would otherwise be an unbounded-recursion import file - a hand-crafted rule with thousands of nested groups - from becoming a stack-overflow denial of service on decode.
 
@@ -151,11 +151,11 @@ A `group` condition nests its own `children` array (any mix of `content_match`, 
 
 `fieldType` is one of: `string`, `number`, `date`, `currency`, `boolean`.
 
-An unrecognized or removed `method.type` (e.g. `fixed_position`, `json_path`) does not fail the import: that one field is dropped and its name is reported in `RuleImportResult.skippedFields`, which the import dialogs surface as a warning next to the skipped-actions one.
+An unrecognized or unsupported `method.type` (e.g. `fixed_position`, `json_path`) does not fail the import: that one field is dropped and its name is reported in `RuleImportResult.skippedFields`, which the import dialogs surface as a warning next to the skipped-actions one.
 
-`unit` (optional, default `null`) is the field's default unit: an ISO 4217 code for `currency` (uppercased on import), free-form text for `number` (e.g. `km`, `GB`, `%`). It is used when the extracted text carries no unambiguous unit (an unambiguous currency symbol such as `€` always wins; `$` and `kr` are ambiguous). Other field types ignore it. Added without a `schemaVersion` bump while the app is pre-release.
+`unit` (optional, default `null`) is the field's default unit: an ISO 4217 code for `currency` (uppercased on import), free-form text for `number` (e.g. `km`, `GB`, `%`). It is used when the extracted text carries no unambiguous unit (an unambiguous currency symbol such as `€` always wins; `$` and `kr` are ambiguous). Other field types ignore it.
 
-`source` (optional, default `"content"`) selects the text the `method` runs on: `title` (the notification title), `content` (the body) or `title_and_content` (title on line 1, body below, blank parts omitted). Unknown or absent values import as `content`. Also added without a `schemaVersion` bump while pre-release.
+`source` (optional, default `"content"`) selects the text the `method` runs on: `title` (the notification title), `content` (the body) or `title_and_content` (title on line 1, body below, blank parts omitted). Unknown or absent values import as `content`.
 
 `method` is a tagged union on its `type` field — one of:
 
@@ -174,9 +174,9 @@ An unrecognized or removed `method.type` (e.g. `fixed_position`, `json_path`) do
 | `smart_time`           | `occurrence?`              |
 | `smart_code`           | (none)                     |
 
-**Occurrence.** `smart_amount`, `smart_date`, `smart_number` and `smart_time` take an optional integer `occurrence`: absent or `null` is Auto (the default heuristic), `N >= 1` the Nth candidate in text order, `-1` the last. Files exported before the option existed decode as Auto. An out-of-range value extracts nothing.
+**Occurrence.** `smart_amount`, `smart_date`, `smart_number` and `smart_time` take an optional integer `occurrence`: absent or `null` is Auto (the default heuristic), `N >= 1` the Nth candidate in text order, `-1` the last. A file without the option decodes as Auto. An out-of-range value extracts nothing.
 
-**Unsupported methods.** The `fixed_position` and `json_path` methods were removed (they could not be made to behave the same in the editor preview and at runtime, and `json_path` never matched real notification text). Any `method.type` this version does not recognize - those two, or a type from a newer app - makes the importer drop *that field only* (logged, not fatal); the rest of the rule imports normally. The same applies to rows already stored in the database: a field whose stored method cannot be decoded is skipped when the rule loads. Re-add such a field with another method (e.g. Text between anchors or Regex) after importing.
+**Unsupported methods.** The `fixed_position` and `json_path` methods are not supported (they cannot behave the same in the editor preview and at runtime). Any `method.type` this version does not recognize - those two, or a type from a newer app - makes the importer drop *that field only* (logged, not fatal); the rest of the rule imports normally. The same applies to rows already stored in the database: a field whose stored method cannot be decoded is skipped when the rule loads. Re-add such a field with another method (e.g. Text between anchors or Regex) after importing.
 
 `ignoreCase` (optional, default `true`) on `text_between_anchors`, `text_after_keyword` and `text_before_keyword` makes anchor/keyword matching case-insensitive; `false` matches exactly. Positions are always reported against the original text.
 
@@ -189,7 +189,7 @@ A rule that extracts a payment amount from bank notifications and saves it, expo
 ```json
 {
   "format": "notificapp-rules",
-  "schemaVersion": 2,
+  "schemaVersion": 1,
   "webhooks": [],
   "rules": [{
     "id": "b3f1e2b0-6c7b-4b8e-9b0a-000000000000",
@@ -236,6 +236,6 @@ These rules apply on every import, regardless of what the source file contains:
 
 1. **Fresh identity** — the rule and every nested condition/action (and its fields) get a newly generated ID. Importing the same file twice creates two independent rules, never a collision.
 2. **Dry-run by default** — `isDryRun` is always forced to `true`. You get to see what an imported rule would have matched and extracted before it can dismiss, snooze, alert, or otherwise act on a real notification.
-3. **Schema version check** — if `schemaVersion` is newer than this app version understands, import is rejected with an explicit error rather than guessing at an unfamiliar shape. This does **not** protect against the pre-`save_data`-nesting shape (see "No back-compat" above) since that change didn't bump the version.
+3. **Schema version check** — if `schemaVersion` is newer than this app version understands, import is rejected with an explicit error rather than guessing at an unfamiliar shape.
 4. **Webhooks arrive without credentials** — reused by URL+method or created as "needs setup" and inactive until configured (see `webhooks[]`).
 5. **Unrecognized actions are skipped, not fatal** — see the `actions[]` section above. Everything else in the rule (conditions, remaining actions and their fields) still imports.

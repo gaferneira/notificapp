@@ -18,7 +18,7 @@ import javax.inject.Inject
  *
  * A returned [ActionOutcome.SUCCESS] means "accepted for delivery", not "delivered" - the actual
  * send happens later on a WorkManager worker; the webhook's tri-state delivery indicator (Rule
- * Editor UI, Phase 5) reports the real outcome. See design.md's executor contract.
+ * Editor UI) reports the real outcome.
  */
 class SendWebhookActionExecutor @Inject constructor(
     private val payloadBuilder: WebhookPayloadBuilder,

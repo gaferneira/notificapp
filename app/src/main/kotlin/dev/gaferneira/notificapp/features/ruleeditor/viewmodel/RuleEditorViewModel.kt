@@ -22,6 +22,7 @@ import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.SNOOZE_THROTTLE_RESET_AT_KEY
 import dev.gaferneira.notificapp.domain.model.SnoozeMode
 import dev.gaferneira.notificapp.domain.model.getSnoozeMode
+import dev.gaferneira.notificapp.domain.repository.InstalledAppsRepository
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.domain.repository.RuleTemplateRepository
@@ -42,6 +43,7 @@ import dev.gaferneira.notificapp.features.ruleeditor.domain.prefillConditionFrom
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -87,6 +89,7 @@ class RuleEditorViewModel @Inject constructor(
     private val ruleRepository: RuleRepository,
     private val notificationRepository: NotificationRepository,
     private val selectedAppRepository: SelectedAppRepository,
+    private val installedAppsRepository: InstalledAppsRepository,
     private val ruleTemplateRepository: RuleTemplateRepository,
     private val ruleEngine: RuleEngine,
     private val navigationHandler: NavigationHandler,
@@ -154,13 +157,27 @@ class RuleEditorViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The app-scope picker offers the monitored apps that the shared installed-apps source still
+     * reports (same source as the monitored-apps screen), so a rule can only target an app that can
+     * actually be monitored.
+     */
     private fun observeEnabledApps() {
         viewModelScope.launch {
+            val installedPackages = runCatching { installedAppsRepository.getInstalledApps() }
+                .onFailure { if (it is CancellationException) throw it }
+                .onFailure { Timber.e(it, "Failed to load installed apps for the rule editor") }
+                .getOrDefault(emptyList())
+                .mapTo(mutableSetOf()) { it.packageName }
             selectedAppRepository.observeEnabledApps()
                 .collect { apps ->
                     setState {
                         copy(
-                            enabledApps = apps.map { AppInfo(it.packageName, it.appName) }.toPersistentList(),
+                            enabledApps = apps
+                                .filter { it.packageName in installedPackages }
+                                .map { AppInfo(it.packageName, it.appName) }
+                                .toPersistentList(),
+                            isAppListLoading = false,
                         )
                     }
                 }
@@ -553,7 +570,7 @@ class RuleEditorViewModel @Inject constructor(
 
     /**
      * Toggle [action]'s enabled flag if its id matches [actionId]. A disable->re-enable
-     * transition on a [SnoozeMode.THROTTLE] action stamps a fresh reset watermark (D5), so the
+     * transition on a [SnoozeMode.THROTTLE] action stamps a fresh reset watermark, so the
      * next match always delivers instead of resuming a stale in-flight window.
      */
     private fun RuleAction.toggled(actionId: String, enabled: Boolean): RuleAction {
@@ -664,7 +681,7 @@ class RuleEditorViewModel @Inject constructor(
                     val results = withContext(defaultDispatcher) {
                         candidates.mapNotNull { notification ->
                             // Each candidate is evaluated against the LocalDateTime it was actually
-                            // captured at (not wall-clock "now") - see design D6a - so a draft
+                            // captured at (not wall-clock "now") so a draft
                             // day-of-week/time-range condition reflects whether it would have
                             // matched when the notification arrived, not uniformly across the set.
                             val capturedAt = Instant.ofEpochMilli(notification.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()

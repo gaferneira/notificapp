@@ -1,9 +1,5 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
-import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,9 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,22 +52,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.common.isDebugNotificationSource
+import dev.gaferneira.notificapp.core.ui.components.AppIcon
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.utils.LocalIoDispatcher
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.withContext
 
 /**
  * Bottom sheet for selecting target apps for a rule.
  *
  * @param selectedApps Currently selected apps
- * @param enabledApps List of enabled apps to show in the picker (filters the installed apps)
+ * @param availableApps Apps to offer (resolved by the ViewModel from the shared installed-apps source)
+ * @param isLoading Whether [availableApps] is still being resolved
  * @param onConfirm Called when apps are confirmed
  * @param onDismiss Called when the sheet should be dismissed
  */
@@ -83,47 +72,30 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppSelectionPicker(
     selectedApps: ImmutableList<AppInfo>,
-    enabledApps: ImmutableList<AppInfo>,
+    availableApps: ImmutableList<AppInfo>,
+    isLoading: Boolean,
     onConfirm: (List<AppInfo>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val ioDispatcher = LocalIoDispatcher.current
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
     )
 
     var searchQuery by remember { mutableStateOf("") }
-    var availableApps by remember { mutableStateOf<List<AppDisplayInfo>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
     var tempSelectedPackages by remember { mutableStateOf(selectedApps.map { it.packageName }.toSet()) }
-
-    // Load installed apps filtered by enabled apps
-    LaunchedEffect(enabledApps) {
-        isLoading = true
-        val allInstalledApps = loadInstalledApps(context, ioDispatcher)
-        // Filter to only show enabled apps
-        availableApps = allInstalledApps.filter { installedApp ->
-            enabledApps.any { it.packageName == installedApp.packageName }
-        }
-        // Initialize temp selection with currently selected apps
-        tempSelectedPackages = selectedApps.map { it.packageName }.toSet()
-        isLoading = false
-    }
 
     // Filter apps based on search
     val filteredApps = remember(searchQuery, availableApps) {
+        val sorted = availableApps.sortedBy { it.name.lowercase() }
         if (searchQuery.isBlank()) {
-            availableApps
+            sorted
         } else {
-            availableApps.filter { app ->
+            sorted.filter { app ->
                 app.name.contains(searchQuery, ignoreCase = true) ||
                     app.packageName.contains(searchQuery, ignoreCase = true)
             }
         }
     }
-
-    val selectedCount = tempSelectedPackages.size
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -135,123 +107,94 @@ fun AppSelectionPicker(
                 .fillMaxWidth()
                 .sheetInsetsPadding(),
         ) {
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.rule_editor_app_picker_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() },
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Clear,
-                        contentDescription = stringResource(R.string.rule_editor_action_close),
-                    )
-                }
-            }
-
-            // Search bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text(stringResource(R.string.rule_editor_app_picker_search)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                ),
-                singleLine = true,
-                keyboardOptions = literalKeyboardOptions(ImeAction.Search),
-                keyboardActions = rememberClearFocusKeyboardActions(),
+            PickerHeader(onDismiss = onDismiss)
+            PickerSearchField(value = searchQuery, onValueChange = { searchQuery = it })
+            PickerAppList(
+                apps = filteredApps,
+                isLoading = isLoading,
+                selectedPackages = tempSelectedPackages,
+                onToggle = { packageName ->
+                    tempSelectedPackages = if (packageName in tempSelectedPackages) {
+                        tempSelectedPackages - packageName
+                    } else {
+                        tempSelectedPackages + packageName
+                    }
+                },
+                modifier = Modifier.weight(1f),
             )
-
-            // Content
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(
-                            items = filteredApps,
-                            key = { it.packageName },
-                        ) { app ->
-                            AppListItem(
-                                app = app,
-                                isSelected = tempSelectedPackages.contains(app.packageName),
-                                onToggle = {
-                                    tempSelectedPackages = if (tempSelectedPackages.contains(app.packageName)) {
-                                        tempSelectedPackages - app.packageName
-                                    } else {
-                                        tempSelectedPackages + app.packageName
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Bottom bar
             HorizontalDivider()
+            PickerBottomBar(
+                selectedCount = tempSelectedPackages.size,
+                onClearAll = { tempSelectedPackages = emptySet() },
+                onConfirm = { onConfirm(availableApps.filter { it.packageName in tempSelectedPackages }) },
+            )
+        }
+    }
+}
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = pluralStringResource(R.plurals.rule_editor_app_picker_selected, selectedCount, selectedCount),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+@Composable
+private fun PickerHeader(onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.rule_editor_app_picker_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() },
+        )
+        IconButton(onClick = onDismiss) {
+            Icon(
+                imageVector = Icons.Default.Clear,
+                contentDescription = stringResource(R.string.rule_editor_action_close),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PickerSearchField(value: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(stringResource(R.string.rule_editor_app_picker_search)) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        ),
+        singleLine = true,
+        keyboardOptions = literalKeyboardOptions(ImeAction.Search),
+        keyboardActions = rememberClearFocusKeyboardActions(),
+    )
+}
+
+@Composable
+private fun PickerAppList(
+    apps: List<AppInfo>,
+    isLoading: Boolean,
+    selectedPackages: Set<String>,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        if (isLoading) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(items = apps, key = { it.packageName }) { app ->
+                    AppListItem(
+                        app = app,
+                        isSelected = app.packageName in selectedPackages,
+                        onToggle = { onToggle(app.packageName) },
                     )
-                    if (selectedCount > 0) {
-                        TextButton(
-                            onClick = { tempSelectedPackages = emptySet() },
-                        ) {
-                            Text(stringResource(R.string.rule_editor_app_picker_clear_all))
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Button(
-                    onClick = {
-                        val selectedAppInfos = availableApps
-                            .filter { tempSelectedPackages.contains(it.packageName) }
-                            .map { AppInfo(it.packageName, it.name) }
-                        onConfirm(selectedAppInfos)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                    ),
-                ) {
-                    Text(stringResource(R.string.rule_editor_app_picker_confirm))
                 }
             }
         }
@@ -259,8 +202,51 @@ fun AppSelectionPicker(
 }
 
 @Composable
+private fun PickerBottomBar(
+    selectedCount: Int,
+    onClearAll: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = pluralStringResource(R.plurals.rule_editor_app_picker_selected, selectedCount, selectedCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (selectedCount > 0) {
+                TextButton(onClick = onClearAll) {
+                    Text(stringResource(R.string.rule_editor_app_picker_clear_all))
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = onConfirm,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+            ),
+        ) {
+            Text(stringResource(R.string.rule_editor_app_picker_confirm))
+        }
+    }
+}
+
+@Composable
 private fun AppListItem(
-    app: AppDisplayInfo,
+    app: AppInfo,
     isSelected: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -287,13 +273,7 @@ private fun AppListItem(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            app.icon?.let { bitmap ->
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            AppIcon(packageName = app.packageName, appName = app.name, size = 48.dp)
         }
 
         // App info
@@ -314,67 +294,34 @@ private fun AppListItem(
             )
         }
 
-        // Selection indicator
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(
-                    if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (isSelected) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
+        SelectionIndicator(isSelected = isSelected)
     }
 }
 
-private data class AppDisplayInfo(val packageName: String, val name: String, val icon: ImageBitmap? = null)
-
-private suspend fun loadInstalledApps(
-    context: Context,
-    ioDispatcher: CoroutineDispatcher,
-): List<AppDisplayInfo> = withContext(ioDispatcher) {
-    val packageManager = context.packageManager
-    val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-
-    installedApps
-        .filter { app ->
-            // Filter out system apps without launch intent (likely not notification senders)
-            // But keep apps that can send notifications
-            (app.flags and ApplicationInfo.FLAG_SYSTEM) == 0 ||
-                packageManager.getLaunchIntentForPackage(app.packageName) != null ||
-                isDebugNotificationSource(app.packageName)
-        }
-        .sortedBy { app ->
-            packageManager.getApplicationLabel(app).toString()
-        }
-        .map { app ->
-            val appName = packageManager.getApplicationLabel(app).toString()
-            val icon = try {
-                packageManager.getApplicationIcon(app.packageName)
-                    .toBitmap(width = 128, height = 128)
-                    .asImageBitmap()
-            } catch (_: Exception) {
-                null
-            }
-            AppDisplayInfo(
-                packageName = app.packageName,
-                name = appName,
-                icon = icon,
+@Composable
+private fun SelectionIndicator(isSelected: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(
+                if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(16.dp),
             )
         }
+    }
 }
 
 @Preview(showBackground = true)
@@ -386,11 +333,12 @@ private fun AppSelectionPickerPreview() {
                 AppInfo("com.whatsapp", "WhatsApp"),
                 AppInfo("com.telegram", "Telegram"),
             ),
-            enabledApps = persistentListOf(
+            availableApps = persistentListOf(
                 AppInfo("com.whatsapp", "WhatsApp"),
                 AppInfo("com.telegram", "Telegram"),
                 AppInfo("com.slack", "Slack"),
             ),
+            isLoading = false,
             onDismiss = {},
             onConfirm = {},
         )

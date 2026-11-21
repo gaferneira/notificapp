@@ -22,7 +22,7 @@ const val DEFAULT_FLASH_DURATION_MS = 300L
 
 /**
  * Flash count is clamped to this range - a photosensitivity safety bound, not just a UI nicety,
- * since imported rules (Phase 2) could otherwise request an excessive strobe.
+ * since imported rules could otherwise request an excessive strobe.
  */
 const val MIN_FLASH_COUNT = 1
 const val MAX_FLASH_COUNT = 10
@@ -39,14 +39,12 @@ const val MAX_FLASH_DURATION_MS = 1000L
  * Configuration key for the rule-safety cooldown, in seconds: after this flash alert fires,
  * further matches are suppressed (backed by
  * [dev.gaferneira.notificapp.core.notification.action.NotificationThrottleTracker]) until the
- * window elapses. `0` disables cooldown - the flash fires on every match, as before this option
- * existed.
+ * window elapses. `0` disables cooldown - the flash fires on every match.
  */
 const val FLASH_COOLDOWN_SECONDS_KEY = "flash_cooldown_seconds"
 
 /**
- * Default flash cooldown in seconds - disabled, matching legacy rules persisted before this
- * option existed.
+ * Default flash cooldown in seconds - disabled, so the flash fires on every match.
  */
 const val DEFAULT_FLASH_COOLDOWN_SECONDS = 0
 

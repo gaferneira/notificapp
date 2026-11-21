@@ -21,7 +21,7 @@ internal fun FieldType.labelRes(): Int = when (this) {
     FieldType.BOOLEAN -> R.string.notification_detail_field_type_boolean
 }
 
-/** Visible outcome wording; `null` is a legacy row recorded before outcomes were tracked. */
+/** Visible outcome wording; `null` is a row with no recorded outcome. */
 @StringRes
 internal fun ActionOutcome?.labelRes(): Int = when (this) {
     ActionOutcome.SUCCESS -> R.string.notification_detail_outcome_success

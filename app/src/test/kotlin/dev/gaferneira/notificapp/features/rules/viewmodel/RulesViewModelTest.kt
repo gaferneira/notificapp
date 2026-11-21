@@ -214,7 +214,7 @@ class RulesViewModelTest {
         fun `a rule exported from a newer schema version sets a localized import error`() {
             // Given: an envelope from a future schema version
             val json = RuleJsonCodec.encode(createTestRule(name = "Bank payment"))
-                .replace("\"schemaVersion\": 2", "\"schemaVersion\": 999")
+                .replace("\"schemaVersion\": 1", "\"schemaVersion\": 999")
 
             // When: the text is received
             viewModel.onEvent(RulesEvent.OnRuleTextReceived(json))
@@ -291,7 +291,7 @@ class RulesViewModelTest {
         @Test
         fun `a file with a missing format is rejected with a wrong-format error`() {
             // When: receiving JSON that is not a Notificapp rules file
-            viewModel.onEvent(RulesEvent.OnRuleTextReceived("""{"schemaVersion": 2, "rules": []}"""))
+            viewModel.onEvent(RulesEvent.OnRuleTextReceived("""{"schemaVersion": 1, "rules": []}"""))
 
             // Then
             viewModel.uiState.value.importPreview shouldBe null
@@ -359,7 +359,7 @@ class RulesViewModelTest {
         @Test
         fun `a chosen file that is not a Notificapp file shows the wrong format error`() = runTest(testDispatcher) {
             // Given: valid JSON without the envelope format field (e.g. a plain .json file)
-            fileStore.documents["content://doc/2"] = """{"schemaVersion": 2, "rules": []}"""
+            fileStore.documents["content://doc/2"] = """{"schemaVersion": 1, "rules": []}"""
 
             viewModel.onEvent(RulesEvent.OnRuleFileChosen("content://doc/2"))
             testDispatcher.scheduler.advanceUntilIdle()

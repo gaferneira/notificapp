@@ -1,5 +1,7 @@
 package dev.gaferneira.notificapp.core.rulesharing
 
+// FROZEN at release v1 — never edit or regenerate; if this fails you broke the rule wire format: add a tolerant decode instead.
+
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ConditionCombinator
@@ -37,7 +39,7 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 
 /**
- * Locks the rules export wire format (v2) to a checked-in golden file. Any change to
+ * Locks the rules export wire format (v1) to a checked-in golden file. Any change to
  * [RuleJsonCodec.encode]'s output - a rename, a default change, a new required field - fails this
  * test instead of silently breaking every rule file already exported by users.
  *
@@ -49,7 +51,7 @@ import java.time.LocalTime
  */
 class RuleJsonCodecGoldenFileTest {
 
-    private val goldenFileResource = "/rule-export-v2.json"
+    private val goldenFileResource = "/rule-export-v1.json"
 
     private val fixtureFields = listOf(
         createTestField(id = "field-anchors", name = "Between Anchors", fieldType = FieldType.STRING, method = ExtractionMethod.TextBetweenAnchors(startAnchor = "Total: ", endAnchor = " kr")),

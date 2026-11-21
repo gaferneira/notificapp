@@ -20,7 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 
 /**
- * Unit tests for [WebhookPayloadBuilder] per design.md's Testing Strategy: FIELDS shape, TEMPLATE
+ * Unit tests for [WebhookPayloadBuilder] covering: FIELDS shape, TEMPLATE
  * substitution, JSON-escaping, and unknown-token handling. Pure JVM, no I/O.
  */
 class WebhookPayloadBuilderTest {

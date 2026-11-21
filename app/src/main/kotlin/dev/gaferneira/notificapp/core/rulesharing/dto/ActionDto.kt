@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  * app version with an action this version doesn't have) must not fail the whole import -
  * `RuleWireMapper` drops just that action and reports it as skipped.
  *
- * [fields] nests the extraction fields owned by the `save_data` action (schemaVersion 2+); every
+ * [fields] nests the extraction fields owned by the `save_data` action; every
  * other action type omits it (empty).
  */
 @Serializable

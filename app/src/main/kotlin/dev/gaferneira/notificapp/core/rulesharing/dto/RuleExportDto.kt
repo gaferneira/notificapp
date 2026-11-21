@@ -10,10 +10,10 @@ import kotlinx.serialization.Serializable
 const val RULE_EXPORT_FORMAT = "notificapp-rules"
 
 /**
- * Current version of the rule export wire format. Bump this and handle the previous version in
+ * Current version of the rule export wire format. Bump this and keep decoding earlier versions in
  * `RuleWireMapper`/`RuleJsonCodec.decode` if the shape of [RuleDto] ever needs a breaking change.
  */
-const val RULE_EXPORT_SCHEMA_VERSION = 2
+const val RULE_EXPORT_SCHEMA_VERSION = 1
 
 /**
  * Versioned envelope for sharing one or more rules as JSON (export/import, community rule

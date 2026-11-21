@@ -1,6 +1,8 @@
 # Architecture check baseline — grandfathered violations of rules the
 # `architectureCheck` Gradle task enforces (see app/build.gradle.kts).
 #
+# Currently EMPTY: every rule starts clean. The file stays as a shrink-only
+# escape hatch.
 #
 # Policy (same as config/detekt/baseline.xml): this file must SHRINK over
 # time. When you touch a file listed below, fix its violation and remove
@@ -23,13 +25,7 @@
 #   raw-exception-leak — repository/data-source catch blocks must not hand a
 #                       raw exception back through Result.failure(...); map it
 #                       to the Failure hierarchy first (ADR 006, DATA-07).
-#                       Every current call site predates that mapping helper,
-#                       so this rule freezes the count until it exists —
-#                       fixing it means adding the helper AND updating every
-#                       entry. Frozen at 42 as of the throttle-mode change,
-#                       which added one intentionally accepted new call site
-#                       (RuleExecutionRepositoryImpl.lastThrottleDeliveryAt)
-#                       rather than building the helper for a single method.
+#                       All previously grandfathered call sites have been fixed.
 #   contract-purity  — a feature's contract/ (its public UiState/Event/Effect
 #                       surface) must not import core.extraction internals
 #                       (ARCH-008)

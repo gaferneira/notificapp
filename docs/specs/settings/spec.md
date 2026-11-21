@@ -39,3 +39,27 @@ Settings SHALL offer notification retention (30 days / 90 days / Forever), enfor
 ### Requirement: About
 
 Settings SHALL show the app version, a Privacy Policy link, and an open-source licenses link.
+
+### Requirement: Local crash report
+
+On an uncaught exception the app SHALL overwrite a single app-private file with a crash report (UTC timestamp, app versionName/versionCode, Android SDK, device manufacturer/model, thread name, stack trace) and then let the process die normally; it SHALL NOT include logs, rules, database data or notification content beyond what appears in the exception itself, and writing failures SHALL never throw from the handler. The About section SHALL show a "Last crash report" row only while a report exists, with a caption stating the report stays on the device and is shared only by choice, a "Share" action (system share sheet, `text/plain`, no hardcoded recipient) and a "Delete" action. Nothing is sent automatically; no permission or network code is involved.
+
+#### Scenario: No crash, no row
+- GIVEN no crash report exists
+- WHEN Settings is shown
+- THEN the "Last crash report" row is not displayed
+
+#### Scenario: Sharing a report
+- GIVEN a crash report exists
+- WHEN the user taps Share
+- THEN the system share sheet opens with the report text and nothing is sent unless the user picks a destination
+
+#### Scenario: Deleting a report
+- GIVEN a crash report exists
+- WHEN the user taps Delete
+- THEN the file is removed and the row disappears
+
+#### Scenario: Writing fails
+- GIVEN the report file cannot be written
+- WHEN the app crashes
+- THEN the handler swallows the failure and the previous default handler still runs

@@ -1,7 +1,7 @@
 # alarm-playback Specification
 
 ## Purpose
-TBD - created by archiving change persistent-stoppable-alarm. Update Purpose after archive.
+Defines how a fired `CREATE_ALARM` action rings: until explicitly stopped, owned by a foreground service, with an ongoing notification offering Dismiss and a bounded Snooze, one active alarm at a time, and sound and vibration options.
 ## Requirements
 ### Requirement: Alarm rings until explicitly stopped
 When a matched rule triggers an enabled `CREATE_ALARM` action, the system SHALL play the configured alarm sound in a loop and (when vibration is enabled) vibrate repeatedly, continuing until the alarm is explicitly dismissed or snoozed by the user or by a subsequent stop request. The alarm SHALL NOT stop on its own after a single playback.
@@ -116,8 +116,8 @@ The system SHALL stop the ringing alarm when the user invokes the Snooze action 
 - **WHEN** the alarm fires
 - **THEN** the ongoing notification and full-screen UI do not offer a Snooze action
 
-#### Scenario: Legacy rule defaults to 3 max snoozes
-- **GIVEN** a `CREATE_ALARM` action persisted before this change, with no snooze-related config keys present
+#### Scenario: Alarm without snooze config defaults to 3 max snoozes
+- **GIVEN** a `CREATE_ALARM` action with no snooze-related config keys present
 - **WHEN** the rule is loaded and the alarm fires
 - **THEN** snooze is enabled with the existing 5-minute delay behavior
 - **AND** the max snooze count defaults to 3

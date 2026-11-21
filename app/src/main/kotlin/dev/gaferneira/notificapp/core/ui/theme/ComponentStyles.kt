@@ -11,8 +11,7 @@ val StyleScope.tokens: AppTokens
 
 /**
  * Component-level [Style] definitions for the `core/ui/components` package, built from
- * [AppTokens] instead of the ad-hoc `dp`/`.copy(alpha = ...)` literals that used to be
- * scattered across screens.
+ * [AppTokens] rather than ad-hoc `dp`/`.copy(alpha = ...)` literals in screens.
  */
 object NotificappStyles {
     val tonalCardStyle: Style = Style {

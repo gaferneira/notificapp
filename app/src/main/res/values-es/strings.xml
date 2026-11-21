@@ -600,7 +600,7 @@
     <string name="alarm_background_preset_lavender">Lavanda</string>
     <string name="alarm_background_preset_coral">Coral</string>
 
-    <!-- Phase 5: rule editor localization sweep -->
+    <!-- Rule editor -->
     <string name="add_field_title">Agregar campo</string>
     <string name="add_field_title_edit">Editar campo</string>
     <string name="add_field_save">Guardar</string>
@@ -990,7 +990,7 @@
     <string name="app_selection_category_shopping">Compras</string>
     <string name="app_selection_category_transport">Transporte</string>
 
-    <!-- Legacy keys previously missing a Spanish translation -->
+    <!-- Additional translations -->
     <string name="action_back">Atrás</string>
     <string name="alarm_action_dismiss">Descartar</string>
     <string name="alarm_action_snooze">Posponer</string>
@@ -1310,6 +1310,10 @@
     <string name="settings_about_tagline">Código abierto • Privacidad primero • Procesamiento local</string>
     <string name="settings_privacy_policy">Política de privacidad</string>
     <string name="settings_open_source_licenses">Licencias de código abierto</string>
+    <string name="settings_crash_report_title">Último informe de fallo</string>
+    <string name="settings_crash_report_caption">El informe se queda en este dispositivo y solo se comparte si tú lo decides. No contiene contenido de notificaciones, salvo lo que pueda aparecer en un mensaje de error.</string>
+    <string name="settings_crash_report_share">Compartir</string>
+    <string name="settings_crash_report_delete">Eliminar</string>
     <string name="settings_retry">Reintentar</string>
     <string name="home_banner_monitoring_paused">Monitoreo en pausa</string>
     <string name="home_banner_monitoring_paused_resume">Reanudar</string>

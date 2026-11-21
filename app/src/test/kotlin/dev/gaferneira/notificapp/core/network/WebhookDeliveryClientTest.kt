@@ -21,8 +21,7 @@ import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 
 /**
- * Unit tests for [WebhookDeliveryClient]'s outcome classification per design.md's Testing
- * Strategy: 200/201 -> Delivered, 500/408/429 -> ServerError, 400/401/404 -> ClientError,
+ * Unit tests for [WebhookDeliveryClient]'s outcome classification: 200/201 -> Delivered, 500/408/429 -> ServerError, 400/401/404 -> ClientError,
  * IOException -> NetworkError.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

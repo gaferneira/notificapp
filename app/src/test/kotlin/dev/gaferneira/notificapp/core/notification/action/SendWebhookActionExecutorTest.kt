@@ -18,7 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
 /**
- * Unit tests for [SendWebhookActionExecutor] per design.md's Testing Strategy: missing
+ * Unit tests for [SendWebhookActionExecutor] covering: missing
  * `webhook_id` -> SKIPPED; happy path builds a payload and enqueues exactly once.
  */
 class SendWebhookActionExecutorTest {

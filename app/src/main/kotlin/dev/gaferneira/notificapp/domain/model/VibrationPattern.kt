@@ -18,7 +18,7 @@ enum class VibrationPattern(
     val timings: LongArray,
     val repeatIndex: Int,
 ) {
-    /** The original alarm vibration pattern, unchanged from before this option was configurable. */
+    /** The default alarm vibration pattern: an 800 ms pulse followed by a 1 s pause. */
     BASIC_CALL(id = "basic_call", timings = longArrayOf(0, 800, 1000), repeatIndex = 0),
 
     /** A shorter, quicker double-pulse loop. */

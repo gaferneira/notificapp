@@ -15,7 +15,7 @@
     <!-- Raise the full-screen, call-style alarm UI over the lock screen (restricted on Android 14+) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
-    <!-- Send webhook test payloads to user-configured URLs (Webhook Management, Phase 4 PR1) -->
+    <!-- Send webhook test payloads to user-configured URLs (Webhook Management) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 17+: required to reach LAN hosts (e.g. homelab webhooks) when targeting SDK 37. -->
@@ -166,7 +166,7 @@
         <service
             android:name=".features.notification.MonitoringTileService"
             android:exported="true"
-            android:icon="@drawable/ic_monitoring_tile"
+            android:icon="@drawable/ic_notificapp_glyph"
             android:label="@string/monitoring_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

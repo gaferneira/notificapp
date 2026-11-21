@@ -22,7 +22,6 @@ import dev.gaferneira.notificapp.core.data.local.dao.WebhookDao
 import dev.gaferneira.notificapp.core.data.local.dao.WebhookDeliveryDao
 import dev.gaferneira.notificapp.core.data.local.migration.APP_DATABASE_MIGRATIONS
 import dev.gaferneira.notificapp.core.data.local.security.DatabasePassphraseProvider
-import dev.gaferneira.notificapp.core.data.local.security.DatabaseRekeyer
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import javax.inject.Singleton
 
@@ -37,8 +36,7 @@ internal object DatabaseModule {
 
     /**
      * Provides the Room database instance, encrypted at rest with SQLCipher (DATA-02). The
-     * passphrase is KeyStore-backed (see [DatabasePassphraseProvider]); pre-DATA-02 plaintext
-     * installs are rekeyed in place on first open rather than destroyed.
+     * passphrase is KeyStore-backed (see [DatabasePassphraseProvider]).
      *
      * @param context Application context
      * @return AppDatabase instance
@@ -51,7 +49,6 @@ internal object DatabaseModule {
     ): AppDatabase {
         System.loadLibrary("sqlcipher")
         val passphrase = passphraseProvider.getOrCreatePassphrase()
-        DatabaseRekeyer.rekeyIfNeeded(context, DATABASE_NAME, passphrase)
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
@@ -65,7 +62,7 @@ internal object DatabaseModule {
 
     /**
      * Debug builds may skip migrations during development; release builds must crash loudly on a
-     * missing migration rather than silently wiping user data (TD-10).
+     * missing migration rather than silently wiping user.
      */
     private fun RoomDatabase.Builder<AppDatabase>.applyDebugOnlyFallback(): RoomDatabase.Builder<AppDatabase> = if (BuildConfig.DEBUG) fallbackToDestructiveMigration() else this
 

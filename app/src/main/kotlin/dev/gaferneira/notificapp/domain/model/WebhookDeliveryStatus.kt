@@ -2,7 +2,7 @@ package dev.gaferneira.notificapp.domain.model
 
 /**
  * Coarse, at-a-glance delivery outcome for a [Webhook]'s most recent send attempt, surfaced as
- * the tri-state indicator on the webhook list (Rule Editor UI, Phase 4 PR2).
+ * the tri-state indicator on the webhook list (Rule Editor UI).
  */
 enum class WebhookDeliveryStatus {
     /** No delivery attempt recorded yet - e.g. a webhook never referenced by any action. */

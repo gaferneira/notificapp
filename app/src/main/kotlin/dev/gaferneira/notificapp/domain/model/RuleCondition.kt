@@ -22,7 +22,6 @@ sealed interface RuleCondition {
 
     /**
      * Matches based on a notification-derived string value (title, content, app name, ...).
-     * Carries today's pre-existing behavior, renamed from the previous flat `RuleCondition`.
      */
     @Immutable
     data class ContentMatchCondition(

@@ -5,6 +5,7 @@ import dev.gaferneira.notificapp.core.di.SettingsDataActions
 import dev.gaferneira.notificapp.core.notification.ClearCollectedDataUseCase
 import dev.gaferneira.notificapp.core.notification.EnforceRetentionUseCase
 import dev.gaferneira.notificapp.domain.BatteryOptimizationStatusProvider
+import dev.gaferneira.notificapp.domain.CrashReportStore
 import dev.gaferneira.notificapp.domain.NotificationListenerStatusProvider
 import dev.gaferneira.notificapp.domain.model.SelectedApp
 import dev.gaferneira.notificapp.domain.model.StorageStats
@@ -45,6 +46,13 @@ class SettingsViewModelTest {
     private lateinit var enforceRetentionUseCase: EnforceRetentionUseCase
     private lateinit var clearCollectedDataUseCase: ClearCollectedDataUseCase
     private var batteryIgnoring = true
+    private var crashReport: String? = null
+    private val crashReportStore = object : CrashReportStore {
+        override fun read(): String? = crashReport
+        override fun delete() {
+            crashReport = null
+        }
+    }
 
     @BeforeEach
     fun setUp() {
@@ -57,6 +65,7 @@ class SettingsViewModelTest {
         clearCollectedDataUseCase = mockk()
         coEvery { clearCollectedDataUseCase() } returns Result.success(Unit)
         batteryIgnoring = true
+        crashReport = null
         coEvery { storageStatsRepository.getStorageStats() } returns Result.success(
             StorageStats(
                 databaseSizeBytes = 0L,
@@ -79,7 +88,7 @@ class SettingsViewModelTest {
         selectedAppRepository = selectedAppRepository,
         userPreferencesRepository = userPreferencesRepository,
         batteryOptimizationStatus = BatteryOptimizationStatusProvider { batteryIgnoring },
-        dataActions = SettingsDataActions(enforceRetentionUseCase, clearCollectedDataUseCase, storageStatsRepository),
+        dataActions = SettingsDataActions(enforceRetentionUseCase, clearCollectedDataUseCase, storageStatsRepository, crashReportStore),
         ioDispatcher = testDispatcher,
     )
 
@@ -183,7 +192,7 @@ class SettingsViewModelTest {
                 selectedAppRepository = selectedAppRepository,
                 userPreferencesRepository = userPreferencesRepository,
                 batteryOptimizationStatus = BatteryOptimizationStatusProvider { batteryIgnoring },
-                dataActions = SettingsDataActions(enforceRetentionUseCase, clearCollectedDataUseCase, storageStatsRepository),
+                dataActions = SettingsDataActions(enforceRetentionUseCase, clearCollectedDataUseCase, storageStatsRepository, crashReportStore),
                 ioDispatcher = testDispatcher,
             )
             testDispatcher.scheduler.advanceUntilIdle()
@@ -253,7 +262,7 @@ class SettingsViewModelTest {
                 selectedAppRepository = selectedAppRepository,
                 userPreferencesRepository = failingPrefs,
                 batteryOptimizationStatus = BatteryOptimizationStatusProvider { true },
-                dataActions = SettingsDataActions(enforceRetentionUseCase, clearCollectedDataUseCase, storageStatsRepository),
+                dataActions = SettingsDataActions(enforceRetentionUseCase, clearCollectedDataUseCase, storageStatsRepository, crashReportStore),
                 ioDispatcher = testDispatcher,
             )
 
@@ -469,6 +478,60 @@ class SettingsViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.uiState.value.storageStats shouldBe null
+        }
+    }
+
+    @Nested
+    inner class CrashReportTests {
+
+        @Test
+        fun `row is hidden when no report exists`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns flow { emit(emptyList()) }
+
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.hasCrashReport shouldBe false
+        }
+
+        @Test
+        fun `row is shown when a report exists`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns flow { emit(emptyList()) }
+            crashReport = "report"
+
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.hasCrashReport shouldBe true
+        }
+
+        @Test
+        fun `share emits an effect carrying the report text`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns flow { emit(emptyList()) }
+            crashReport = "report"
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnShareCrashReportClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.ShareCrashReport("report")
+            }
+        }
+
+        @Test
+        fun `delete removes the report and hides the row`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns flow { emit(emptyList()) }
+            crashReport = "report"
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(UiEvent.OnDeleteCrashReportClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            crashReport shouldBe null
+            viewModel.uiState.value.hasCrashReport shouldBe false
         }
     }
 }

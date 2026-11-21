@@ -24,7 +24,7 @@ import javax.inject.Inject
  * Implementation of [WebhookRepository]. Mirrors [SelectedAppRepositoryImpl]'s conventions:
  * `Result<T>` (ADR 006), injected IO dispatcher (ADR 008). `saveWebhook` re-runs
  * [Webhook.validate] as a defense-in-depth guard so any caller - not just the editor ViewModel -
- * is protected (see design.md's Validation section).
+ * is protected.
  */
 internal class WebhookRepositoryImpl @Inject constructor(
     private val dao: WebhookDao,

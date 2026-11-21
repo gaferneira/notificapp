@@ -56,9 +56,6 @@ private val wireEnumJson = Json { ignoreUnknownKeys = true }
  */
 internal const val MAX_CONDITION_DEPTH = 5
 
-private const val LEGACY_NOT_CONTAINS = "not_contains"
-private const val LEGACY_RAW_CONTENT = "raw_content"
-
 private fun <T> T.toWireString(serializer: KSerializer<T>): String = wireEnumJson.encodeToJsonElement(serializer, this).jsonPrimitive.content
 
 private fun <T> String.fromWireStringOrNull(serializer: KSerializer<T>): T? = try {
@@ -284,19 +281,13 @@ private fun ConditionDto.toDomain(depth: Int): RuleCondition {
     if (depth > MAX_CONDITION_DEPTH) throw RuleImportFailure.NestedTooDeeply(MAX_CONDITION_DEPTH)
     return when (this) {
         is ConditionDto.ContentMatch -> {
-            // Legacy wire value: `not_contains` was an operator before `negate` existed.
-            val legacyNotContains = operator == LEGACY_NOT_CONTAINS
             RuleCondition.ContentMatchCondition(
                 id = id,
-                condition = if (condition == LEGACY_RAW_CONTENT) {
-                    MatchingCondition.TITLE_OR_CONTENT
-                } else {
-                    condition.fromWireStringStrict(MatchingCondition.serializer(), "condition type")
-                },
-                operator = if (legacyNotContains) MatchingOperator.CONTAINS else operator.fromWireStringStrict(MatchingOperator.serializer(), "operator"),
-                values = values.ifEmpty { listOfNotNull(value) },
+                condition = condition.fromWireStringStrict(MatchingCondition.serializer(), "condition type"),
+                operator = operator.fromWireStringStrict(MatchingOperator.serializer(), "operator"),
+                values = values,
                 ignoreCase = ignoreCase,
-                negate = negate || legacyNotContains,
+                negate = negate,
             ).also(::requireImportableValue)
         }
         is ConditionDto.ExtractedValue -> RuleCondition.ExtractedValueCondition(

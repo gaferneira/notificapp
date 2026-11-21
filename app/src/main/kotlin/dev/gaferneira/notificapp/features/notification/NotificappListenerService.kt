@@ -11,6 +11,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import dagger.hilt.android.AndroidEntryPoint
+import dev.gaferneira.notificapp.core.common.isBlockedPackage
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.notification.NotificationNormalizer
@@ -253,7 +254,7 @@ class NotificappListenerService :
     /**
      * Check if an app is enabled for monitoring.
      */
-    private fun isAppEnabled(packageName: String): Boolean = packageName in enabledPackageNames
+    private fun isAppEnabled(packageName: String): Boolean = packageName in enabledPackageNames && !isBlockedPackage(packageName, this.packageName)
 
     /**
      * Determine if a notification should be skipped.

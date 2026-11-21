@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.core.di
 
 import dev.gaferneira.notificapp.core.notification.ClearCollectedDataUseCase
 import dev.gaferneira.notificapp.core.notification.EnforceRetentionUseCase
+import dev.gaferneira.notificapp.domain.CrashReportStore
 import dev.gaferneira.notificapp.domain.repository.StorageStatsRepository
 import javax.inject.Inject
 
@@ -13,4 +14,5 @@ class SettingsDataActions @Inject constructor(
     val enforceRetention: EnforceRetentionUseCase,
     val clearCollectedData: ClearCollectedDataUseCase,
     val storageStatsRepository: StorageStatsRepository,
+    val crashReportStore: CrashReportStore,
 )

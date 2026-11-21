@@ -30,7 +30,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
-/** Mirrors the ViewModel's private `DEFAULT_CHECKED_BUILTINS` (task 5.6). */
+/** Mirrors the ViewModel's private `DEFAULT_CHECKED_BUILTINS`. */
 private val DEFAULT_CHECKED_BUILTIN_TOKENS = setOf(
     WEBHOOK_BUILTIN_TITLE,
     WEBHOOK_BUILTIN_CONTENT,

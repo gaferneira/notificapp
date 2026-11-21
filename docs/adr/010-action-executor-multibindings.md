@@ -4,26 +4,24 @@
 Accepted
 
 ## Context
-Rule actions are executed in a `when (action.type)` block inside `NotificappListenerService` with a silent `else` for unimplemented types. Every new action (webhook, alarm, AI) requires editing the OS-bound service. Executions are recorded as "triggered" before anything runs, so history can claim an action happened when it failed. Dismiss/snooze additionally require the live `NotificationListenerService` instance, which Hilt cannot inject elsewhere.
+Rule actions (dismiss, snooze, reply, flash, alarm, read aloud, save data, send webhook) must be added without editing an OS-bound service, must report truthfully what happened, and some need the live `NotificationListenerService` instance, which Hilt cannot inject elsewhere.
 
 ## Decision
-1. **One `ActionExecutor` per `ActionType`**, registered via Hilt multibindings (`@Binds @IntoMap @ActionTypeKey(...)`). An `ActionDispatcher` looks up the handler for each enabled action; a missing handler yields an explicit `SKIPPED`, never a silent no-op. Adding an action type = one new class + one binding line; no existing execution code changes.
-
-2. **`SystemNotificationController`** — a narrow interface (`cancel(sbnKey)`, `snooze(sbnKey, durationMs)`) implemented by the listener service and published to a `@Singleton` holder (`AtomicReference`) in `onListenerConnected()` / cleared in `onListenerDisconnected()`. System-dependent executors consume the holder and return `SKIPPED` when the listener is not connected. Executors are thereby testable with fakes.
-
-3. **Per-action outcomes** (`SUCCESS` / `FAILED` / `SKIPPED`) are returned by the dispatcher, stored on `RuleExecution` (JSON column `action_outcomes`, additive Room migration), and surfaced in the Notification Detail screen. Actions execute before the execution record is saved so the record reflects what actually happened.
-
-4. **Action configuration stays schemaless**: `RuleAction.config: Map<String, String>` is a deliberate choice — new action types need no migration. Convention: access config only through typed readers per action type (e.g., `getSnoozeDurationMinutes()`), never raw key lookups at call sites.
+1. **One `ActionExecutor` per `ActionType`**, registered with Hilt multibindings (`@Binds @IntoMap @ActionTypeKey(...)` in `core/di/ActionModule.kt`). The contract is `suspend execute(notification, action, extractedFields): ActionOutcome` (`domain/action/ActionExecutor.kt`). `ActionDispatcher` looks up the executor for each enabled action: a missing executor yields `SKIPPED`, an exception yields `FAILED`, never a crash or silent no-op. Adding an action type is one class plus one binding.
+2. **`SystemNotificationController`** is a narrow interface (`cancel`, `snooze`, `isDismissable`, `reply`) implemented by the listener service and published to a `@Singleton` `SystemNotificationControllerHolder` while connected. System-dependent executors read the holder and return `SKIPPED` when the listener is not connected, so they test with fakes.
+3. **Outcomes** are `SUCCESS`, `FAILED`, `SKIPPED` and `SUPPRESSED` (matched but intentionally dropped, for example a throttle or cooldown window still open, or a terminal action that lost to another). `RuleExecution.actionResults` stores one `ActionResult {actionId, type, outcome, reason}` per enabled action in the JSON column `rule_executions.action_results`; `reason` is an optional stable snake_case code (for example `superseded_by_dismiss`). Actions run before the execution is saved, so the record reflects what happened; dry-run rules execute nothing and record no outcomes.
+4. **Two-phase execution** is planned by the pure `ActionPlan` across all matched rules: phase one runs every rule's enabled non-terminal actions; phase two runs at most one terminal action (dismiss or snooze): the first dismiss in match order wins, otherwise the first snooze, and every other terminal action is recorded `SUPPRESSED` without running.
+5. **Action configuration is schemaless**: `RuleAction.config: Map<String, String>`, so new action types need no schema change. It is accessed only through typed readers per action type (for example `getSnoozeDurationMinutes()`), never raw key lookups at call sites.
+6. **Delegating executors** (alarm, webhook) return `SUCCESS` meaning "successfully initiated", not "effects finished" (ADR 013).
 
 ## Consequences
 
 **Positive:**
-- Webhook (Phase 4), alarm, and AI actions become additive changes, not service surgery
-- Execution history is truthful; failures and skips are visible to the user (a "never fail silently" guiding principle in `docs/roadmap.md`)
-- Executors unit-test with fake controllers; no emulator required
-- Outcome data captured from day one — retrofitting it after webhooks would mean unfillable history
+- New actions are additive; no service surgery.
+- Execution history is truthful, and failures and skips are visible to the user.
+- Executors unit-test with fakes; `ActionModuleTest` guards that every `ActionType` has a binding.
 
 **Negative:**
-- Multibinding indirection is less discoverable than a `when` block (mitigated by the `ActionModule` listing all bindings in one file)
-- The holder pattern introduces nullable system access that every system-dependent executor must handle (by design — the listener genuinely may be disconnected)
-- Stringly-typed config trades compile-time safety for schema flexibility; the typed-reader convention is discipline, not enforcement
+- Multibinding indirection is less discoverable than a `when` block (mitigated by listing all bindings in `ActionModule`).
+- System-dependent executors must handle a disconnected listener (by design).
+- Stringly-typed config trades compile-time safety for flexibility; the typed-reader convention is discipline, not enforcement.

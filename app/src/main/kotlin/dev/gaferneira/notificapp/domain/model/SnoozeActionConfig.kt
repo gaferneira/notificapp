@@ -100,8 +100,8 @@ fun RuleAction.getSnoozeDurationMinutes(): Int = getValidSnoozeDurationMinutes()
 fun RuleAction.getValidSnoozeDurationMinutes(): Int? = (config[SNOOZE_DURATION_MINUTES_KEY]?.toIntOrNull() ?: DEFAULT_SNOOZE_DURATION_MINUTES).takeIf { it > 0 }
 
 /**
- * Get the snooze mode, defaulting to [SnoozeMode.DURATION] if not set or unrecognized - this
- * keeps rules saved/exported before [SnoozeMode.SCHEDULED] existed behaving exactly as before.
+ * Get the snooze mode, defaulting to [SnoozeMode.DURATION] if not set or unrecognized (a rule
+ * without the key is a plain duration snooze).
  */
 fun RuleAction.getSnoozeMode(): SnoozeMode = config[SNOOZE_MODE_KEY]
     ?.let { raw -> SnoozeMode.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } }

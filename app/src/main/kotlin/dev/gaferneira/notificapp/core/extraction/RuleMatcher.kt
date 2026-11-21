@@ -16,7 +16,7 @@ import java.time.temporal.ChronoUnit
  * No Android dependencies - fully unit testable. "Now" arrives as a parameter (never read from a
  * clock internally) so day-of-week/time-range evaluation stays a pure function of its inputs -
  * `core/extraction` cannot depend on `core/notification`'s `CurrentTimeProvider` (reverse
- * dependency), per this change's design D2/D6.
+ * dependency).
  */
 object RuleMatcher {
 

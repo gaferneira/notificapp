@@ -39,7 +39,7 @@ import java.io.IOException
 import java.sql.SQLException
 
 /**
- * Automated no-log guarantee test (design.md): exercises [WebhookRepositoryImpl],
+ * Automated no-log guarantee test: exercises [WebhookRepositoryImpl],
  * [WebhookTestClient], [WebhookDeliveryClient], [WebhookDeliveryRepositoryImpl], and
  * [WebhookDeliveryWorker] failure paths (dao exception, malformed header value, network error,
  * client-error delivery) with a fixed sample `authValue`/payload and asserts it never appears in

@@ -1,7 +1,7 @@
 # alarm-fullscreen-ui Specification
 
 ## Purpose
-TBD - created by archiving change alarm-fullscreen-call-ui. Update Purpose after archive.
+Defines the full-screen, call-style presentation of a ringing alarm: lock-screen display, large controls, per-alarm presentation and background options, and the fallback to the notification when full-screen intent is unavailable.
 ## Requirements
 ### Requirement: Ringing alarm presents a full-screen call-style UI
 While an alarm is ringing, the system SHALL present a full-screen, phone-call-style UI (`AlarmActivity`) launched via a full-screen intent attached to the ongoing alarm notification. The full-screen UI SHALL be shown in addition to — not instead of — the ongoing notification, so the notification remains the fallback surface. The `AlarmCallScreen`'s root `Surface` SHALL render the alarm action's configured background: the current app theme background when the type is `NONE` or unset, the selected preset color/gradient when `PRESET`, or the persisted custom image (via Coil `AsyncImage`) when `IMAGE`. If an `IMAGE` background fails to load (e.g. permission revoked, file deleted), the surface SHALL fall back to the theme background rather than failing to render.

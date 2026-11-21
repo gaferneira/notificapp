@@ -15,7 +15,7 @@ import javax.inject.Singleton
  * Builds the encrypted [AppDatabase] singleton off the main thread at process start.
  *
  * Constructing it touches disk (SharedPreferences for the passphrase, native library lookup,
- * KeyStore, possible rekey). Without a warm-up, the first consumer — often
+ * KeyStore). Without a warm-up, the first consumer — often
  * `NotificappListenerService.onCreate()` on the main thread — pays that cost and trips StrictMode.
  * Dagger's singleton lock makes any early main-thread consumer wait for this build instead of
  * duplicating it.

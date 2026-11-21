@@ -53,7 +53,7 @@ class NotificationThrottleTracker @Inject constructor(
 
         val last = lastDelivered[key]?.at
             ?: dbLastDeliveredAt(actionId, packageName, since = now - windowMs)?.also { lastDelivered[key] = Delivery(it, windowMs) }
-        // A delivery recorded before the last edit no longer counts (D5 - window resets on edit).
+        // A delivery recorded before the last edit no longer counts (the window resets on edit).
         val effectiveLast = last?.takeIf { it >= resetAt }
 
         val deliver = effectiveLast == null || (now - effectiveLast) >= windowMs

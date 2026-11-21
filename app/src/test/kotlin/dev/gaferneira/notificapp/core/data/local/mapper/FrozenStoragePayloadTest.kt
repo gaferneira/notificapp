@@ -118,8 +118,8 @@ class FrozenStoragePayloadTest {
     }
 
     @Test
-    fun `legacy NOT_CONTAINS and RAW_CONTENT condition payload still decodes`() {
-        val payload = """{"type":"content_match","id":"c-old","condition":"RAW_CONTENT","operator":"NOT_CONTAINS","value":"spam"}"""
+    fun `negated TITLE_OR_CONTENT condition payload decodes`() {
+        val payload = """{"type":"content_match","id":"c-neg","condition":"TITLE_OR_CONTENT","operator":"CONTAINS","values":["spam"],"negate":true}"""
 
         val decoded = condition(payload) as RuleCondition.ContentMatchCondition
 

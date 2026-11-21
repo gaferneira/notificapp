@@ -56,7 +56,7 @@ import javax.inject.Inject
  *
  * `exportRows` receives an already-open [OutputStream] `sink` rather than a file path, so
  * temp-file-then-rename atomicity at the final share-sheet destination is the caller's
- * responsibility (see `design.md`): this method's contract is to snapshot the matching ID set once,
+ * responsibility: this method's contract is to snapshot the matching ID set once,
  * stream fixed-size batches without ever materializing the full result set, and surface any
  * failure as [Result.failure] so the caller knows not to rename a partial temp file into place.
  */
@@ -411,7 +411,7 @@ internal class DataBrowserRepositoryImpl @Inject constructor(
         const val INITIAL_LOAD_SIZE = 100
         const val TREND_WINDOW_DAYS = 30
 
-        /** Fixed-size ID-set batching for streaming export (design.md, LOCKED). */
+        /** Fixed-size ID-set batching for streaming export. */
         const val EXPORT_BATCH_SIZE = 1000
     }
 }

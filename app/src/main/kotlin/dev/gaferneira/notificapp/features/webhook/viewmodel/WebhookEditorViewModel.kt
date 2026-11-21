@@ -33,7 +33,7 @@ import javax.inject.Inject
  *
  * MUST preserve the loaded [UiState.id] when building the [Webhook] for save in edit mode -
  * never call the [Webhook] constructor without an explicit id, or the default
- * `UUID.randomUUID()` would silently turn an edit into a duplicate insert (design.md).
+ * `UUID.randomUUID()` would silently turn an edit into a duplicate insert.
  */
 @HiltViewModel
 class WebhookEditorViewModel @Inject constructor(
