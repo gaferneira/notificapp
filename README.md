@@ -4,67 +4,67 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84.svg)](https://developer.android.com)
-[![Status](https://img.shields.io/badge/Status-pre--release-orange.svg)](docs/roadmap.md)
+[![Release](https://img.shields.io/github/v/release/gaferneira/notificapp)](https://github.com/gaferneira/notificapp/releases/latest)
 
-Create rules that act on your notifications automatically: dismiss the noise, snooze things until later, get alerted for what matters — or extract the data inside them (amounts, tracking numbers, dates) into a structured dataset you own. **If this notification, then that.** All on your device.
+Rules that act on your notifications automatically: dismiss the noise, snooze things until later, get alerted for what matters. And unlike other notification tools, Notificapp can also **read** them: it extracts the data inside (amounts, tracking numbers, dates) into a structured dataset you own. **If this notification, then that.** All on your device.
 
-<!-- TODO: 30-second demo GIF here — a rule matching a notification → action firing → extracted data appearing -->
+| Home | Insights | Rule templates | Settings |
+|:---:|:---:|:---:|:---:|
+| <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_home.jpg" width="200" alt="Home: monitoring status, weekly stats and recent rule activity"> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_insights.jpg" width="200" alt="Insights: captured notifications, actions and extracted values over time"> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_rule_templates.jpg" width="200" alt="Rule templates for finance, reminders and deliveries"> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_settings.jpg" width="200" alt="Settings: monitoring, webhooks and appearance"> |
 
-## What can you do with it?
+## What you can do
 
-- **Build a spending tracker out of your bank's notifications** — every *"You paid €12.50 at…"* push becomes a structured row (amount, merchant, date) in a dataset on your phone. No bank API needed, no third-party finance app reading your account.
-- **Never lose a tracking number again** — extract the carrier, tracking code, and status from every delivery notification; all your packages in one searchable place.
-- **Silence the noise** — auto-dismiss the *"20% off this weekend!"* spam, snooze the group chat until after work, keep the notifications you actually read.
-- **Bridge notifications into your smart home** — "package delivered" makes Home Assistant announce it on your speakers; a bank payment updates your budget dashboard the second it happens.
-- **Make critical alerts impossible to miss** — a server-down or security notification can flash your camera light or fire an alarm, even on silent.
-- **Own everything** — browse, filter, and export your extracted data anytime; it never leaves your device unless *you* send it somewhere.
+- **Track spending from your bank's notifications**: every *"You paid €12.50 at…"* becomes a row (amount, merchant, date). No bank API, no third-party finance app.
+- **Keep every tracking number**: carrier, code and status from delivery notifications, in one searchable place.
+- **Silence the noise**: auto-dismiss promo spam, snooze the group chat until after work.
+- **Bridge notifications to your smart home**: send extracted data to Home Assistant or any server via webhooks.
+- **Never miss a critical alert**: flash the camera light or ring an alarm, even on silent.
+- **Own your data**: browse, filter and export it as CSV or JSON anytime.
 
 ## How it works
 
-1. **Select apps to monitor** — only notifications from apps you enable are ever captured
-2. **Create rules from real notifications** — pick a notification as a sample and define match conditions (6 operators, invertible, or on extracted values like "amount > 500")
-3. **Choose what happens** — dismiss, snooze, extract data fields, and more actions per rule
-4. **Rules run automatically** — actions fire as notifications arrive; extracted data becomes structured, typed records (text, number, date, currency)
-
-## The data superpower
-
-Most notification tools stop at managing alerts. Notificapp can also **read** them. Notifications are often the only data interface an app exposes — your bank doesn't give you an API, but it notifies you about every transaction. Extraction rules (12 methods: regex, text anchors, keywords, smart amount/date/time/number/code detection, ...) turn that text into a queryable personal dataset that never leaves your phone. No other notification automation app does this.
+1. **Select apps to monitor**: only notifications from apps you enable are captured.
+2. **Create a rule from a real notification**: match on app, text, or a detected amount (e.g. "amount > 500"), or start from a template.
+3. **Choose what happens**: dismiss, snooze, alarm, flash, read aloud, webhook, or extract data fields.
+4. **Rules run automatically** as notifications arrive. Test them against past notifications or in dry-run mode first.
 
 ## Privacy
 
-Notification access is one of Android's most sensitive permissions — it can see private messages and OTPs. Notificapp's answer:
+Notification access is one of Android's most sensitive permissions: it can see private messages and one-time codes. Notificapp's answer:
 
-- **All your data stays on your device** — captured notifications and extracted data live in a local database you can wipe anytime; there is no cloud, no account, no sync
+- **Everything stays on your device**: an encrypted local database, no cloud, no account, no sync
 - Only apps you explicitly select are captured
 - No analytics, no telemetry, no third-party SDKs
+- Network use is opt-in: webhooks to *your* servers, configured per rule ([ADR 012](docs/adr/012-local-first-network-policy.md))
 - Fully open source under GPL-3.0, so all of the above is auditable
 
-Details in [PRIVACY.md](PRIVACY.md). Webhook delivery (to *your* servers) is opt-in and per-rule — nothing is sent anywhere unless you configure it — see [ADR 012](docs/adr/012-local-first-network-policy.md).
+Details in [PRIVACY.md](PRIVACY.md).
 
-## Status
+## Install
 
-Version 1.0. Included: notification capture, inbox with search/filters, the rule engine (conditions + extraction), a rule editor with starter templates, dismiss/snooze/alarm/flash/read-aloud/send-reply (beta) actions, webhooks with a retry queue, rule sharing (import/export) and backtesting, an insights dashboard and a data browser with CSV/JSON export, password-encrypted backup and restore, a Quick Settings tile to pause monitoring, and English and Spanish translations. Next: finishing the translation of the remaining screens, the F-Droid release, and optional on-device AI extraction. See the full [roadmap](docs/roadmap.md).
+- **GitHub Releases**: download the signed APK from the [latest release](https://github.com/gaferneira/notificapp/releases/latest).
+- **F-Droid**: submitted, coming soon. F-Droid ships the same developer-signed APK (reproducible build), so you can switch between the two without reinstalling.
 
-**Installation:** build from source (below). Distribution is through F-Droid; Play Store distribution is deferred.
+After installing, grant Notification Access when prompted.
 
 ## Building from source
 
-Requirements: Android Studio (latest stable), JDK 17+.
+Requirements: Android Studio (latest stable), JDK 17+ (release builds use JDK 21, see [RELEASING.md](docs/RELEASING.md)).
 
 ```bash
-git clone https://github.com/gaferneira/Notificapp.git
-cd Notificapp
+git clone https://github.com/gaferneira/notificapp.git
+cd notificapp
 ./gradlew assembleDebug
 ```
 
-Install the APK from `app/build/outputs/apk/debug/`, launch, and grant Notification Access when prompted.
+The APK is in `app/build/outputs/apk/debug/`.
 
 ## Contributing
 
-Contributions are welcome — **including from non-programmers**:
+Contributions are welcome, **including from non-programmers**:
 
-- 📖 Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started
-- 🧩 **Know an app worth automating or extracting data from?** Open a [rule request](../../issues/new?template=rule_request.yml) — community-contributed rules are the heart of this project
+- 📖 Start with [CONTRIBUTING.md](CONTRIBUTING.md)
+- 🧩 **Know an app worth automating or extracting data from?** Open a [rule request](../../issues/new?template=rule_request.yml). Community rules are the heart of this project.
 - 🐛 [Report bugs](../../issues/new?template=bug_report.yml) · 💡 [Suggest features](../../issues/new?template=feature_request.yml)
 - 🔒 Security issues: see [SECURITY.md](SECURITY.md) (never public issues)
 
@@ -72,16 +72,17 @@ Contributions are welcome — **including from non-programmers**:
 
 | Doc | Contents |
 |-----|----------|
-| [Roadmap](docs/roadmap.md) | Product positioning, v1 scope, post-v1 ideas, what's out of scope |
+| [Capabilities](docs/capabilities.md) | Every shipped feature: conditions, extraction methods, actions, screens |
+| [Roadmap](docs/roadmap.md) | Product direction, what's next, what's out of scope |
 | [Architecture](docs/ARCHITECTURE.md) | MVI + feature-first structure, rule pipeline, coding standards |
-| [ADRs](docs/adr/) | 16 architecture decision records |
-| [Capabilities](docs/capabilities.md) | Present-tense map of every shipped feature |
+| [ADRs](docs/adr/) | Architecture decision records |
+| [Releasing](docs/RELEASING.md) | Versioning, release script, F-Droid reproducible builds |
 | [Privacy](PRIVACY.md) | What the app can see, stores, and (never) sends |
 
 ## Tech stack
 
-Kotlin · Jetpack Compose + Material 3 · MVI · Hilt · Room · Navigation3 · Paging3 · Coroutines/Flow · JUnit 5 + Kotest + MockK
+Kotlin · Jetpack Compose + Material 3 · MVI · Hilt · Room + SQLCipher · Navigation3 · Paging3 · Coroutines/Flow · JUnit 5 + Kotest + MockK
 
 ## License
 
-[GPL-3.0](LICENSE) — free to use, study, modify, and share; forks stay open source.
+[GPL-3.0](LICENSE): free to use, study, modify, and share; forks stay open source.
