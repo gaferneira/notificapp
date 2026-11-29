@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.paging.PagingSource
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.cash.turbine.test
 import dev.gaferneira.notificapp.core.data.local.AppDatabase
 import dev.gaferneira.notificapp.core.data.local.entity.ExtractedFieldValueEntity
 import dev.gaferneira.notificapp.core.data.local.entity.NotificationEntity
@@ -16,15 +17,9 @@ import dev.gaferneira.notificapp.domain.model.DataSort
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -304,14 +299,15 @@ class DataRecordQueriesTest {
 
     @Test
     fun `totals re-emit when a matching value is deleted`() = runBlocking<Unit> {
-        val emissions = mutableListOf<List<DataTotalRow>>()
-        val job = launch(Dispatchers.Unconfined) { totals().toList(emissions) }
-        yield()
-        database.dataBrowserDao().deleteByExecutionIds(listOf("e1"))
-        withTimeout(5_000) { while (emissions.size < 2) delay(20) }
-        job.cancel()
+        totals().test {
+            // The first emission means Room is observing the tables; deleting earlier races it.
+            awaitItem().single().sum shouldBe (329.9 plusOrMinus 1e-9)
 
-        emissions.last().single().sum shouldBe 80.0
+            dao.deleteByExecutionIds(listOf("e1"))
+
+            awaitItem().single().sum shouldBe 80.0
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
@@ -379,14 +375,15 @@ class DataRecordQueriesTest {
 
     @Test
     fun `top values re-emit when a matching value is deleted`() = runBlocking<Unit> {
-        val emissions = mutableListOf<List<DataTopValueRow>>()
-        val job = launch(Dispatchers.Unconfined) { topValues().toList(emissions) }
-        yield()
-        database.dataBrowserDao().deleteByExecutionIds(listOf("e1"))
-        withTimeout(5_000) { while (emissions.size < 2) delay(20) }
-        job.cancel()
+        topValues().test {
+            // The first emission means Room is observing the tables; deleting earlier races it.
+            awaitItem().map { it.valueText } shouldContainExactlyInAnyOrder listOf("ICA Maxi", "Coop")
 
-        emissions.last().map { it.valueText } shouldBe listOf("Coop")
+            dao.deleteByExecutionIds(listOf("e1"))
+
+            awaitItem().map { it.valueText } shouldBe listOf("Coop")
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
