@@ -12,6 +12,9 @@ jobs:
   release:
     name: Build and publish release
     runs-on: ubuntu-latest
+    # The repo's default GITHUB_TOKEN is read-only; creating the GitHub Release needs write.
+    permissions:
+      contents: write
     outputs:
       version_code: ${{ steps.validate.outputs.version_code }}
     steps:
