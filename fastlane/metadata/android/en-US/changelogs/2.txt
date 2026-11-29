@@ -1,1 +1,2 @@
-* Build the GitHub Release without signing secrets
+* The app is now signed by its developer and built reproducibly, so F-Droid ships the developer-signed APK
+* No changes to features or your data
