@@ -424,6 +424,7 @@ internal fun Throwable.toImportErrorText(): UiText = when (this) {
     is RuleImportFailure.InvalidSchedule -> UiText.StringResource(R.string.rules_import_error_invalid_schedule, arrayOf(value))
     is RuleImportFailure.NestedTooDeeply -> UiText.StringResource(R.string.rules_import_error_too_deep, arrayOf(maxDepth))
     is RuleImportFailure.InvalidExtractedValueCondition -> UiText.StringResource(R.string.rules_import_error_invalid_extracted_value)
+    is RuleImportFailure.InvalidDetectedValueCondition -> UiText.StringResource(R.string.rules_import_error_invalid_detected_value)
     is RuleImportFailure.InvalidRegex -> UiText.StringResource(R.string.rules_import_error_invalid_regex, arrayOf(pattern))
     is RuleImportFailure.WrongFormat -> UiText.StringResource(R.string.rules_import_error_wrong_format)
     is RuleImportFailure.DanglingWebhookRef, is RuleImportFailure.InvalidWebhook -> UiText.StringResource(R.string.rules_import_error_webhook)

@@ -66,6 +66,7 @@ object RuleMatcher {
     ): Boolean = when (condition) {
         is RuleCondition.ContentMatchCondition -> matchesContent(notification, condition)
         is RuleCondition.ExtractedValueCondition -> ExtractedValueMatcher.matches(condition, extracted, now.toLocalDate())
+        is RuleCondition.DetectedValueCondition -> DetectedValueMatcher.matches(condition, notification.title, notification.content)
         is RuleCondition.DayOfWeekCondition -> now.dayOfWeek in condition.days
         is RuleCondition.TimeRangeCondition -> matchesTimeRange(condition, now.toLocalTime().truncatedTo(ChronoUnit.MINUTES))
         // An empty group is fail-closed (unlike the top-level list, where empty means "global rule").

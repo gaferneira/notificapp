@@ -561,6 +561,7 @@
     <string name="rules_import_error_unknown_value">This rule uses an option this version of Notificapp doesn\'t recognize (\"%1$s\"). It may require a newer version.</string>
     <string name="rules_import_error_too_deep">This rule\'s conditions are nested too deeply (max %1$d levels) and can\'t be imported.</string>
     <string name="rules_import_error_blank_condition_value">A condition of this rule has no value to match, so it can\'t be imported.</string>
+    <string name="rules_import_error_invalid_detected_value">A number or amount condition of this rule is invalid, so it can\'t be imported.</string>
     <string name="rules_import_error_invalid_extracted_value">A condition of this rule compares an extracted value that doesn\'t exist or doesn\'t fit its type, so it can\'t be imported.</string>
     <string name="rules_import_error_invalid_regex">A condition of this rule uses an invalid regular expression (\"%1$s\") and can\'t be imported.</string>
     <string name="rules_import_error_unknown_combinator">This rule uses unknown condition logic (\"%1$s\"; expected ALL or ANY), so it can\'t be imported.</string>
@@ -657,6 +658,27 @@
     <string name="condition_extracted_summary_no_value">%1$s %2$s</string>
     <string name="condition_extracted_negated">Not: %1$s</string>
     <string name="condition_extracted_missing_field">(removed field)</string>
+    <string name="condition_type_detected_value">Number or amount</string>
+    <string name="condition_detected_amount">Amount</string>
+    <string name="condition_detected_amount_first">1st amount</string>
+    <string name="condition_detected_amount_second">2nd amount</string>
+    <string name="condition_detected_amount_third">3rd amount</string>
+    <string name="condition_detected_amount_last">Last amount</string>
+    <string name="condition_detected_amount_nth">Amount #%1$d</string>
+    <string name="condition_detected_number">Number</string>
+    <string name="condition_detected_number_first">1st number</string>
+    <string name="condition_detected_number_second">2nd number</string>
+    <string name="condition_detected_number_third">3rd number</string>
+    <string name="condition_detected_number_last">Last number</string>
+    <string name="condition_detected_number_nth">Number #%1$d</string>
+    <string name="condition_detected_has_amount">Has an amount</string>
+    <string name="condition_detected_has_no_amount">Has no amount</string>
+    <string name="condition_detected_has_number">Has a number</string>
+    <string name="condition_detected_has_no_number">Has no number</string>
+    <string name="condition_detected_not">not</string>
+    <string name="condition_detected_in_title">(in title)</string>
+    <string name="condition_detected_in_content">(in content)</string>
+    <string name="condition_symbol_eq" translatable="false">=</string>
     <string name="condition_symbol_gt" translatable="false">&gt;</string>
     <string name="condition_symbol_gte" translatable="false">≥</string>
     <string name="condition_symbol_lt" translatable="false">&lt;</string>
@@ -958,6 +980,22 @@
     <string name="matching_logic_no_fields">Add an Extract data field to the rule first, then compare its value here.</string>
     <string name="matching_logic_error_field_required">Pick an extracted field and a comparison</string>
     <string name="matching_logic_error_number_required">Enter a number, e.g. 500 or 12.5</string>
+    <string name="matching_logic_detected_look_for">Look for</string>
+    <string name="matching_logic_detected_cmp_present">Has any</string>
+    <string name="matching_logic_detected_cmp_gt">More than</string>
+    <string name="matching_logic_detected_cmp_gte">At least</string>
+    <string name="matching_logic_detected_cmp_lt">Less than</string>
+    <string name="matching_logic_detected_cmp_lte">At most</string>
+    <string name="matching_logic_detected_cmp_eq">Equals</string>
+    <string name="matching_logic_detected_unit_label">Currency or unit (optional)</string>
+    <string name="matching_logic_detected_unit_hint_amount">e.g., EUR</string>
+    <string name="matching_logic_detected_unit_hint_number">e.g., %, GB</string>
+    <string name="matching_logic_detected_matches">Matches: %1$s %2$s %3$s</string>
+    <string name="matching_logic_detected_no_match">Doesn\'t match: %1$s %2$s %3$s</string>
+    <string name="matching_logic_detected_matches_has">Matches: %1$s</string>
+    <string name="matching_logic_detected_no_match_has">Doesn\'t match: %1$s</string>
+    <string name="matching_logic_detected_none_amount">No amount found in this notification</string>
+    <string name="matching_logic_detected_none_number">No number found in this notification</string>
     <string name="matching_logic_error_date_required">Pick a date</string>
     <string name="matching_logic_value_add">Add value</string>
     <string name="matching_logic_value_remove">Remove %1$s</string>

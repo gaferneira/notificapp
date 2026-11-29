@@ -219,8 +219,8 @@ private fun ConditionForm(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Validation error (content conditions show theirs inline on the value field)
-        uiState.validationError?.takeIf { uiState.conditionType != MatchingLogicContract.ConditionType.CONTENT }?.let { error ->
+        // Validation error (content and detected value conditions show theirs inline on the input)
+        uiState.validationError?.takeIf { uiState.conditionType.showsErrorAtTop() }?.let { error ->
             Text(
                 text = error.asString(),
                 style = MaterialTheme.typography.bodyMedium,
@@ -233,14 +233,18 @@ private fun ConditionForm(
 
         ConditionFamilyContent(uiState = uiState, onEvent = onEvent)
 
-        if (uiState.conditionType != MatchingLogicContract.ConditionType.CONTENT) {
-            // Content conditions show it right under the value input instead
+        if (uiState.conditionType != MatchingLogicContract.ConditionType.CONTENT &&
+            uiState.conditionType != MatchingLogicContract.ConditionType.DETECTED_VALUE
+        ) {
+            // Content conditions show it right under the value input instead; detected values under their sample
             MatchPreviewLine(uiState = uiState, modifier = Modifier.padding(top = 12.dp))
         }
 
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
+
+private fun MatchingLogicContract.ConditionType.showsErrorAtTop(): Boolean = this != MatchingLogicContract.ConditionType.CONTENT && this != MatchingLogicContract.ConditionType.DETECTED_VALUE
 
 /** Condition body for the selected family (the sheet only dispatches). */
 @Composable
@@ -255,6 +259,7 @@ private fun ConditionFamilyContent(
             onDayToggled = { onEvent(MatchingLogicContract.UiEvent.OnDayToggled(it)) },
         )
         MatchingLogicContract.ConditionType.EXTRACTED_VALUE -> ExtractedValueModeContent(uiState = uiState, onEvent = onEvent)
+        MatchingLogicContract.ConditionType.DETECTED_VALUE -> DetectedValueModeContent(uiState = uiState, onEvent = onEvent)
         MatchingLogicContract.ConditionType.TIME_RANGE -> TimeRangeModeContent(
             start = uiState.startTime,
             end = uiState.endTime,
@@ -295,7 +300,7 @@ private fun ConditionSheetButtons(isEdit: Boolean, onCancel: () -> Unit, onConfi
     }
 }
 
-/** Four type chips in a 2x2 grid, so none sits alone; "Extracted value" explains why it is disabled. */
+/** Five type chips in rows of three and two, so none sits alone; "Extracted value" explains why it is disabled. */
 @Composable
 private fun ConditionTypePicker(
     selected: MatchingLogicContract.ConditionType,
@@ -304,7 +309,7 @@ private fun ConditionTypePicker(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MatchingLogicContract.ConditionType.entries.chunked(2).forEach { rowTypes ->
+        MatchingLogicContract.ConditionType.entries.chunked(TYPE_CHIPS_FIRST_ROW).forEach { rowTypes ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowTypes.forEach { type ->
                     FilterChip(
@@ -433,6 +438,12 @@ internal fun MatchPreviewLine(uiState: MatchingLogicContract.UiState, modifier: 
             else -> R.string.matching_logic_preview_no_match
         },
     )
+    PreviewRow(matches = matches, text = text, modifier = modifier)
+}
+
+/** The icon-plus-text row of a live match line (never colour alone), announced politely. */
+@Composable
+internal fun PreviewRow(matches: Boolean, text: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -658,6 +669,9 @@ internal fun <T> MatchingDropdown(
         }
     }
 }
+
+/** The type chips fill rows of this many, the rest wrap into a second row. */
+private const val TYPE_CHIPS_FIRST_ROW = 3
 
 /** Field order in the "Look in" picker: broadest first, the rarely-needed package name last. */
 private val lookInOrder: List<MatchingCondition> = listOf(

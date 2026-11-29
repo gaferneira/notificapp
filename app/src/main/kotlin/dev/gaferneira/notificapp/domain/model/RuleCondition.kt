@@ -65,6 +65,28 @@ sealed interface RuleCondition {
     ) : RuleCondition
 
     /**
+     * Matches on a number or amount detected directly in the notification text (the Smart amount /
+     * Smart number detectors), without an Extract data field, e.g. `Amount > 500 EUR`. Fail-closed:
+     * nothing detected, an unparseable operand or a [comparator] outside
+     * [ValueComparator.forDetectedValue] makes it false, also when [negate] is set.
+     */
+    @Immutable
+    data class DetectedValueCondition(
+        override val id: String,
+        val detector: ValueDetector,
+        /** Only TITLE, TEXT_CONTENT and TITLE_OR_CONTENT are meaningful. */
+        val source: MatchingCondition = MatchingCondition.TITLE_OR_CONTENT,
+        /** Which candidate: null = Auto, N >= 1 the Nth in text order, -1 the last. */
+        val occurrence: Int? = null,
+        val comparator: ValueComparator,
+        /** A plain number (`.` decimal); empty for IS_PRESENT. */
+        val value: String = "",
+        /** Optional canonical unit the detected value must carry (ISO currency code, `GB`, `%`...). */
+        val unit: String? = null,
+        val negate: Boolean = false,
+    ) : RuleCondition
+
+    /**
      * Matches when the current day of week is a member of [days]. An empty [days] set matches no
      * day (fail-closed, not "match every day").
      */
@@ -109,6 +131,7 @@ sealed interface RuleCondition {
 fun RuleCondition.withId(id: String): RuleCondition = when (this) {
     is RuleCondition.ContentMatchCondition -> copy(id = id)
     is RuleCondition.ExtractedValueCondition -> copy(id = id)
+    is RuleCondition.DetectedValueCondition -> copy(id = id)
     is RuleCondition.DayOfWeekCondition -> copy(id = id)
     is RuleCondition.TimeRangeCondition -> copy(id = id)
     is RuleCondition.Group -> copy(id = id)
@@ -134,6 +157,16 @@ enum class MatchingCondition {
     /** Satisfied when the condition holds for the title OR for the content (each evaluated alone). */
     @SerialName("title_or_content")
     TITLE_OR_CONTENT,
+}
+
+/** What a [RuleCondition.DetectedValueCondition] looks for in the notification text. */
+@Serializable
+enum class ValueDetector {
+    @SerialName("amount")
+    AMOUNT,
+
+    @SerialName("number")
+    NUMBER,
 }
 
 /**
@@ -240,6 +273,10 @@ enum class ValueComparator {
         get() = this !in setOf(IS_TODAY, IS_TRUE, IS_FALSE, IS_PRESENT)
 
     companion object {
+        /** The comparators a [RuleCondition.DetectedValueCondition] accepts, in display order. */
+        val forDetectedValue: List<ValueComparator> =
+            listOf(GREATER_THAN, GREATER_OR_EQUAL, LESS_THAN, LESS_OR_EQUAL, EQUALS, IS_PRESENT)
+
         /** The comparators offered for a field of [type], in display order. */
         fun forFieldType(type: RuleField.FieldType): List<ValueComparator> = when (type) {
             RuleField.FieldType.NUMBER, RuleField.FieldType.CURRENCY ->

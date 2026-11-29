@@ -141,6 +141,17 @@
                     "negate": true
                 },
                 {
+                    "type": "detected_value",
+                    "id": "cond-detected",
+                    "detector": "amount",
+                    "source": "title_or_content",
+                    "occurrence": -1,
+                    "comparator": "greater_or_equal",
+                    "value": "100.5",
+                    "unit": "EUR",
+                    "negate": true
+                },
+                {
                     "type": "group",
                     "id": "cond-group",
                     "combinator": "ANY",

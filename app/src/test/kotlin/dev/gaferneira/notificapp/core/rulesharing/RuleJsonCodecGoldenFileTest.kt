@@ -14,6 +14,7 @@ import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.RuleField.FieldType
 import dev.gaferneira.notificapp.domain.model.SEND_REPLY_TEMPLATE_KEY
 import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.ValueDetector
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_PAYLOAD_MODE_KEY
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_REF_KEY
@@ -91,6 +92,16 @@ class RuleJsonCodecGoldenFileTest {
             createTestDayOfWeekCondition(id = "cond-day-of-week", days = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)),
             createTestTimeRangeCondition(id = "cond-time-range", start = LocalTime.of(22, 0), end = LocalTime.of(6, 0)),
             RuleCondition.ExtractedValueCondition(id = "cond-extracted", fieldId = "field-after", comparator = ValueComparator.GREATER_THAN, value = "500", negate = true),
+            RuleCondition.DetectedValueCondition(
+                id = "cond-detected",
+                detector = ValueDetector.AMOUNT,
+                source = MatchingCondition.TITLE_OR_CONTENT,
+                occurrence = -1,
+                comparator = ValueComparator.GREATER_OR_EQUAL,
+                value = "100.5",
+                unit = "EUR",
+                negate = true,
+            ),
             createTestGroupCondition(
                 id = "cond-group",
                 combinator = ConditionCombinator.ANY,

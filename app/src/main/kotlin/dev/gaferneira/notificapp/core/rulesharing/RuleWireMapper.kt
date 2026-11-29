@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.core.rulesharing
 
+import dev.gaferneira.notificapp.core.extraction.Occurrence
 import dev.gaferneira.notificapp.core.extraction.UnitResolver
 import dev.gaferneira.notificapp.core.extraction.UserRegex
 import dev.gaferneira.notificapp.core.rulesharing.dto.ActionDto
@@ -25,6 +26,7 @@ import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.ValueDetector
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_REF_KEY
 import dev.gaferneira.notificapp.domain.model.Webhook
@@ -236,6 +238,37 @@ private fun hasParseableOperand(condition: RuleCondition.ExtractedValueCondition
     else -> true
 }
 
+private val DETECTED_VALUE_SOURCES = setOf(MatchingCondition.TITLE, MatchingCondition.TEXT_CONTENT, MatchingCondition.TITLE_OR_CONTENT)
+
+/**
+ * Maps a wire `detected_value` condition, rejecting the rule ([RuleImportFailure.InvalidDetectedValueCondition])
+ * when the detector, source or comparator is unknown or not allowed, the occurrence is 0 or below
+ * -1, or a numeric comparator's operand does not parse. Runs at every group depth.
+ */
+private fun ConditionDto.DetectedValue.toDetectedDomain(): RuleCondition.DetectedValueCondition {
+    val comparator = comparator.fromWireStringOrNull(ValueComparator.serializer())
+    invalidUnless(comparator != null && comparator in ValueComparator.forDetectedValue, "comparator")
+    invalidUnless(occurrence == null || occurrence == Occurrence.LAST || occurrence >= 1, "occurrence")
+    invalidUnless(!comparator!!.needsValue || value.trim().toDoubleOrNull()?.isFinite() == true, "value")
+    return RuleCondition.DetectedValueCondition(
+        id = id,
+        detector = detector.fromWireStringOrNull(ValueDetector.serializer()) ?: invalidDetectedValue("detector"),
+        source = source.fromWireStringOrNull(MatchingCondition.serializer())?.takeIf { it in DETECTED_VALUE_SOURCES }
+            ?: invalidDetectedValue("source"),
+        occurrence = occurrence,
+        comparator = comparator,
+        value = value,
+        unit = unit,
+        negate = negate,
+    )
+}
+
+private fun invalidDetectedValue(reason: String): Nothing = throw RuleImportFailure.InvalidDetectedValueCondition(reason)
+
+private fun invalidUnless(valid: Boolean, reason: String) {
+    if (!valid) invalidDetectedValue(reason)
+}
+
 private fun AppInfo.toDto(): AppInfoDto = AppInfoDto(packageName = packageName, name = name, category = category)
 
 private fun AppInfoDto.toDomain(): AppInfo = AppInfo(packageName = packageName, name = name, category = category)
@@ -254,6 +287,16 @@ private fun RuleCondition.toDto(): ConditionDto = when (this) {
         fieldId = fieldId,
         comparator = comparator.toWireString(ValueComparator.serializer()),
         value = value,
+        negate = negate,
+    )
+    is RuleCondition.DetectedValueCondition -> ConditionDto.DetectedValue(
+        id = id,
+        detector = detector.toWireString(ValueDetector.serializer()),
+        source = source.toWireString(MatchingCondition.serializer()),
+        occurrence = occurrence,
+        comparator = comparator.toWireString(ValueComparator.serializer()),
+        value = value,
+        unit = unit,
         negate = negate,
     )
     is RuleCondition.DayOfWeekCondition -> ConditionDto.DayOfWeek(
@@ -297,6 +340,7 @@ private fun ConditionDto.toDomain(depth: Int): RuleCondition {
             value = value,
             negate = negate,
         )
+        is ConditionDto.DetectedValue -> toDetectedDomain()
         is ConditionDto.DayOfWeek -> RuleCondition.DayOfWeekCondition(
             id = id,
             days = days.map { name -> parseOrInvalidSchedule(name) { DayOfWeek.valueOf(name) } }.toSet(),

@@ -2,6 +2,9 @@ package dev.gaferneira.notificapp.features.databrowser.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gaferneira.notificapp.core.common.DecimalInput
+import dev.gaferneira.notificapp.core.common.formatDecimalInput
+import dev.gaferneira.notificapp.core.common.parseDecimalInput
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.repository.DataBrowserRepository

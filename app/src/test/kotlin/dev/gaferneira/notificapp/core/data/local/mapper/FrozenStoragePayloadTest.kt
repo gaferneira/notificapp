@@ -16,6 +16,7 @@ import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.SnoozeMode
 import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.ValueDetector
 import dev.gaferneira.notificapp.domain.model.VibrationPattern
 import dev.gaferneira.notificapp.domain.model.WebhookPayloadMode
 import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundImageUri
@@ -85,6 +86,22 @@ class FrozenStoragePayloadTest {
         decoded.fieldId shouldBe "f-amount"
         decoded.comparator shouldBe ValueComparator.GREATER_OR_EQUAL
         decoded.value shouldBe "50"
+        decoded.negate shouldBe true
+        RuleConditionMapper.toEntity(decoded, "r").payload shouldBe payload
+    }
+
+    @Test
+    fun `detected_value condition payload`() {
+        val payload = """{"type":"detected_value","id":"c-5","detector":"AMOUNT","source":"TITLE_OR_CONTENT","occurrence":-1,"comparator":"GREATER_THAN","value":"500","unit":"EUR","negate":true}"""
+
+        val decoded = condition(payload) as RuleCondition.DetectedValueCondition
+
+        decoded.detector shouldBe ValueDetector.AMOUNT
+        decoded.source shouldBe MatchingCondition.TITLE_OR_CONTENT
+        decoded.occurrence shouldBe -1
+        decoded.comparator shouldBe ValueComparator.GREATER_THAN
+        decoded.value shouldBe "500"
+        decoded.unit shouldBe "EUR"
         decoded.negate shouldBe true
         RuleConditionMapper.toEntity(decoded, "r").payload shouldBe payload
     }

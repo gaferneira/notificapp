@@ -45,6 +45,9 @@ sealed class RuleImportFailure(
     /** A condition on an extracted value references a missing field, or uses a comparator/operand that does not fit it. */
     class InvalidExtractedValueCondition(val reason: String) : RuleImportFailure("A condition on an extracted value is invalid ($reason).")
 
+    /** A detected-value condition has an unknown or disallowed detector/source/comparator, a bad occurrence, or an operand that is not a number. */
+    class InvalidDetectedValueCondition(val reason: String) : RuleImportFailure("A condition on a detected number or amount is invalid ($reason).")
+
     /** Conditions are nested deeper than [maxDepth]. */
     class NestedTooDeeply(val maxDepth: Int) : RuleImportFailure("This rule's conditions are nested too deeply (max $maxDepth levels) and can't be imported.")
 

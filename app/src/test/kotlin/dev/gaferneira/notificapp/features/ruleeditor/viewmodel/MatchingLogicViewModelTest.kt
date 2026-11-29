@@ -6,9 +6,11 @@ import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
+import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.ValueDetector
 import dev.gaferneira.notificapp.features.ruleeditor.contract.MatchingLogicContract.ConditionType
 import dev.gaferneira.notificapp.features.ruleeditor.contract.MatchingLogicContract.MatchPreview
 import dev.gaferneira.notificapp.features.ruleeditor.contract.MatchingLogicContract.UiEffect
@@ -805,6 +807,290 @@ class MatchingLogicViewModelTest {
 
             confirmedCondition() shouldBe null
             viewModel.uiState.value.validationError shouldBe UiText.StringResource(R.string.matching_logic_error_field_required)
+        }
+    }
+
+    @Nested
+    inner class DetectedValueTests {
+
+        private val bankSample = createTestNotification(title = "Card payment", content = "You spent €612.40 at MediaMarkt")
+
+        private fun startDetected(sample: Notification? = null) {
+            viewModel.onEvent(UiEvent.OnConditionTypeChange(ConditionType.DETECTED_VALUE))
+            sample?.let { viewModel.onEvent(UiEvent.OnSampleNotificationChange(it)) }
+        }
+
+        private fun type(value: String) = viewModel.onEvent(UiEvent.OnDetectedValueChange(value))
+
+        private suspend fun confirmedCondition(): RuleCondition? {
+            var created: RuleCondition? = null
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnConfirm)
+                testDispatcher.scheduler.advanceUntilIdle()
+                val first = awaitItem()
+                if (first is UiEffect.ConditionCreated) created = first.condition
+                cancelAndIgnoreRemainingEvents()
+            }
+            return created
+        }
+
+        @Test
+        fun `a new detected value condition starts on amount, title or content, more than and auto`() {
+            startDetected()
+
+            val state = viewModel.uiState.value
+            state.conditionType shouldBe ConditionType.DETECTED_VALUE
+            state.detectedDetector shouldBe ValueDetector.AMOUNT
+            state.detectedSource shouldBe MatchingCondition.TITLE_OR_CONTENT
+            state.detectedComparator shouldBe ValueComparator.GREATER_THAN
+            state.detectedOccurrence shouldBe null
+            state.detectedNegate shouldBe false
+        }
+
+        @Test
+        fun `each event updates its own field`() {
+            startDetected()
+
+            viewModel.onEvent(UiEvent.OnDetectedDetectorChange(ValueDetector.NUMBER))
+            viewModel.onEvent(UiEvent.OnDetectedSourceChange(MatchingCondition.TITLE))
+            viewModel.onEvent(UiEvent.OnDetectedComparatorChange(ValueComparator.LESS_OR_EQUAL))
+            type("90")
+            viewModel.onEvent(UiEvent.OnDetectedUnitChange("%"))
+            viewModel.onEvent(UiEvent.OnDetectedOccurrenceChange(-1))
+            viewModel.onEvent(UiEvent.OnDetectedNegateChange(true))
+
+            val state = viewModel.uiState.value
+            state.detectedDetector shouldBe ValueDetector.NUMBER
+            state.detectedSource shouldBe MatchingCondition.TITLE
+            state.detectedComparator shouldBe ValueComparator.LESS_OR_EQUAL
+            state.detectedValue shouldBe "90"
+            state.detectedUnit shouldBe "%"
+            state.detectedOccurrence shouldBe -1
+            state.detectedNegate shouldBe true
+        }
+
+        @Test
+        fun `changing the detector clears the unit`() {
+            startDetected()
+            viewModel.onEvent(UiEvent.OnDetectedUnitChange("EUR"))
+
+            viewModel.onEvent(UiEvent.OnDetectedDetectorChange(ValueDetector.NUMBER))
+
+            viewModel.uiState.value.detectedUnit shouldBe ""
+        }
+
+        @Test
+        fun `the type is enabled without any extracted field and confirm builds the default amount condition`() = runTest(testDispatcher) {
+            startDetected()
+            type("500")
+
+            val condition = confirmedCondition().shouldBeInstanceOf<RuleCondition.DetectedValueCondition>()
+
+            condition.detector shouldBe ValueDetector.AMOUNT
+            condition.source shouldBe MatchingCondition.TITLE_OR_CONTENT
+            condition.comparator shouldBe ValueComparator.GREATER_THAN
+            condition.value shouldBe "500"
+            condition.unit shouldBe null
+            condition.occurrence shouldBe null
+            condition.negate shouldBe false
+        }
+
+        @Test
+        fun `a comma decimal is stored with a dot`() = runTest(testDispatcher) {
+            startDetected()
+            type("12,5")
+
+            confirmedCondition().shouldBeInstanceOf<RuleCondition.DetectedValueCondition>().value shouldBe "12.5"
+        }
+
+        @Test
+        fun `a dot decimal stays as typed`() = runTest(testDispatcher) {
+            startDetected()
+            type("12.5")
+
+            confirmedCondition().shouldBeInstanceOf<RuleCondition.DetectedValueCondition>().value shouldBe "12.5"
+        }
+
+        @Test
+        fun `a missing operand blocks confirm with an inline error`() = runTest(testDispatcher) {
+            startDetected()
+
+            confirmedCondition() shouldBe null
+            viewModel.uiState.value.validationError shouldBe UiText.StringResource(R.string.matching_logic_error_number_required)
+        }
+
+        @Test
+        fun `an unparseable operand blocks confirm`() = runTest(testDispatcher) {
+            startDetected()
+            type("1,234.5")
+
+            confirmedCondition() shouldBe null
+            viewModel.uiState.value.validationError shouldBe UiText.StringResource(R.string.matching_logic_error_number_required)
+        }
+
+        @Test
+        fun `typing clears the error`() = runTest(testDispatcher) {
+            startDetected()
+            confirmedCondition()
+
+            type("5")
+
+            viewModel.uiState.value.validationError shouldBe null
+        }
+
+        @Test
+        fun `has any needs no operand and stores an empty one`() = runTest(testDispatcher) {
+            startDetected()
+            type("500")
+            viewModel.onEvent(UiEvent.OnDetectedComparatorChange(ValueComparator.IS_PRESENT))
+
+            val condition = confirmedCondition().shouldBeInstanceOf<RuleCondition.DetectedValueCondition>()
+
+            condition.comparator shouldBe ValueComparator.IS_PRESENT
+            condition.value shouldBe ""
+        }
+
+        @Test
+        fun `an amount unit is stored upper case and a blank one as null`() = runTest(testDispatcher) {
+            startDetected()
+            type("500")
+            viewModel.onEvent(UiEvent.OnDetectedUnitChange(" eur "))
+
+            confirmedCondition().shouldBeInstanceOf<RuleCondition.DetectedValueCondition>().unit shouldBe "EUR"
+        }
+
+        @Test
+        fun `confirm in edit mode updates the same id`() = runTest(testDispatcher) {
+            val existing = RuleCondition.DetectedValueCondition(
+                id = "dv-1",
+                detector = ValueDetector.NUMBER,
+                comparator = ValueComparator.GREATER_OR_EQUAL,
+                value = "90",
+                unit = "%",
+                occurrence = 2,
+                negate = true,
+            )
+            viewModel.onEvent(UiEvent.InitForEdit(existing))
+            var effect: UiEffect? = null
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnConfirm)
+                testDispatcher.scheduler.advanceUntilIdle()
+                effect = awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            effect shouldBe UiEffect.ConditionUpdated("dv-1", existing)
+        }
+
+        @Test
+        fun `editing an existing condition pre-fills every field`() {
+            viewModel.onEvent(
+                UiEvent.InitForEdit(
+                    RuleCondition.DetectedValueCondition(
+                        id = "dv-1",
+                        detector = ValueDetector.NUMBER,
+                        source = MatchingCondition.TITLE,
+                        occurrence = -1,
+                        comparator = ValueComparator.LESS_THAN,
+                        value = "20",
+                        unit = "GB",
+                        negate = true,
+                    ),
+                ),
+            )
+
+            val state = viewModel.uiState.value
+            state.mode shouldBe UiState.Mode.EDIT
+            state.conditionType shouldBe ConditionType.DETECTED_VALUE
+            state.detectedDetector shouldBe ValueDetector.NUMBER
+            state.detectedSource shouldBe MatchingCondition.TITLE
+            state.detectedOccurrence shouldBe -1
+            state.detectedComparator shouldBe ValueComparator.LESS_THAN
+            state.detectedValue shouldBe "20"
+            state.detectedUnit shouldBe "GB"
+            state.detectedNegate shouldBe true
+        }
+
+        @Test
+        fun `the preview names the compared value and follows the operand`() {
+            startDetected(bankSample)
+            type("500")
+
+            viewModel.uiState.value.matchPreview shouldBe MatchPreview.MATCHES
+            viewModel.uiState.value.detectedSample?.comparedText shouldBe "612.40 EUR"
+
+            type("700")
+
+            viewModel.uiState.value.matchPreview shouldBe MatchPreview.DOES_NOT_MATCH
+            viewModel.uiState.value.detectedSample?.comparedText shouldBe "612.40 EUR"
+        }
+
+        @Test
+        fun `candidates are reported as spans of the searched texts`() {
+            startDetected(bankSample)
+
+            val sample = checkNotNull(viewModel.uiState.value.detectedSample)
+
+            sample.titleSpans shouldBe emptyList()
+            sample.contentSpans shouldBe listOf(10..16)
+            sample.candidateCount shouldBe 1
+        }
+
+        @Test
+        fun `look in title only drops the content candidates`() {
+            startDetected(bankSample)
+            viewModel.onEvent(UiEvent.OnDetectedSourceChange(MatchingCondition.TITLE))
+
+            val sample = checkNotNull(viewModel.uiState.value.detectedSample)
+
+            sample.contentSpans shouldBe emptyList()
+            sample.comparedText shouldBe null
+        }
+
+        @Test
+        fun `a sample without an amount has nothing to compare`() {
+            startDetected(createTestNotification(title = "Hello", content = "No money here"))
+            type("500")
+
+            viewModel.uiState.value.detectedSample?.comparedText shouldBe null
+            viewModel.uiState.value.matchPreview shouldBe MatchPreview.DOES_NOT_MATCH
+        }
+
+        @Test
+        fun `the preview is hidden while the operand is invalid but candidates still show`() {
+            startDetected(bankSample)
+
+            viewModel.uiState.value.matchPreview shouldBe null
+            viewModel.uiState.value.detectedSample?.contentSpans shouldBe listOf(10..16)
+        }
+
+        @Test
+        fun `an invert switch flips the preview`() {
+            startDetected(bankSample)
+            type("500")
+            viewModel.onEvent(UiEvent.OnDetectedNegateChange(true))
+
+            viewModel.uiState.value.matchPreview shouldBe MatchPreview.DOES_NOT_MATCH
+        }
+
+        @Test
+        fun `a number detector reads the unit of the number`() {
+            startDetected(createTestNotification(title = "Battery", content = "Battery at 72% now"))
+            viewModel.onEvent(UiEvent.OnDetectedDetectorChange(ValueDetector.NUMBER))
+            viewModel.onEvent(UiEvent.OnDetectedComparatorChange(ValueComparator.GREATER_OR_EQUAL))
+            type("90")
+
+            viewModel.uiState.value.detectedSample?.comparedText shouldBe "72 %"
+            viewModel.uiState.value.matchPreview shouldBe MatchPreview.DOES_NOT_MATCH
+        }
+
+        @Test
+        fun `the sample state is not kept for other condition types`() {
+            startDetected(bankSample)
+
+            viewModel.onEvent(UiEvent.OnConditionTypeChange(ConditionType.CONTENT))
+
+            viewModel.uiState.value.detectedSample shouldBe null
         }
     }
 }

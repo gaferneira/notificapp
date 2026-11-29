@@ -1,4 +1,4 @@
-package dev.gaferneira.notificapp.features.databrowser.viewmodel
+package dev.gaferneira.notificapp.core.common
 
 import java.text.NumberFormat
 import java.util.Locale

@@ -7,6 +7,7 @@ import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.ValueDetector
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -93,6 +94,16 @@ internal object RuleConditionMapper {
             value = value,
             negate = negate,
         )
+        is RuleCondition.DetectedValueCondition -> ConditionDto.DetectedValue(
+            id = id,
+            detector = detector.name,
+            source = source.name,
+            occurrence = occurrence,
+            comparator = comparator.name,
+            value = value,
+            unit = unit,
+            negate = negate,
+        )
         is RuleCondition.DayOfWeekCondition -> ConditionDto.DayOfWeek(
             id = id,
             days = days.map { it.name },
@@ -125,6 +136,16 @@ internal object RuleConditionMapper {
             fieldId = fieldId,
             comparator = ValueComparator.valueOf(comparator),
             value = value,
+            negate = negate,
+        )
+        is ConditionDto.DetectedValue -> RuleCondition.DetectedValueCondition(
+            id = id,
+            detector = ValueDetector.valueOf(detector),
+            source = MatchingCondition.valueOf(source),
+            occurrence = occurrence,
+            comparator = ValueComparator.valueOf(comparator),
+            value = value,
+            unit = unit,
             negate = negate,
         )
         is ConditionDto.DayOfWeek -> RuleCondition.DayOfWeekCondition(

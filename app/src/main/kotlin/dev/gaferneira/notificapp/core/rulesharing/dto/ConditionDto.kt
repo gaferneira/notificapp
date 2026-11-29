@@ -47,6 +47,24 @@ sealed class ConditionDto {
     ) : ConditionDto()
 
     @Serializable
+    @SerialName("detected_value")
+    data class DetectedValue(
+        @SerialName("id") override val id: String,
+        /** Wire: snake_case name of a `ValueDetector` (`amount`, `number`). */
+        @SerialName("detector") val detector: String,
+        /** Wire: snake_case name of a `MatchingCondition` (`title`, `text_content`, `title_or_content`). */
+        @SerialName("source") val source: String,
+        /** Absent/null = Auto, N >= 1 the Nth candidate, -1 the last. */
+        @SerialName("occurrence") val occurrence: Int? = null,
+        /** Wire: snake_case name of a `ValueComparator` (`greater_than`..`is_present`). */
+        @SerialName("comparator") val comparator: String,
+        @SerialName("value") val value: String = "",
+        /** Optional canonical unit the detected value must carry. */
+        @SerialName("unit") val unit: String? = null,
+        @SerialName("negate") val negate: Boolean = false,
+    ) : ConditionDto()
+
+    @Serializable
     @SerialName("day_of_week")
     data class DayOfWeek(
         @SerialName("id") override val id: String,

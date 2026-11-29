@@ -95,6 +95,14 @@ Note: the URL itself is exported as-is (it is needed to find an existing webhook
 
 Compares a value this same rule extracts (its `save_data` fields). `comparator` is one of `greater_than`, `greater_or_equal`, `less_than`, `less_or_equal`, `equals` (NUMBER/CURRENCY: plain number with `.` as decimal point), `is_today`, `before`, `after`, `on` (DATE: `value` is an ISO `yyyy-MM-dd` date; `is_today` takes none), `contains`, `equals` (STRING, ignoring case), `is_true`, `is_false` (BOOLEAN) and `is_present` (any type: the extraction succeeded). A field whose extraction failed makes the condition false, `negate` included. Import rejects (typed failure) a `fieldId` that is not a field of the rule's `save_data` action, a comparator that does not fit the field's type, or a `value` that does not parse; `fieldId`s follow the field ids that import regenerates.
 
+### `detected_value` — numbers and amounts found in the text
+
+```json
+{ "type": "detected_value", "id": "...", "detector": "amount", "source": "title_or_content", "occurrence": null, "comparator": "greater_than", "value": "500", "unit": "EUR", "negate": false }
+```
+
+Matches on a number or amount detected directly in the notification, without a `save_data` action and without storing anything. `detector` is `amount` (Smart amount detection) or `number` (Smart number detection); the value read is exactly what an equivalent smart field would extract. `source` is `title`, `text_content` or `title_or_content` (default; title and content are evaluated separately and never concatenated, `negate` applies to the combined result). `occurrence` (optional) is `null` for Auto, `N >= 1` for the Nth candidate in text order or `-1` for the last. `comparator` is one of `greater_than`, `greater_or_equal`, `less_than`, `less_or_equal`, `equals` (`value` is a plain number with `.` as decimal point) or `is_present` (`value` empty: "has an amount/number"). `unit` (optional) restricts matching to values with that canonical unit (an ISO currency code for `amount`, e.g. `GB`, `%`, `°C` for `number`); a value with a different, missing or ambiguous (`$`, `kr`) unit counts as nothing detected. Nothing detected makes the condition false, `negate` included. Import rejects (typed `InvalidDetectedValueCondition`) an unknown detector, source or comparator, an `occurrence` of 0 or below -1, or a numeric `value` that does not parse, at any group depth.
+
 ### `day_of_week` and `time_range` — schedule conditions
 
 `day_of_week` carries `days`, English upper-case `java.time.DayOfWeek` names (`MONDAY` ... `SUNDAY`); `time_range` carries `start` and `end` as ISO `HH:mm` (or `HH:mm:ss`) local times (the range may cross midnight). A day name or time that does not parse rejects the import with a typed `InvalidSchedule` error.

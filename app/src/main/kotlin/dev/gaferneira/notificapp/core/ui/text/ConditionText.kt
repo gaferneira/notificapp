@@ -53,6 +53,7 @@ internal fun ConditionCombinator.displayName(): String = stringResource(
 internal fun RuleCondition.displayText(fieldNames: Map<String, String> = emptyMap()): String = when (this) {
     is RuleCondition.ContentMatchCondition -> contentSummary()
     is RuleCondition.ExtractedValueCondition -> extractedSummary(fieldNames[fieldId])
+    is RuleCondition.DetectedValueCondition -> summary()
     is RuleCondition.DayOfWeekCondition -> if (days.isEmpty()) {
         stringResource(R.string.condition_days_none)
     } else {

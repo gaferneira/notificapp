@@ -18,6 +18,7 @@ import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.SnoozeSchedule
 import dev.gaferneira.notificapp.domain.model.ValueComparator
+import dev.gaferneira.notificapp.domain.model.ValueDetector
 import dev.gaferneira.notificapp.domain.model.WebhookPayloadConfig
 import dev.gaferneira.notificapp.domain.model.WebhookPayloadMode
 import io.kotest.matchers.shouldBe
@@ -169,6 +170,16 @@ class RuleRepositoryRoundTripTest {
             value = "100.50",
             negate = true,
         ),
+        RuleCondition.DetectedValueCondition(
+            id = "cond-detected",
+            detector = ValueDetector.AMOUNT,
+            source = MatchingCondition.TITLE,
+            occurrence = -1,
+            comparator = ValueComparator.LESS_OR_EQUAL,
+            value = "99.5",
+            unit = "EUR",
+            negate = true,
+        ),
         RuleCondition.DayOfWeekCondition("cond-days", setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)),
         RuleCondition.TimeRangeCondition("cond-time", LocalTime.of(22, 0), LocalTime.of(6, 30)),
         RuleCondition.Group(
@@ -187,6 +198,11 @@ class RuleRepositoryRoundTripTest {
                     children = persistentListOf(
                         RuleCondition.DayOfWeekCondition("cond-child-2", setOf(DayOfWeek.SUNDAY)),
                         RuleCondition.ExtractedValueCondition("cond-child-3", "field-date", ValueComparator.IS_TODAY),
+                        RuleCondition.DetectedValueCondition(
+                            id = "cond-child-4",
+                            detector = ValueDetector.NUMBER,
+                            comparator = ValueComparator.IS_PRESENT,
+                        ),
                     ),
                 ),
             ),

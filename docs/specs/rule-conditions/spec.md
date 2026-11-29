@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the typed `RuleCondition` families a rule can be gated on — notification-content matching, day-of-week, and time-range — how each family evaluates against a notification/point in time, and how multiple conditions on the same rule combine. The sealed shape is designed so future condition families (e.g. device-state) add a new subtype without changing this evaluation contract.
+Defines the typed `RuleCondition` families a rule can be gated on — notification-content matching, numbers and amounts detected in the notification, values the rule extracts, day-of-week, and time-range — how each family evaluates against a notification/point in time, and how multiple conditions on the same rule combine. The sealed shape is designed so future condition families (e.g. device-state) add a new subtype without changing this evaluation contract.
 
 ## Requirements
 
@@ -190,7 +190,7 @@ Every user-supplied regular expression (`REGEX_MATCH` conditions and `RegexPatte
 - **THEN** it does not match
 
 ### Requirement: Condition sheet shows a live match check
-When the rule editor has a sample notification, the condition sheet SHALL show, under the value input (or under the family fields for the others), one line with an icon and text (never colour alone) saying whether the condition as currently filled in matches that notification, recomputed on every change. It SHALL run only the condition being edited through the engine (`RuleEngine.matchesCondition`): content conditions on the notification text; extracted-value conditions after extracting the referenced field from the sample (a failed extraction reads as not matching); day-of-week and time-range conditions against the sample's capture time, worded "Matches when this notification arrived". It SHALL be hidden without a sample and while the condition is incomplete or invalid (no value, invalid regex, no day selected, unparseable operand). The four condition-type chips SHALL lay out as a 2x2 grid, and the disabled "Extracted value" chip SHALL be explained by a caption ("add an Extract data field first").
+When the rule editor has a sample notification, the condition sheet SHALL show, under the value input (or under the family fields for the others), one line with an icon and text (never colour alone) saying whether the condition as currently filled in matches that notification, recomputed on every change. It SHALL run only the condition being edited through the engine (`RuleEngine.matchesCondition`): content conditions on the notification text; extracted-value conditions after extracting the referenced field from the sample (a failed extraction reads as not matching); day-of-week and time-range conditions against the sample's capture time, worded "Matches when this notification arrived". It SHALL be hidden without a sample and while the condition is incomplete or invalid (no value, invalid regex, no day selected, unparseable operand). The five condition-type chips SHALL lay out as a grid (rows of 3 and 2), and the disabled "Extracted value" chip SHALL be explained by a caption ("add an Extract data field first").
 
 #### Scenario: Live check follows the input
 - **WHEN** the sample's title is "Order shipped" and the user types `shipped`, then `delayed`
@@ -215,3 +215,72 @@ When the rule editor has a sample notification, the condition sheet SHALL show, 
 #### Scenario: Delivery date
 - **WHEN** the text is "Arriving tomorrow" and the condition is `Delivery is today`
 - **THEN** it does not match; `Delivery after <today>` matches
+
+### Requirement: Conditions on detected numbers and amounts
+
+`RuleCondition.DetectedValueCondition(id, detector, source, occurrence, comparator, value, unit, negate)` SHALL match on a number or amount detected directly in the notification text, without the rule needing an Extract data action or storing anything. `detector` (`ValueDetector`, wire snake_case) is `amount` (the Smart amount detector) or `number` (the Smart number detector). `source` is one of `TITLE`, `TEXT_CONTENT`, `TITLE_OR_CONTENT` (default); with `TITLE_OR_CONTENT` the condition SHALL be satisfied when it holds for the title OR for the content, each evaluated separately (never concatenated), and `negate` applies to the combined result. `occurrence` follows the Smart detectors' "Which one" contract (null = Auto, N >= 1 = the Nth candidate in text order, -1 = the last). Comparators SHALL be limited to `greater_than`, `greater_or_equal`, `less_than`, `less_or_equal`, `equals` (numeric operand, `.` decimal) and `is_present` (empty operand: "has an amount/number"). Detection and parsing SHALL reuse the same pure code the Smart amount/number extraction fields and `ExtractedValueParser` use, so a value read here equals the value an equivalent Extract data field would store.
+
+`unit` is optional. When set, the detected value SHALL match only if its resolved unit equals `unit` (case-insensitive, canonical spelling: an ISO currency code for `amount`, a canonical unit such as `GB`, `%`, `°C` for `number`); a value with a different unit, no resolved unit or an ambiguous marker (`$`, `kr`) SHALL NOT satisfy a unit filter. A unit filter scopes which values count: such a value is treated as nothing detected, so the condition is false also when `negate` is set. With no `unit`, any unit matches.
+
+Evaluation SHALL be pure, total and fail-closed: no candidate, a missing occurrence, an unparseable value or operand, or a comparator outside the allowed set makes the condition false, also when `negate` is set; `negate` only inverts an evaluable comparison. The condition SHALL NOT force the rule's fields to be extracted before matching (only `ExtractedValueCondition` does). Storage and wire carry type `detected_value` (`detector`, `source`, `occurrence`, `comparator`, `value`, `unit`, `negate`). Import SHALL reject the rule (typed `RuleImportFailure.InvalidDetectedValueCondition`) when the detector, source or comparator is unknown or not allowed, the occurrence is 0 or below -1, or a numeric comparator's operand does not parse.
+
+#### Scenario: Amount above a threshold, no extraction needed
+- **GIVEN** a rule whose only condition is `Amount > 500` (detector `amount`, source title-or-content) and no Extract data action
+- **WHEN** a notification's content is "You spent €612.40 at MediaMarkt"
+- **THEN** the rule matches; with "You spent €12.40 at Lidl" it does not
+- **AND** no extracted data is stored for either notification
+
+#### Scenario: Has any amount
+- **WHEN** an `is_present` amount condition meets "Payment of 45,00 SEK received" and "Your package has shipped"
+- **THEN** it matches the first and not the second
+
+#### Scenario: European number format
+- **WHEN** the content is "Compra de 1.234,56 € en El Corte Inglés" and the condition is `Amount >= 1000`
+- **THEN** it matches (the detected value is 1234.56)
+
+#### Scenario: Currency filter
+- **WHEN** an `Amount > 100` condition with unit `EUR` meets "€250 charged" and "250 SEK charged"
+- **THEN** it matches the first and not the second
+- **WHEN** it meets "$250 charged" (ambiguous `$`)
+- **THEN** it does not match
+
+#### Scenario: Number with unit
+- **WHEN** a `number` condition `>= 90` with unit `%` meets "Battery at 92%" and "Storage 92 GB used"
+- **THEN** it matches the first and not the second
+
+#### Scenario: Which occurrence
+- **WHEN** the content is "Transfer of 200 EUR. Balance: 5,000 EUR" and the condition is `Amount > 1000` with occurrence Last
+- **THEN** it matches; with occurrence Auto (transaction amount, balance skipped) it does not
+
+#### Scenario: Title and content are evaluated separately
+- **WHEN** a title-or-content `Amount > 500` condition meets title "Card payment" and content "€612.40 at MediaMarkt"
+- **THEN** it matches
+- **WHEN** the same condition with `negate = true` meets that notification
+- **THEN** it does not match
+
+#### Scenario: Nothing detected is never flipped by negate
+- **WHEN** a negated `Amount > 500` condition meets "Your package has shipped"
+- **THEN** the condition is false
+
+#### Scenario: Import rejects a bad operand
+- **WHEN** a rule file contains a `detected_value` condition with comparator `greater_than` and value `lots`
+- **THEN** decoding fails with `InvalidDetectedValueCondition` and nothing is imported
+
+### Requirement: Condition editor offers "Number or amount" as a first-class condition type
+
+The condition sheet SHALL offer "Number or amount" as a condition type alongside Text, Extracted value, Day and Time, always enabled (it needs no Extract data field). Its form SHALL show, in order: Look for (Amount · Number chips, Amount by default), Look in (Title or content · Title · Content), the comparison as chips (Has any · More than · At least · Less than · At most · Equals; More than by default), a number input with a numeric keyboard that accepts either `.` or `,` as the decimal separator (never as digit grouping) and is hidden for Has any, an optional currency/unit input, the "Which one" picker (Auto by default), and an Invert switch. The editor SHALL block confirming while a comparison other than Has any has no parseable number, showing an inline error on the input. With a sample notification, the sheet SHALL underline the candidates the selected detector finds in the sample and the live match line SHALL name the value it compared (e.g. "Matches: 612.40 EUR > 500"); with no candidate it reads "No amount found in this notification". The condition summary SHALL read e.g. "Amount > 500 EUR", "Has an amount", "Number ≥ 90 %", "Last amount < 20", and a negated one "Amount not > 500"; a source other than Title or content adds "(in title)" / "(in content)". A currency unit is stored upper-case.
+
+#### Scenario: Create an amount condition without Extract data
+- **GIVEN** a new rule with no actions
+- **WHEN** the user adds a condition, picks "Number or amount", keeps Amount and More than, and types `500`
+- **THEN** the sheet can be confirmed and the When step lists "Amount > 500"
+
+#### Scenario: Comma decimal input
+- **GIVEN** any device locale
+- **WHEN** the user types `12,5`
+- **THEN** the stored operand is `12.5`
+
+#### Scenario: Live preview names the compared value
+- **GIVEN** a sample whose content is "You spent €612.40 at MediaMarkt"
+- **WHEN** the user types `500` for More than
+- **THEN** `€612.40` is underlined and the line reads "Matches: 612.40 EUR > 500"; after changing the number to `700` it reads "Doesn't match: 612.40 EUR > 700"

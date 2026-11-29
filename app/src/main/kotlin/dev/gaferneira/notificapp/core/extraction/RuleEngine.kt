@@ -22,6 +22,9 @@ import javax.inject.Inject
  */
 class RuleEngine @Inject constructor() {
 
+    /** What the condition sheet shows for a detected-value [condition] on [notification]: candidate spans and the compared value. */
+    fun inspectDetectedValue(notification: Notification, condition: RuleCondition.DetectedValueCondition): DetectedValueInspection = DetectedValueMatcher.inspect(condition, notification.title, notification.content)
+
     /**
      * Evaluate a notification against a list of rules.
      *
