@@ -36,7 +36,10 @@ val keystoreProperties =
 fun envOrProperty(
     propertyKey: String,
     envKey: String,
-): String? = keystoreProperties.getProperty(propertyKey) ?: System.getenv(envKey)
+): String? =
+    (keystoreProperties.getProperty(propertyKey) ?: System.getenv(envKey))
+        // CI passes unset secrets as empty strings; treat them as absent so the build stays unsigned.
+        ?.takeIf { it.isNotBlank() }
 
 val uploadStoreFile = envOrProperty("storeFile", "UPLOAD_STORE_FILE")
 val uploadStorePassword = envOrProperty("storePassword", "UPLOAD_STORE_PASSWORD")

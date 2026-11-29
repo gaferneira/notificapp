@@ -61,7 +61,22 @@ jobs:
       - name: Quality gate
         run: ./gradlew spotlessCheck detekt test
 
+      # Signing is optional: F-Droid builds and signs from the tag on its own. Without the
+      # UPLOAD_* secrets the GitHub Release is still created, just without an APK.
+      - name: Check signing secrets
+        id: signing
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No UPLOAD_KEYSTORE_BASE64 secret: skipping the signed APK/AAB build."
+          fi
+
       - name: Decode upload keystore
+        if: steps.signing.outputs.available == 'true'
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
         run: |
@@ -69,6 +84,7 @@ jobs:
           echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/upload-keystore.jks"
 
       - name: Build signed APK and AAB
+        if: steps.signing.outputs.available == 'true'
         env:
           UPLOAD_STORE_FILE: ${{ runner.temp }}/upload-keystore.jks
           UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
@@ -84,7 +100,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: ${{ steps.validate.outputs.changelog_file }}
-          files: app/build/outputs/apk/release/app-release.apk
+          files: ${{ steps.signing.outputs.available == 'true' && 'app/build/outputs/apk/release/app-release.apk' || '' }}
 
   deploy-play-internal:
     name: Deploy to Play internal track
