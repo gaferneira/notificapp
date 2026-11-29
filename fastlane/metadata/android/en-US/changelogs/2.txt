@@ -1,0 +1,1 @@
+* Build the GitHub Release without signing secrets
