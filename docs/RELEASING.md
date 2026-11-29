@@ -63,7 +63,7 @@ gh release upload v$V notificapp-$V.apk
 git worktree remove --force /tmp/notificapp-v$V && rm notificapp-$V.apk
 ```
 
-Build with **JDK 21** (`java -version`): F-Droid's buildserver uses OpenJDK 21, and a different javac can change the bytecode and break the match. The release build keeps reproducibility-sensitive output off (`dependenciesInfo` and `vcsInfo` in `app/build.gradle.kts`); don't re-enable them.
+Build with **JDK 21** (`java -version`): F-Droid's buildserver uses OpenJDK 21, and a different javac can change the bytecode and break the match. The release build keeps reproducibility-sensitive output off in `app/build.gradle.kts`: no `dependenciesInfo` or `vcsInfo`, and native libraries are never stripped (`jniLibs.keepDebugSymbols`; AGP otherwise strips them only on machines with an NDK installed, and F-Droid's buildserver has none). Don't change these.
 
 If F-Droid reports a mismatch, the build log names the differing files. A fix ships as a new patch release; never move a tag F-Droid has already built.
 

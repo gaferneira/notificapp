@@ -120,6 +120,11 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Reproducible builds: package native libraries exactly as the AARs ship them. AGP only
+        // strips them when an NDK is installed, which differs between machines (F-Droid has none).
+        jniLibs {
+            keepDebugSymbols += "**/*.so"
+        }
     }
 
     testOptions {
