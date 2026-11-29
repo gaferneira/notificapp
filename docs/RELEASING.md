@@ -22,8 +22,9 @@ Supporting docs: [F-Droid readiness](release/f-droid.md), [manual device QA](rel
 6. Build the signed release (`assembleRelease` / `bundleRelease`, see Signing & secrets below).
 7. Run the [manual QA checklist](release/manual-qa.md) on the signed, minified build, and clear the [F-Droid](release/f-droid.md) checklist (changelog, screenshots, build recipe). The [Play](release/play-store.md) checklist is deferred until Play distribution is picked up.
 8. Run `scripts/release.sh [--patch|--minor|--major]` on an up-to-date, clean `main`. It bumps `version.properties`, writes and validates the changelog, commits `chore(release): v<versionName>` and creates the annotated tag.
-9. Confirm the push when the script asks (or push later with the command it prints). For F-Droid the tag is the release: its build picks up the tag from source. The tag also triggers `.github/workflows/release.yml` (see Automated release), which attaches a signed APK to a GitHub Release.
-10. **First release only (done for v1.0.0)**: versionCode 1 is already in `version.properties`, so it was tagged directly (`git tag -a v1.0.0`) instead of through the script. Also: the "Development Status" section in `CLAUDE.md` was switched from pre-launch to released. From then on [ADR 015](adr/015-database-evolution-policy.md) is mandatory: additive schema changes, `@AutoMigration` or tested `Migration`, no destructive fallback in release builds, and the rule export and backup formats must stay compatible.
+9. Confirm the push when the script asks (or push later with the command it prints). The tag triggers `.github/workflows/release.yml` (see Automated release), which creates the GitHub Release.
+10. **Upload the signed APK to the GitHub Release** (required while the `UPLOAD_*` CI secrets are not set; see [Publishing the signed APK](#publishing-the-signed-apk-f-droid-reproducible-builds)). Do it as soon as the release exists: F-Droid's update checker picks up the new tag on its own, and its build fails verification if the APK is missing.
+11. **First release only (done for v1.0.0)**: versionCode 1 is already in `version.properties`, so it was tagged directly (`git tag -a v1.0.0`) instead of through the script. Also: the "Development Status" section in `CLAUDE.md` was switched from pre-launch to released. From then on [ADR 015](adr/015-database-evolution-policy.md) is mandatory: additive schema changes, `@AutoMigration` or tested `Migration`, no destructive fallback in release builds, and the rule export and backup formats must stay compatible.
 
 ## Fastlane metadata
 
@@ -38,19 +39,43 @@ fastlane/metadata/android/en-US/
 └── images/
 ```
 
-`short_description.txt` and `full_description.txt` are populated once, ahead of the first submission to F-Droid; screenshots (`images/`) are a roadmap item tracked separately (currently missing, see [F-Droid readiness](release/f-droid.md)).
+`short_description.txt`, `full_description.txt` and the phone screenshots (`images/phoneScreenshots/`) were populated for the first F-Droid submission.
 
-F-Droid is unaffected by any of the automation below — it builds from source from the git tag, independently of the signed APK/AAB fastlane/CI produce.
+## Publishing the signed APK (F-Droid reproducible builds)
+
+F-Droid builds Notificapp from the tag, then compares its build with the APK we signed and attached to the GitHub Release (`Binaries` and `AllowedAPKSigningKeys` in the fdroiddata recipe). If they match byte for byte apart from the signature, F-Droid ships **our** signed APK. So every release needs `notificapp-<versionName>.apk`, signed with the upload keystore, on its GitHub Release.
+
+- **With the `UPLOAD_*` CI secrets set**, `release.yml` builds and uploads it automatically.
+- **Without them** (the current setup), build it locally from the tag and upload it:
+
+```bash
+V=1.2.0   # the versionName just tagged
+git worktree add --detach /tmp/notificapp-v$V v$V
+cp local.properties keystore.properties /tmp/notificapp-v$V/
+(cd /tmp/notificapp-v$V && ./gradlew --no-build-cache --no-configuration-cache :app:assembleRelease)
+rm /tmp/notificapp-v$V/keystore.properties
+cp /tmp/notificapp-v$V/app/build/outputs/apk/release/app-release.apk notificapp-$V.apk
+
+# Check the signer: SHA-256 must equal AllowedAPKSigningKeys in the recipe
+"$ANDROID_HOME"/build-tools/<latest>/apksigner verify --print-certs notificapp-$V.apk | grep SHA-256
+
+gh release upload v$V notificapp-$V.apk
+git worktree remove --force /tmp/notificapp-v$V && rm notificapp-$V.apk
+```
+
+Build with **JDK 21** (`java -version`): F-Droid's buildserver uses OpenJDK 21, and a different javac can change the bytecode and break the match. The release build keeps reproducibility-sensitive output off (`dependenciesInfo` and `vcsInfo` in `app/build.gradle.kts`); don't re-enable them.
+
+If F-Droid reports a mismatch, the build log names the differing files. A fix ships as a new patch release; never move a tag F-Droid has already built.
 
 ## Signing & secrets
 
-> The upload keystore, the Play service account and the Play deploy job below only matter for Play distribution, which is deferred. For the F-Droid-only first release, F-Droid signs its own build and the signed GitHub Release APK is optional.
+> The Play service account and the Play deploy job below only matter for Play distribution, which is deferred. The upload keystore matters now: it is the key F-Droid users' installs are signed with.
 
-The release APK/AAB are signed with a single **upload keystore**, provided by you — Notificapp's automation never generates or commits one. F-Droid's own signing (source build) and Google Play's app-signing key (Play App Signing re-signs whatever we upload) are separate identities and are not affected by this keystore.
+The release APK/AAB are signed with a single **upload keystore**, provided by you — Notificapp's automation never generates or commits one. Because of F-Droid reproducible builds, this keystore's certificate is the app's signing identity on F-Droid (`AllowedAPKSigningKeys`): losing it means no further updates for existing installs, so keep an offline backup. Google Play's app-signing key (Play App Signing re-signs whatever we upload) is a separate identity.
 
 ### 1. Generate an upload keystore (once)
 
-Documentation only — run this yourself, do not commit the output:
+Already done: the Notificapp key exists (certificate SHA-256 `b36630c8…3f2bba`, the `AllowedAPKSigningKeys` value). Never generate a new one for F-Droid releases: a different key breaks updates for every installed user. For reference only, do not commit the output:
 
 ```bash
 keytool -genkey -v -keystore upload-keystore.jks \
