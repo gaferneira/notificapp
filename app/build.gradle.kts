@@ -12,6 +12,14 @@ plugins {
     id("architecture-check")
 }
 
+// App version, kept in `version.properties` at the repo root (bumped by scripts/release.sh).
+val versionProperties =
+    Properties().apply {
+        rootProject.file("version.properties").inputStream().use { load(it) }
+    }
+val appVersionCode = versionProperties.getProperty("versionCode").toInt()
+val appVersionName: String = versionProperties.getProperty("versionName")
+
 // Release signing credentials, in priority order:
 //   1. A gitignored `keystore.properties` file at the repo root (local release builds).
 //   2. UPLOAD_STORE_FILE / UPLOAD_STORE_PASSWORD / UPLOAD_KEY_ALIAS / UPLOAD_KEY_PASSWORD env vars (CI).
@@ -49,8 +57,8 @@ android {
         applicationId = "dev.gaferneira.notificapp"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

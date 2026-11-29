@@ -4,24 +4,26 @@ Notificapp's first release is **F-Droid only**: F-Droid builds from source from 
 
 ## Versioning scheme
 
-- `versionCode` (in `app/build.gradle.kts`) is a monotonically increasing integer. Bump it by exactly 1 on every tagged release, forever — never reuse or skip a value.
-- `versionName` follows `0.x.y` semver-ish numbering until the first stable release, then standard semver.
-- Tag format: `v<versionName>` (e.g. `v0.3.0`), created from the commit that bumps the version.
+The version lives in `version.properties` at the repo root (read by `app/build.gradle.kts` and `.github/workflows/release.yml`). Never edit it by hand for a release; `scripts/release.sh` bumps it.
+
+- `versionCode` is a monotonically increasing integer. It goes up by exactly 1 on every tagged release, forever: never reuse or skip a value. It is stored, never derived from git, so F-Droid's shallow-clone builds produce the same value.
+- `versionName` is semver `major.minor.patch` (first release: `1.0.0`).
+- Tag format: annotated `v<versionName>` (e.g. `v1.2.0`), on the commit that bumps the version.
 
 ## Release checklist
 
 Supporting docs: [F-Droid readiness](release/f-droid.md), [manual device QA](release/manual-qa.md), and, for a later Play release, [Play Console preparation](release/play-store.md) (deferred).
 
 1. **Freeze checks** (all green before anything else): database schema v1 (`app/schemas/**/1.json`, `FrozenStoragePayloadTest`), rule export v1 (`app/src/test/resources/rule-export-v1.json`) and backup v1 (`app/src/test/resources/frozen/backup-v1/`, `FrozenBackupRestoreTest`) fixtures. Run `./gradlew test`.
-2. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
-3. Write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` — plain text, user-facing, one file per `versionCode`. The first release needs `1.txt`.
+2. Preview the release: `scripts/release.sh --dry-run [--patch|--minor|--major]` shows the next version, tag and a changelog draft from the `feat`/`fix` commits since the last tag.
+3. Optionally pre-write `fastlane/metadata/android/en-US/changelogs/<nextVersionCode>.txt` (plain text, user-facing, max 500 characters, one file per `versionCode`); otherwise the script opens the draft in `$VISUAL`/`$EDITOR` during step 8.
 4. Verify the Room migration chain covers every previously-shipped schema version. `DatabaseMigrationTest` is an `androidTest` that needs an emulator and is not run by CI: `./gradlew connectedDebugAndroidTest`. For the first release (schema v1) there is no earlier version to migrate from.
 5. Run the full local gate: `./gradlew spotlessApply detekt architectureCheck test assembleDebug`.
 6. Build the signed release (`assembleRelease` / `bundleRelease`, see Signing & secrets below).
 7. Run the [manual QA checklist](release/manual-qa.md) on the signed, minified build, and clear the [F-Droid](release/f-droid.md) checklist (changelog, screenshots, build recipe). The [Play](release/play-store.md) checklist is deferred until Play distribution is picked up.
-8. Commit the version bump and changelog together, then tag: `git tag v<versionName>`.
-9. Push the tag. For F-Droid this is the release: its build picks up the tag from source. The tag also triggers `.github/workflows/release.yml` (see Automated release), which attaches a signed APK to a GitHub Release.
-10. **Release day only**: remove the "Development Status" section from `CLAUDE.md`, as that section instructs. From then on [ADR 015](adr/015-database-evolution-policy.md) is mandatory: additive schema changes, `@AutoMigration` or tested `Migration`, no destructive fallback in release builds, and the rule export and backup formats must stay compatible.
+8. Run `scripts/release.sh [--patch|--minor|--major]` on an up-to-date, clean `main`. It bumps `version.properties`, writes and validates the changelog, commits `chore(release): v<versionName>` and creates the annotated tag.
+9. Confirm the push when the script asks (or push later with the command it prints). For F-Droid the tag is the release: its build picks up the tag from source. The tag also triggers `.github/workflows/release.yml` (see Automated release), which attaches a signed APK to a GitHub Release.
+10. **First release only (done for v1.0.0)**: versionCode 1 is already in `version.properties`, so it was tagged directly (`git tag -a v1.0.0`) instead of through the script. Also: the "Development Status" section in `CLAUDE.md` was switched from pre-launch to released. From then on [ADR 015](adr/015-database-evolution-policy.md) is mandatory: additive schema changes, `@AutoMigration` or tested `Migration`, no destructive fallback in release builds, and the rule export and backup formats must stay compatible.
 
 ## Fastlane metadata
 
@@ -95,7 +97,7 @@ The app must already exist in the Play Console under `dev.gaferneira.notificapp`
 Once the secrets above are set, cutting a release is:
 
 1. Follow steps 1 to 7 of the release checklist above.
-2. Commit, then `git tag v<versionName>` and `git push --tags`.
+2. Run `scripts/release.sh` and confirm the push.
 3. `.github/workflows/release.yml` picks up the tag and:
    - Validates the tag matches `v<versionName>` and that a changelog exists for `versionCode` — fails fast with a clear error otherwise.
    - Runs `spotlessCheck`, `detekt`, `test` as a gate.
@@ -103,4 +105,4 @@ Once the secrets above are set, cutting a release is:
    - Creates a GitHub Release for the tag, attaching the signed APK, with the changelog as the release body.
    - If `ENABLE_PLAY_DEPLOY == 'true'`, builds again and pushes the AAB to the Play **internal** track via fastlane `supply`. Otherwise this step is skipped (no-op), not a failure.
 
-What's still manual: the version/changelog authorship itself (by design — versionCode is never auto-generated), the Room migration check (`connectedDebugAndroidTest`, needs an emulator), and the one-time Play Console app creation (deferred with Play distribution).
+What's still manual: rewriting the changelog draft for users (the script only drafts it from commits), the Room migration check (`connectedDebugAndroidTest`, needs an emulator), and the one-time Play Console app creation (deferred with Play distribution).

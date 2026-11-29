@@ -4,7 +4,7 @@
 
 Draft answers for the Play Console. Facts below were derived from the manifest and code at the time of writing (evidence paths in brackets). **Anything about Play policy is a pointer, not an assertion: verify in Play Console / Play policy docs before submitting.**
 
-App id: `dev.gaferneira.notificapp` (`app/build.gradle.kts`). `minSdk 26`, `targetSdk 37`, `versionCode 1`, `versionName 1.0`.
+App id: `dev.gaferneira.notificapp` (`app/build.gradle.kts`). `minSdk 26`, `targetSdk 37`, `versionCode`/`versionName` from `version.properties`.
 
 ## 1. Permission justifications
 

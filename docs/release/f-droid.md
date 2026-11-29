@@ -8,12 +8,12 @@ Findings at the time of writing, from the repo. F-Droid inclusion rules change; 
 - [x] **Source builds with Gradle, no network-only blobs**: no vendored binaries checked in (not exhaustively audited; run a clean clone build to confirm).
 - [x] **No proprietary dependencies found** (see below).
 - [x] **Unsigned release builds work**: `app/build.gradle.kts` leaves release unsigned when no credentials are present, which suits F-Droid's own signing.
-- [ ] **Changelog for versionCode 1**: `fastlane/metadata/android/en-US/changelogs/` is **empty**. `1.txt` is missing. `release.yml` also fails the tag build without it (per `docs/RELEASING.md`).
-- [ ] **Screenshots**: `fastlane/metadata/android/en-US/images/` is **empty** (needs `phoneScreenshots/`, plus optional `icon.png`, `featureGraphic.png`).
+- [x] **Changelog for versionCode 1**: `fastlane/metadata/android/en-US/changelogs/1.txt`.
+- [x] **Screenshots**: `fastlane/metadata/android/en-US/images/phoneScreenshots/` (4 screens) and `icon.png`. `featureGraphic.png` is optional and still missing.
 - [x] **Short and full descriptions**: both exist in `en-US`.
 - [ ] **Spanish metadata** (`es-ES`): not present; optional.
-- [ ] **F-Droid metadata (fdroiddata merge request)**: not in this repo. Needs a build recipe (verify format in F-Droid docs), tag `v1.0`, and that the tag name matches `versionName`.
-- [ ] **Tag**: no release tag exists yet.
+- [ ] **F-Droid metadata (fdroiddata merge request)**: not in this repo. Needs a build recipe (verify format in F-Droid docs), tag `v1.0.0`, and that the tag name matches `versionName`. Because the version lives in `version.properties`, the recipe needs `UpdateCheckData: version.properties|versionCode=(\d+)|.|versionName=(.+)` so F-Droid's update checker can read it.
+- [x] **Tag**: `v1.0.0`.
 
 ## Dependency scan (`gradle/libs.versions.toml`)
 
@@ -33,7 +33,7 @@ Action: run `./gradlew :app:dependencies` on a release classpath once to confirm
 
 ## Reproducible-build considerations
 
-- `versionCode = 1` and `versionName = "1.0"` are literals in `app/build.gradle.kts`: deterministic, no git or date derivation. `docs/RELEASING.md` requires a manual bump per tag.
+- `versionCode` and `versionName` are literals in `version.properties`: deterministic, no git or date derivation. `scripts/release.sh` bumps them per tag (`docs/RELEASING.md`).
 - No build timestamps found in `app/build.gradle.kts` (`buildConfig = true`; check generated `BuildConfig` for custom fields if any are added later).
 - R8 minify and resource shrinking are enabled for release; R8 output is generally deterministic for identical inputs and toolchain, but this is not verified. Verify by building twice and comparing, or via F-Droid's reproducibility checks.
 - Signing: the signing config only exists when `keystore.properties` or `UPLOAD_*` env vars are present. F-Droid signs with its own key unless reproducible-build verification is set up (verify in F-Droid docs). The upload keystore used for Play is a different identity.

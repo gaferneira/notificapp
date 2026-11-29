@@ -1,0 +1,7 @@
+First release of Notificapp.
+
+* Rules that match notifications by app, text and detected values (numbers, amounts)
+* Actions: dismiss, snooze, flash alerts, alarms and webhook delivery
+* Extract data from notifications into a structured, on-device dataset
+* Export, share and import rules as plain JSON
+* Encrypted local database, no analytics, no cloud sync

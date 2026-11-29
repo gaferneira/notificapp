@@ -25,18 +25,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # Enforces docs/RELEASING.md's manual versioning rules: the tag must match
-      # v<versionName> from app/build.gradle.kts, and a changelog for versionCode must exist.
+      # v<versionName> from version.properties, and a changelog for versionCode must exist.
       # versionCode/versionName are never derived or bumped here — only validated.
       - name: Validate tag, versionCode, and changelog
         id: validate
         run: |
           set -euo pipefail
 
-          version_name=$(grep -oP '(?<=versionName = ")[^"]+' app/build.gradle.kts)
-          version_code=$(grep -oP '(?<=versionCode = )\d+' app/build.gradle.kts)
+          version_name=$(sed -n 's/^versionName=//p' version.properties)
+          version_code=$(sed -n 's/^versionCode=//p' version.properties)
 
           if [ -z "$version_name" ] || [ -z "$version_code" ]; then
-            echo "::error::Could not extract versionName/versionCode from app/build.gradle.kts"
+            echo "::error::Could not extract versionName/versionCode from version.properties"
             exit 1
           fi
 

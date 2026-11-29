@@ -12,15 +12,12 @@
 
 ## Development Status
 
-**Pre-launch — no installed user base yet.** Notificapp has not shipped a public release (F-Droid/Play). Until it does, there is no production data or backward-compatible surface to protect:
+**Released — v1.0.0 (versionCode 1) is the first public release (F-Droid).** Installed users now have real data and exported rules, so compatibility is mandatory. [ADR 015](docs/adr/015-database-evolution-policy.md) (database evolution policy) applies to every change:
 
-- **Room schema**: prefer a clean schema bump (destructive migration) over hand-written `Migration` objects when changing `core/data/local/entity/`. Don't add a real `Migration` just to preserve existing rows — there are none to preserve.
-- **Rule wire format** (`core/rulesharing/RuleJsonCodec`, `docs/rule-format.md`): free to break `RuleExportDto`/schema version across commits without a compatibility shim — no one has exported rules from a shipped version yet.
-- **Domain model shape**: sealed-class/structural rewrites of `Rule`, `RuleCondition`, etc. are fine — condition storage uses a JSON polymorphic column (`rule_conditions.payload`), so adding new condition families never requires a Room migration.
-
-Once released, [ADR 015](docs/adr/015-database-evolution-policy.md) (database evolution policy) becomes mandatory: additive schema changes, `@AutoMigration`/tested `Migration`, no destructive fallback in release builds.
-
-Revisit and remove this section once the app has a real release with installed users — at that point migrations and wire-format compatibility become mandatory again.
+- **Room schema**: changes to `core/data/local/entity/` bump the schema version and ship an `@AutoMigration` or a hand-written, tested `Migration` (`DatabaseMigrationTest`). Prefer additive changes. Never rely on `fallbackToDestructiveMigration` outside debug builds (`DatabaseModule` gates it on `BuildConfig.DEBUG`). Keep exported schemas under `app/schemas/` committed.
+- **Rule wire format** (`core/rulesharing/RuleJsonCodec`, `docs/rule-format.md`): rules exported from v1 must keep importing. Evolve `RuleExportDto` additively; a breaking change needs a schema version bump plus an importer for the old version. The frozen fixture `app/src/test/resources/rule-export-v1.json` must keep passing.
+- **Backups**: backup v1 (`app/src/test/resources/frozen/backup-v1/`, `FrozenBackupRestoreTest`) must keep restoring.
+- **Domain model shape**: rewrites of `Rule`, `RuleCondition`, etc. are still fine internally, but the persisted condition payload (`rule_conditions.payload`, `FrozenStoragePayloadTest`) must keep decoding rows written by earlier versions. Adding new condition families still needs no Room migration.
 
 ## Quick Reference — where to look
 
@@ -39,6 +36,7 @@ Prefer these docs over inlining their content here. Read the relevant one **befo
 | See behavior specifications | `docs/specs/[area]/spec.md` — **keep in sync** (see rule below) |
 | Check file-specific coding rules | `.firebender/rules/*.mdc` (local tooling, not committed — skip if absent) |
 | Run tests / format | `./gradlew test` · `./gradlew spotlessApply` |
+| Cut a release (version bump, changelog, tag) | `scripts/release.sh` — see `docs/RELEASING.md` (version lives in `version.properties`) |
 
 **`docs/specs/` sync rule:** a PR that changes behavior updates the affected `docs/specs/<area>/spec.md` in the same PR (no delta specs, no archive step). Task planning for larger changes uses ODD in `odd/tasks/` (gitignored).
 
