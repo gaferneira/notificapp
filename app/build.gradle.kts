@@ -81,6 +81,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Keeps META-INF/version-control-info.textproto out of the APK (reproducible builds).
+            vcsInfo.include = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -100,6 +102,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // Reproducible builds (F-Droid verifies its build against the upstream-signed APK):
+    // no Google-encrypted dependency metadata in the signing block, no git info in the APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildFeatures {

@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          # JDK 21 matches F-Droid's buildserver, so the signed APK reproduces byte for byte.
+          java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -96,11 +97,16 @@ jobs:
         if: always()
         run: rm -f "${RUNNER_TEMP}/upload-keystore.jks"
 
+      # Stable name: fdroiddata's Binaries URL points at notificapp-<versionName>.apk.
+      - name: Name release APK
+        if: steps.signing.outputs.available == 'true'
+        run: cp app/build/outputs/apk/release/app-release.apk "notificapp-${{ steps.validate.outputs.version_name }}.apk"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           body_path: ${{ steps.validate.outputs.changelog_file }}
-          files: ${{ steps.signing.outputs.available == 'true' && 'app/build/outputs/apk/release/app-release.apk' || '' }}
+          files: ${{ steps.signing.outputs.available == 'true' && format('notificapp-{0}.apk', steps.validate.outputs.version_name) || '' }}
 
   deploy-play-internal:
     name: Deploy to Play internal track
@@ -117,7 +123,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          # JDK 21 matches F-Droid's buildserver, so the signed APK reproduces byte for byte.
+          java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
 
