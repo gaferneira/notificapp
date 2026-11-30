@@ -2,17 +2,17 @@
 
 ## Vision
 
-Notificapp lets anyone take control of their Android notifications. Users create rules that match notifications and trigger actions — dismiss, snooze, flash alerts, alarms, webhook delivery — including the one no competitor offers: **extracting the data inside notifications** into a structured, reusable dataset, entirely on-device.
+Notificapp helps people take control of Android notifications with rules they can test before those rules act. Quiet the noise, get alerted for what matters, and turn useful notifications into structured records you can keep, summarize, or export. Rules and extraction run on-device; user-configured webhooks are optional.
 
 ## Positioning
 
-**Category: open-source, local-first notification automation** — "if this notification, then that" — **with data extraction as the flagship capability.**
+**Category: open-source, local-first notification automation.** Notification control is the on-ramp; typed, reusable data is the flagship capability.
 
-- **BuzzKill** is the polished incumbent for notification rules — but paid and closed-source. Notificapp is the open alternative (the NewPipe/Aegis playbook: F-Droid thrives on open replacements for closed paid apps), and BuzzKill cannot extract data.
-- **Tasker/MacroDroid** can technically do everything, but with power-user-hostile UX. Notificapp is focused and simple: one domain (notifications), one mental model (rules).
-- **Notification history apps** capture but don't act on or structure anything.
+- **BuzzKill** is the benchmark for polished notification rules and custom alerts.
+- **FilterBox** is the benchmark for notification history and recall. History export alone isn't the distinction.
+- **Tasker/MacroDroid** are general-purpose automation tools. Notificapp focuses on one job: making notification rules easy to create, verify, and share.
 
-Extraction is one action among many in the rules engine — but it is the **differentiator**: the action nobody else has, and the foundation of the moat. The moat itself is **community-contributed rules**. Every roadmap decision that makes rules easier to create, test, and share compounds; everything else is table stakes.
+The differentiator is the full workflow: define typed fields, match on their values, then browse, summarize, or export the resulting records without having to keep the original notification text. Community-contributed rules make those workflows easier to reuse. See the [competitive review notes](research/notification-manager-reviews.md) for the evidence behind these priorities.
 
 **Hero use cases** (optimize onboarding, README, and rule templates around these):
 
@@ -26,7 +26,7 @@ Extraction is one action among many in the rules engine — but it is the **diff
 ## Guiding Principles
 
 - **Rule-creation friction is the make-or-break UX** — a normal person must go from "annoying notification" to "working rule" in under a minute (templates → create-from-notification → raw editor, in that order of prominence)
-- **Never fail silently** — automation that eats notifications or drops webhooks without telling the user destroys trust
+- **Never fail silently** — distinguish capture status, rule matching, and action outcomes. Report what the app observed; don’t guess why Android didn’t deliver an event the app never saw.
 - **Community-first** — shared rules are the growth engine; the repo is part of the product
 
 ---
@@ -47,47 +47,42 @@ Areas already built and in the app, one line each. **For the full functional det
 
 ---
 
-## v1 — First Release
+## v1 release history
 
-Everything committed to the first public (F-Droid) release ships together here. This is the single source of truth for what's left before launch.
-
-### Structural locks (decide the shape before users have data to migrate)
+The [v1.0.0 GitHub release](https://github.com/gaferneira/notificapp/releases/tag/v1.0.0) established the database, rule export, and backup formats that future releases must continue to support. Completed work from the original v1 checklist:
 
 - [x] **Nested condition groups** — commit the recursive condition shape in the domain model + wire format, modeled as a group node inside the existing `payload` JSON so **no Room migration** is needed. UI may expose only a single level of grouping — or stay hidden — at first; the point is to freeze the *shape* so v1 shared rules never need a format migration later. *(Was tracked as the "condition groups" idea; resolves the "reevaluate before Phase 2" Technical Note.)*
 - [x] **Per-rule raw-content retention flag** — boolean on `Rule` ("keep only extracted fields, delete the raw notification after extraction"). Rule-model + wire field and a privacy win.
-
-### Rule creation & trust (the differentiator)
-
 - [x] **"Start from a template" as the first option in the create-rule flow** (FAB/RuleEditor) — Guiding Principle #1's "templates first"; seed templates already exist, this only wires the entry point. Highest activation ROI on the board.
 - [x] **Read-aloud (TTS) action** — speak extracted fields on match ("Received 45 euros from Maria"); fully local, accessibility/hands-free differentiator. Additive (schemaless action config), committed to v1 by product choice rather than structural necessity — first candidate to cut if the timeline slips.
 - [x] **Copy field to clipboard** — e.g. tracking numbers or OTPs ready to paste. *(Shipped as `COPY_TO_CLIPBOARD` with a `{{token}}` template, clip marked sensitive on Android 13+; additive, schemaless config.)*
 - [x] **Notification reply/interaction** — send replies or trigger a notification's own actions. RemoteInput + per-app fragility; not core. *(Shipped marked **beta**; `SEND_REPLY` via RemoteInput, exempt from starter-template coverage.)*
-
-### Correctness (blocks the flagship use case)
-
 - [x] **`extractCurrencyValue` drops thousands-separated amounts** — `ExtractedFieldValueMapper.extractCurrencyValue` replaces every comma with a dot and then parses the first `[\d.]+` run, so `"$1,234.56"` becomes `"1.234.56"` → `toDoubleOrNull()` returns null and the CURRENCY field silently degrades to text-only (no queryable `value_number`). Same failure for European `"1.234,56 EUR"`. Needs locale-aware separator handling. Pure parser fix — no schema change, no migration — but it silently breaks the **expense-tracking hero use case** on the most common bank-notification format, and does so precisely in the `1.234,56` locale we ship at launch (Spanish). Not post-v1 polish.
+- [x] **Link the privacy statement from onboarding and Settings** — cheap trust win for a listener app that sees OTPs and private messages.
+- [x] **Quick Settings tile to pause/resume all monitoring** — cheap to build, gives privacy-conscious users a visible kill switch.
+- [x] **fastlane + CI for release** — automate build/sign/publish. *(Release signing + `v*` tag workflow: GitHub Release with signed APK, gated Play internal-track `supply` lane. F-Droid still source-built.)*
+
+---
+
+## Post-v1
+
+Prioritize making existing rules dependable and understandable before expanding the action catalog. New action types use schemaless config and new condition families use the `payload` JSON column; preserve compatibility with installed data and shared rules.
+
+### Next: Rule trust & first-run success
+
+- **Get the first rule working in under a minute.** Start from a captured notification or a template. Show which conditions matched, make `ANY` vs. `ALL` clear, and let users confirm a real match in dry-run before going live.
+- **Explain why a rule didn't fire.** Reuse existing rule previews and recorded action outcomes. Surface current monitoring and app-selection status separately from what happened to a captured notification: didn't match, or matched but the action was skipped, suppressed, or failed. Label a preview using today’s rule as a preview, not a historical record.
+- **Prove the two core workflows.** Validate “quiet a noisy app after hours” and “turn a bank alert into a spending record” end to end. Track device coverage in [manual QA](release/manual-qa.md), automate the repeatable flows using the [Android QA plan](release/qa-automation.md), and use the README demo below to show the bank-alert workflow.
 
 ### UI, design system & i18n
 
 - [ ] **Design System & UI consistency pass** — centralize spacing/typography/color-role tokens in the theme, extract repeated composables (cards, badges, list rows, bottom sheets) into one component set, standardize empty/loading/error states across all four tabs, finish edge-to-edge + Material 3 dynamic color, one accessibility/touch-target + light-dark parity pass. Touches no schema.
 - [ ] **Full internationalization** — infra, `AppLanguage` preference + in-app switch (`AppCompatDelegate.setApplicationLocales`, ADR 014), and the first translated locale (**Spanish**, `values-es/`) are done, with `OnboardingScreen` fully migrated as the reference implementation. **Rule Editor is fully localized (EN/ES)**: all editor UI, validation messages (`UiText`), extraction method names, and the starter-template catalog (name/description/category follow the app language; rule contents in the JSON assets stay English), and `architectureCheck` rule 9 (`hardcoded-string`) guards `features/ruleeditor/ui` against regressions. Settings is now fully localized (EN/ES) and `hardcoded-string` also guards `features/settings/ui`, `appselection/ui`, `onboarding/ui` and now `features/notificationdetail/ui` (Notification Detail is fully localized EN/ES, and the shared `timeAgo`/`formatNotificationTime` helpers are locale-aware). Remaining: extract-and-translate the other screens (Inbox error/empty states, Data Browser, Webhook editor) one at a time per `docs/guides/common-patterns.md`'s checklist, and a locale-safe layout pass (RTL readiness, no fixed-width truncation) once more screens carry real translated strings to test against.
 
-### Privacy & safety
+### Distribution & demos
 
-- [x] **Link the privacy statement from onboarding and Settings** — cheap trust win for a listener app that sees OTPs and private messages.
-- [x] **Quick Settings tile to pause/resume all monitoring** — cheap to build, gives privacy-conscious users a visible kill switch.
-
-### Release mechanics
-
-- [x] **fastlane + CI for release** — automate build/sign/publish. *(Release signing + `v*` tag workflow: GitHub Release with signed APK, gated Play internal-track `supply` lane. F-Droid still source-built.)*
-- [ ] **F-Droid listing** — primary channel; local-first, no-tracker, notification-listener profile is an F-Droid darling. Fastlane metadata descriptions and versioning/release-checklist scaffolding are done (`fastlane/metadata/`, `docs/RELEASING.md`, TD-15); **screenshots still needed**.
-- [ ] **30-second demo GIF** (bank notification → spending row) embedded at the marked TODO in `README.md`.
-
----
-
-## Post-v1
-
-Additive and migration-safe by design (new action types use schemaless config; new condition families use the `payload` JSON column). No launch payoff to pulling these forward — drip them out after v1.
+- [ ] **F-Droid main-repository listing** — store descriptions and screenshots are already in `fastlane/metadata/`. Track build metadata, inclusion, and listing verification in the [F-Droid checklist](release/f-droid.md); the GitHub release does not establish F-Droid availability.
+- [ ] **30-second README demo GIF** — turn a synthetic bank alert into a row with amount, currency, and merchant; show the total and CSV/JSON export, with raw text retention optional. Pair it with a short after-hours noise-control walkthrough.
 
 ### More actions
 

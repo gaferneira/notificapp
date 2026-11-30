@@ -2,11 +2,11 @@
 
 Run on the **signed, minified release build** (`./gradlew assembleRelease`, R8 + resource shrinking enabled), not debug. R8 problems (missing keep rules for serialization, WorkManager workers, Hilt, SQLCipher) usually only show here.
 
-Record device model, Android version, build hash and date for each pass.
+Record device model, Android version, build hash and date for each pass. See the [Android QA automation plan](qa-automation.md) for the proposed notification fixture and emulator tests; keep the physical-device checks until their coverage is demonstrated.
 
 ## Test matrix
 
-- [ ] Primary device on Android 14+ (full-screen intent rules)
+- [ ] Primary device on Android 14+ (full-screen intent rules); include a Pixel and a Samsung in the core workflow pass
 - [ ] Android 13 device (POST_NOTIFICATIONS runtime prompt)
 - [ ] Android 17 device or preview (ACCESS_LOCAL_NETWORK prompt)
 - [ ] `minSdk 26` (Android 8.0) device or emulator smoke test
@@ -37,6 +37,15 @@ Record device model, Android version, build hash and date for each pass.
 - [ ] Regex-based extraction works (RE2J, ADR 016) under R8.
 - [ ] Rule export, share via share sheet, and import from a `.notificapp` file opened from a file manager.
 - [ ] Notifications from unselected apps are not stored.
+
+## Core workflows and rule diagnostics
+
+Use synthetic notification text; record the Android outcome and what Notificapp shows separately. Note when the app cannot explain a missing event rather than recording an inferred cause.
+
+- [ ] **First rule from history**: use a captured test message, add two keyword conditions, verify `ANY` and `ALL` against matching and non-matching examples, see a real dry-run match without side effects, then enable the rule and confirm the live action. Record time to the first proven match.
+- [ ] **Quiet a noisy app after hours**: send a burst inside and outside the configured overnight window, with matching and non-matching notifications. Check expected tray behavior, that Dismiss wins over Snooze when both match, and that an app-filtered Inbox search can find a just-dismissed notification.
+- [ ] **Priority alert and listener recovery**: repeat the locked-screen alarm and reboot/reconnect checks above and below on both devices. Compare observed behavior with the recorded outcome; check the visible monitoring/access state if capture stops.
+- [ ] **Bank alert to spending record**: feed synthetic alerts with amount, currency and merchant; verify the typed row, totals without mixing currencies, and CSV/JSON export. With raw-content deletion enabled, confirm the original text is gone but the structured record remains.
 
 ## Actions
 
