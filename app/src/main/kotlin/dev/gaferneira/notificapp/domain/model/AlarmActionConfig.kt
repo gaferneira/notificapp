@@ -143,6 +143,35 @@ const val MIN_ALARM_COOLDOWN_SECONDS = 0
 const val MAX_ALARM_COOLDOWN_SECONDS = 86_400
 
 /**
+ * Configuration key for the repeat-reminder interval, in seconds: the alarm re-fires (one sound
+ * pass plus one vibration cycle) every N seconds until the user dismisses or snoozes it, or until
+ * the source notification is removed (via `AlarmController.stopIfSource`; a preview with no source
+ * repeats until dismissed). `0` disables repeating - the alarm loops continuously as before.
+ */
+const val ALARM_REPEAT_INTERVAL_SECONDS_KEY = "alarm_repeat_interval_seconds"
+
+/**
+ * Default repeat interval - disabled, so existing rules keep the continuous looping behavior.
+ */
+const val DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS = 0
+
+/**
+ * A non-zero repeat interval is clamped to this range (`0` stays "off").
+ */
+const val MIN_ALARM_REPEAT_INTERVAL_SECONDS = 10
+const val MAX_ALARM_REPEAT_INTERVAL_SECONDS = 3_600
+
+/**
+ * Normalizes a repeat interval: `0` or negative means off, anything else is clamped to
+ * [MIN_ALARM_REPEAT_INTERVAL_SECONDS]..[MAX_ALARM_REPEAT_INTERVAL_SECONDS].
+ */
+fun normalizeAlarmRepeatIntervalSeconds(seconds: Int): Int = if (seconds <= 0) {
+    DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS
+} else {
+    seconds.coerceIn(MIN_ALARM_REPEAT_INTERVAL_SECONDS, MAX_ALARM_REPEAT_INTERVAL_SECONDS)
+}
+
+/**
  * Get the configured alarm sound URI, or null to use the device's default alarm sound.
  */
 fun RuleAction.getAlarmSoundUri(): String? = config[ALARM_SOUND_URI_KEY]
@@ -225,6 +254,14 @@ fun RuleAction.getAlarmCooldownSeconds(): Int = (config[ALARM_COOLDOWN_SECONDS_K
     .coerceIn(MIN_ALARM_COOLDOWN_SECONDS, MAX_ALARM_COOLDOWN_SECONDS)
 
 /**
+ * Get the repeat-reminder interval in seconds (`0` = off), clamped regardless of what's stored
+ * in config (defense in depth against a malformed or imported rule).
+ */
+fun RuleAction.getAlarmRepeatIntervalSeconds(): Int = normalizeAlarmRepeatIntervalSeconds(
+    config[ALARM_REPEAT_INTERVAL_SECONDS_KEY]?.toIntOrNull() ?: DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS,
+)
+
+/**
  * Grouping value object for the extended `CREATE_ALARM` options ([RuleAction.createAlarm]),
  * including the `fullScreenEnabled` flag, that don't fit as flat parameters without
  * exceeding detekt's `LongParameterList` function threshold (6). [snooze] and [background] are
@@ -238,6 +275,7 @@ data class AlarmOptionsConfig(
     val snooze: AlarmSnoozeConfig = AlarmSnoozeConfig(),
     val background: AlarmBackgroundConfig = AlarmBackgroundConfig(),
     val cooldownSeconds: Int = DEFAULT_ALARM_COOLDOWN_SECONDS,
+    val repeatIntervalSeconds: Int = DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS,
 )
 
 /**

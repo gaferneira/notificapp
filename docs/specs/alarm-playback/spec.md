@@ -4,7 +4,7 @@
 Defines how a fired `CREATE_ALARM` action rings: until explicitly stopped, owned by a foreground service, with an ongoing notification offering Dismiss and a bounded Snooze, one active alarm at a time, and sound and vibration options.
 ## Requirements
 ### Requirement: Alarm rings until explicitly stopped
-When a matched rule triggers an enabled `CREATE_ALARM` action, the system SHALL play the configured alarm sound in a loop and (when vibration is enabled) vibrate repeatedly, continuing until the alarm is explicitly dismissed or snoozed by the user or by a subsequent stop request. The alarm SHALL NOT stop on its own after a single playback.
+When a matched rule triggers an enabled `CREATE_ALARM` action, the system SHALL play the configured alarm sound in a loop and (when vibration is enabled) vibrate repeatedly, continuing until the alarm is explicitly dismissed or snoozed by the user or by a subsequent stop request. The alarm SHALL NOT stop on its own after a single playback. This is the default continuous mode; the optional repeat reminder mode is defined in "Alarm can re-ring at a repeat interval".
 
 #### Scenario: Alarm keeps ringing until dismissed
 - **WHEN** a `CREATE_ALARM` action fires
@@ -19,6 +19,31 @@ When a matched rule triggers an enabled `CREATE_ALARM` action, the system SHALL 
 #### Scenario: Vibration disabled
 - **WHEN** a `CREATE_ALARM` action with vibration disabled fires
 - **THEN** the alarm sound loops but the device does not vibrate
+
+### Requirement: Alarm can re-ring at a repeat interval
+
+The system SHALL support an optional repeat interval on a `CREATE_ALARM` action (`ALARM_REPEAT_INTERVAL_SECONDS_KEY`, config key `alarm_repeat_interval_seconds`, default `0` = off). When `0` or unset, the alarm SHALL ring continuously as described above. When `N > 0` (clamped to 10..3600 seconds), the alarm SHALL play one sound pass and one vibration pass, then fall silent and re-ring every `N` seconds, until the alarm is dismissed, snoozed, or its source notification is dismissed. Dismiss, snooze, and source-dismissal SHALL cancel any pending re-ring. The ongoing notification and full-screen UI SHALL remain while waiting between rings.
+
+#### Scenario: Repeat off keeps the continuous loop
+- **GIVEN** a `CREATE_ALARM` action with no repeat interval (or `0`)
+- **WHEN** the alarm fires
+- **THEN** the sound loops continuously until stopped
+
+#### Scenario: Repeat interval re-rings after one pass
+- **GIVEN** a `CREATE_ALARM` action with repeat interval `300`
+- **WHEN** the alarm fires
+- **THEN** the sound and vibration play once and then stop
+- **AND** the alarm rings again every 300 seconds until dismissed or snoozed
+
+#### Scenario: Interval is clamped
+- **GIVEN** a `CREATE_ALARM` action with repeat interval `5` or `99999`
+- **WHEN** the alarm fires
+- **THEN** the effective interval is `10` or `3600` seconds respectively
+
+#### Scenario: Stop cancels the pending re-ring
+- **GIVEN** a repeating alarm waiting for its next ring
+- **WHEN** the user dismisses or snoozes it, or the source notification is dismissed
+- **THEN** no further re-ring occurs
 
 ### Requirement: Alarm sound can be disabled
 

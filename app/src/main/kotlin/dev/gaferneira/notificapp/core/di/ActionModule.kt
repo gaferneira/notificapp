@@ -6,8 +6,11 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
+import dev.gaferneira.notificapp.core.notification.action.AndroidClipboardController
 import dev.gaferneira.notificapp.core.notification.action.AndroidTorchController
 import dev.gaferneira.notificapp.core.notification.action.AndroidTtsController
+import dev.gaferneira.notificapp.core.notification.action.ClipboardActionExecutor
+import dev.gaferneira.notificapp.core.notification.action.ClipboardController
 import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.core.notification.action.DismissActionExecutor
 import dev.gaferneira.notificapp.core.notification.action.FlashAlertActionExecutor
@@ -146,6 +149,20 @@ internal abstract class ActionModule {
     @Binds
     @Singleton
     abstract fun bindTtsController(impl: AndroidTtsController): TtsController
+
+    /**
+     * Binds the executor for [ActionType.COPY_TO_CLIPBOARD].
+     */
+    @Binds
+    @IntoMap
+    @ActionTypeKey(ActionType.COPY_TO_CLIPBOARD)
+    abstract fun bindCopyToClipboard(impl: ClipboardActionExecutor): ActionExecutor
+
+    /**
+     * Binds the real Android-backed [ClipboardController] used by [ClipboardActionExecutor].
+     */
+    @Binds
+    abstract fun bindClipboardController(impl: AndroidClipboardController): ClipboardController
 
     /**
      * Binds the executor for [ActionType.SEND_REPLY] (BETA).

@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.notification.action.alarm
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundConfig
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundType
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_FULLSCREEN_ENABLED
+import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_DURATION_MINUTES
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_ENABLED
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_MAX_COUNT
@@ -48,6 +49,7 @@ data class AlarmRequest(
     val backgroundImageUri: String? get() = options.background.imageUri
     val backgroundImageIsDark: Boolean get() = options.background.imageIsDark
     val suppressNotification: Boolean get() = options.suppressNotification
+    val repeatIntervalSeconds: Int get() = options.repeatIntervalSeconds
 
     /**
      * Whether this alarm can still be snoozed for this ringing episode. Pure over [snoozeCount]/
@@ -74,6 +76,8 @@ data class AlarmRingOptions(
     val background: AlarmBackgroundConfig = AlarmBackgroundConfig(),
     /** Skips the ongoing notification (and its foreground promotion) — used by the sheet's preview, which already shows [AlarmActivity][dev.gaferneira.notificapp.features.alarm.ui.AlarmActivity] directly. */
     val suppressNotification: Boolean = false,
+    /** Re-fire the alarm every N seconds while ringing (`0` = off: loop continuously). */
+    val repeatIntervalSeconds: Int = DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS,
 )
 
 /**

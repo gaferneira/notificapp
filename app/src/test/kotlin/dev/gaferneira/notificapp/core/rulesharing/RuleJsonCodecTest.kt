@@ -9,6 +9,7 @@ import dev.gaferneira.notificapp.domain.model.ExtractionSource
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.READ_ALOUD_TEMPLATE_KEY
+import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
@@ -390,6 +391,25 @@ class RuleJsonCodecTest {
         val decodedRule = decoded.getOrThrow().single().rule
         decodedRule.actions shouldBe readAloudRule.actions
         encoded shouldContain "\"read_aloud\""
+    }
+
+    @Test
+    fun `export re-import round-trips a rule with a COPY_TO_CLIPBOARD action`() {
+        // Given: a rule whose only action is a COPY_TO_CLIPBOARD action with a placeholder template
+        val copyRule = rule.copy(
+            actions = persistentListOf(
+                RuleAction.createCopyToClipboard(id = "a1", template = "Code: {{field.code}}"),
+            ),
+        )
+
+        // When: exporting then re-importing
+        val encoded = RuleJsonCodec.encode(copyRule)
+        val decoded = RuleJsonCodec.decode(encoded)
+
+        // Then: the action, its type, and its config survive the round trip unchanged
+        decoded.isSuccess shouldBe true
+        decoded.getOrThrow().single().rule.actions shouldBe copyRule.actions
+        encoded shouldContain "\"copy_to_clipboard\""
     }
 
     @Test

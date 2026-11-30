@@ -47,7 +47,7 @@ class AndroidAlarmPlayer @Inject constructor(
     private var focusRequest: AudioFocusRequest? = null
 
     @Synchronized
-    override fun play(soundUri: String?) {
+    override fun play(soundUri: String?, loop: Boolean) {
         stopSound()
 
         val uri = soundUri?.let(Uri::parse)
@@ -58,7 +58,7 @@ class AndroidAlarmPlayer @Inject constructor(
             MediaPlayer().apply {
                 setAudioAttributes(alarmAudioAttributes)
                 setDataSource(context, uri)
-                isLooping = true
+                isLooping = loop
                 prepare()
             }
         }.onFailure { e ->
@@ -67,22 +67,30 @@ class AndroidAlarmPlayer @Inject constructor(
 
         requestAudioFocus()
         mediaPlayer = player
+        if (!loop) player.setOnCompletionListener { onSoundCompleted(it) }
         player.start()
     }
 
     @Synchronized
-    override fun vibrate(pattern: VibrationPattern) {
+    override fun vibrate(pattern: VibrationPattern, repeat: Boolean) {
         val vibrator = resolveVibrator()
         if (!vibrator.hasVibrator()) return
 
         // Repeating waveform: wait, buzz, pause, then loop back to repeatIndex until cancelled.
-        vibrator.vibrate(VibrationEffect.createWaveform(pattern.timings, pattern.repeatIndex))
+        // A single-cycle pass (-1) is used by the repeat reminder, which re-triggers on its own.
+        vibrator.vibrate(VibrationEffect.createWaveform(pattern.timings, if (repeat) pattern.repeatIndex else NO_REPEAT))
     }
 
     @Synchronized
     override fun stop() {
         stopSound()
         resolveVibrator().cancel()
+    }
+
+    @Synchronized
+    private fun onSoundCompleted(player: MediaPlayer) {
+        // Single-pass playback finished: free the player and audio focus until the next repeat.
+        if (mediaPlayer === player) stopSound()
     }
 
     private fun stopSound() {
@@ -115,5 +123,9 @@ class AndroidAlarmPlayer @Inject constructor(
     } else {
         @Suppress("DEPRECATION")
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    }
+
+    private companion object {
+        const val NO_REPEAT = -1
     }
 }

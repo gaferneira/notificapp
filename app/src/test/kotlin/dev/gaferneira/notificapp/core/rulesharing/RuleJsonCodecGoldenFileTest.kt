@@ -206,10 +206,13 @@ class RuleJsonCodecGoldenFileTest {
         }
     }
 
+    private val typesAddedAfterV1 = setOf(ActionType.COPY_TO_CLIPBOARD)
+
     @Test
     fun `the golden file contains every action type`() {
         // Given: the wire name of every ActionType, taken from the serializer so a new type is picked up automatically
-        val wireNames = ActionType.entries.map { Json.encodeToJsonElement(ActionType.serializer(), it).jsonPrimitive.content }
+        // Action types added after v1 was frozen are excluded: the golden file must never be edited, their round trip lives in RuleJsonCodecTest.
+        val wireNames = ActionType.entries.filterNot { it in typesAddedAfterV1 }.map { Json.encodeToJsonElement(ActionType.serializer(), it).jsonPrimitive.content }
 
         // When: reading the types actually present in the golden file
         val golden = readResource(goldenFileResource)

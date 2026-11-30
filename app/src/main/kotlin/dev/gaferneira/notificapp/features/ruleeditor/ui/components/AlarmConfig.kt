@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +74,7 @@ import dev.gaferneira.notificapp.domain.model.MIN_ALARM_SNOOZE_MAX_COUNT
 import dev.gaferneira.notificapp.domain.model.VibrationPattern
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AlarmContract
 import dev.gaferneira.notificapp.features.ruleeditor.domain.AlarmOptions
+import dev.gaferneira.notificapp.util.formatDurationSeconds
 
 @Composable
 internal fun VibrationRow(
@@ -127,6 +129,55 @@ internal fun SnoozeRow(
 
         if (options.snoozeEnabled) {
             SnoozeSteppers(options = options, onEvent = onEvent)
+        }
+    }
+}
+
+/** Presets offered for the repeat reminder; all within the domain's 10 s..1 h range. */
+private val REPEAT_INTERVAL_PRESETS_SECONDS = listOf(30, 60, 300, 900, 1_800, 3_600)
+
+/** Interval selected when the repeat reminder is switched on; one of [REPEAT_INTERVAL_PRESETS_SECONDS]. */
+private const val DEFAULT_REPEAT_ON_SECONDS = 60
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RepeatRow(
+    options: AlarmOptions,
+    onEvent: (AlarmContract.UiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val enabled = options.repeatIntervalSeconds > 0
+    Column(modifier = modifier) {
+        AlarmValueRow(
+            title = stringResource(R.string.alarm_repeat_label),
+            subtitle = if (enabled) {
+                stringResource(R.string.alarm_repeat_subtitle, formatDurationSeconds(options.repeatIntervalSeconds))
+            } else {
+                stringResource(R.string.alarm_off_label)
+            },
+            toggle = AlarmRowToggle(
+                checked = enabled,
+                onCheckedChange = {
+                    val seconds = if (it) DEFAULT_REPEAT_ON_SECONDS else 0
+                    onEvent(AlarmContract.UiEvent.OnRepeatIntervalChange(seconds))
+                },
+            ),
+        )
+
+        if (enabled) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                REPEAT_INTERVAL_PRESETS_SECONDS.forEach { preset ->
+                    FilterChip(
+                        selected = options.repeatIntervalSeconds == preset,
+                        onClick = { onEvent(AlarmContract.UiEvent.OnRepeatIntervalChange(preset)) },
+                        label = { Text(formatDurationSeconds(preset)) },
+                    )
+                }
+            }
         }
     }
 }

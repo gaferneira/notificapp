@@ -141,6 +141,13 @@ private fun ActionSheetForType(
                 onSave = onSave,
                 onDismiss = onSheetDismiss,
             )
+        ActionType.COPY_TO_CLIPBOARD ->
+            CopyToClipboardBottomSheet(
+                initial = editing,
+                ruleFields = uiState.rule.fields,
+                onSave = onSave,
+                onDismiss = onSheetDismiss,
+            )
         ActionType.SEND_REPLY ->
             SendReplyBottomSheet(
                 initial = editing,

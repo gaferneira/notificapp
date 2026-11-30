@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.NotificationsPaused
@@ -75,6 +76,12 @@ fun ActionType.ui(): ActionTypeUi = when (this) {
         labelRes = R.string.action_type_send_reply_label,
         descriptionRes = R.string.action_type_send_reply_description,
         icon = Icons.AutoMirrored.Filled.Reply,
+    )
+    ActionType.COPY_TO_CLIPBOARD -> ActionTypeUi(
+        type = this,
+        labelRes = R.string.action_type_copy_to_clipboard_label,
+        descriptionRes = R.string.action_type_copy_to_clipboard_description,
+        icon = Icons.Default.ContentCopy,
     )
 }
 

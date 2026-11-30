@@ -3,20 +3,12 @@ package dev.gaferneira.notificapp.features.ruleeditor.viewmodel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundType
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_BACKGROUND_IMAGE_IS_DARK
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_COOLDOWN_SECONDS
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_FULLSCREEN_ENABLED
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_DURATION_MINUTES
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_ENABLED
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_MAX_COUNT
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SOUND_ENABLED
-import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_VIBRATION_ENABLED
 import dev.gaferneira.notificapp.domain.model.RuleAction
-import dev.gaferneira.notificapp.domain.model.VibrationPattern
 import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundImageUri
 import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundPresetId
 import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundType
 import dev.gaferneira.notificapp.domain.model.getAlarmCooldownSeconds
+import dev.gaferneira.notificapp.domain.model.getAlarmRepeatIntervalSeconds
 import dev.gaferneira.notificapp.domain.model.getAlarmSnoozeDurationMinutes
 import dev.gaferneira.notificapp.domain.model.getAlarmSnoozeMaxCount
 import dev.gaferneira.notificapp.domain.model.getAlarmSoundUri
@@ -26,11 +18,11 @@ import dev.gaferneira.notificapp.domain.model.isAlarmFullScreenEnabled
 import dev.gaferneira.notificapp.domain.model.isAlarmSnoozeEnabled
 import dev.gaferneira.notificapp.domain.model.isAlarmSoundEnabled
 import dev.gaferneira.notificapp.domain.model.isAlarmVibrationEnabled
+import dev.gaferneira.notificapp.domain.model.normalizeAlarmRepeatIntervalSeconds
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AlarmContract.UiEffect
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AlarmContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AlarmContract.UiState
-import java.util.UUID
 import javax.inject.Inject
 
 /**
@@ -70,33 +62,35 @@ class AlarmViewModel @Inject constructor(
         is UiEvent.OnSnoozeDurationChange -> copy(snoozeDurationMinutes = event.minutes)
         is UiEvent.OnSnoozeMaxCountChange -> copy(snoozeMaxCount = event.count)
         is UiEvent.OnCooldownSecondsChange -> copy(cooldownSeconds = event.seconds)
+        is UiEvent.OnRepeatIntervalChange -> copy(repeatIntervalSeconds = normalizeAlarmRepeatIntervalSeconds(event.seconds))
         is UiEvent.OnBackgroundImageIsDarkToggle -> copy(backgroundImageIsDark = event.isDark)
         else -> this
     }
 
     private fun initialize(initial: RuleAction?) {
-        setState {
-            UiState(
-                actionId = initial?.id ?: UUID.randomUUID().toString(),
-                initialIsEnabled = initial?.isEnabled ?: true,
-                initialImageUri = initial?.getAlarmBackgroundImageUri(),
-                initialBackgroundType = initial?.getAlarmBackgroundType() ?: AlarmBackgroundType.NONE,
-                soundUri = initial?.getAlarmSoundUri(),
-                soundEnabled = initial?.isAlarmSoundEnabled() ?: DEFAULT_ALARM_SOUND_ENABLED,
-                vibrationEnabled = initial?.isAlarmVibrationEnabled() ?: DEFAULT_ALARM_VIBRATION_ENABLED,
-                vibrationPattern = initial?.getAlarmVibrationPattern() ?: VibrationPattern.BASIC_CALL,
-                fullScreenEnabled = initial?.isAlarmFullScreenEnabled() ?: DEFAULT_ALARM_FULLSCREEN_ENABLED,
-                snoozeEnabled = initial?.isAlarmSnoozeEnabled() ?: DEFAULT_ALARM_SNOOZE_ENABLED,
-                snoozeDurationMinutes = initial?.getAlarmSnoozeDurationMinutes() ?: DEFAULT_ALARM_SNOOZE_DURATION_MINUTES,
-                snoozeMaxCount = initial?.getAlarmSnoozeMaxCount() ?: DEFAULT_ALARM_SNOOZE_MAX_COUNT,
-                cooldownSeconds = initial?.getAlarmCooldownSeconds() ?: DEFAULT_ALARM_COOLDOWN_SECONDS,
-                backgroundType = initial?.getAlarmBackgroundType() ?: AlarmBackgroundType.NONE,
-                backgroundPresetId = initial?.getAlarmBackgroundPresetId(),
-                backgroundImageUri = initial?.getAlarmBackgroundImageUri(),
-                backgroundImageIsDark = initial?.isAlarmBackgroundImageDark() ?: DEFAULT_ALARM_BACKGROUND_IMAGE_IS_DARK,
-            )
-        }
+        setState { if (initial == null) UiState() else initial.toUiState() }
     }
+
+    private fun RuleAction.toUiState(): UiState = UiState(
+        actionId = id,
+        initialIsEnabled = isEnabled,
+        initialImageUri = getAlarmBackgroundImageUri(),
+        initialBackgroundType = getAlarmBackgroundType(),
+        soundUri = getAlarmSoundUri(),
+        soundEnabled = isAlarmSoundEnabled(),
+        vibrationEnabled = isAlarmVibrationEnabled(),
+        vibrationPattern = getAlarmVibrationPattern(),
+        fullScreenEnabled = isAlarmFullScreenEnabled(),
+        snoozeEnabled = isAlarmSnoozeEnabled(),
+        snoozeDurationMinutes = getAlarmSnoozeDurationMinutes(),
+        snoozeMaxCount = getAlarmSnoozeMaxCount(),
+        cooldownSeconds = getAlarmCooldownSeconds(),
+        repeatIntervalSeconds = getAlarmRepeatIntervalSeconds(),
+        backgroundType = getAlarmBackgroundType(),
+        backgroundPresetId = getAlarmBackgroundPresetId(),
+        backgroundImageUri = getAlarmBackgroundImageUri(),
+        backgroundImageIsDark = isAlarmBackgroundImageDark(),
+    )
 
     /**
      * Answers "is [uri] still referenced by another `CREATE_ALARM` action's background image

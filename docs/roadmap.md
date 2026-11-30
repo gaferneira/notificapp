@@ -37,7 +37,7 @@ Areas already built and in the app, one line each. **For the full functional det
 
 - **Foundation** — MVI + feature-first architecture, Hilt DI, Room (14 entities, incl. FTS4 search tables; SQLCipher-encrypted), Navigation3; onboarding, app selection, notification capture (dedupe + normalization), inbox, notification detail, rules list, multi-step rule editor, settings
 - **Rule engine** — condition matching (6 operators, invertible, plus conditions on extracted values) + field extraction (12 methods), pure-Kotlin `RuleMatcher`/`FieldExtractor`
-- **Action system** — dismiss, snooze (duration / scheduled / throttle), alarm (with full-screen UI + built-in snooze), flash alert, per-action cooldowns, extract-data; per-action outcomes (`SUCCESS`/`FAILED`/`SKIPPED`/`SUPPRESSED`) surfaced in detail
+- **Action system** — dismiss, snooze (duration / scheduled / throttle), alarm (with full-screen UI + built-in snooze + optional repeat reminder), flash alert, read aloud, copy to clipboard, per-action cooldowns, extract-data; per-action outcomes (`SUCCESS`/`FAILED`/`SKIPPED`/`SUPPRESSED`) surfaced in detail
 - **Rule trust & sharing** — backtest against history, dry-run mode, versioned JSON import/export (`RuleJsonCodec`, golden-file-pinned), improved conditionals (day-of-week, time-range, include/exclude app scope)
 - **Starter templates & data browser** — curated starter rules; Data tab is an Insights dashboard (overview tiles, activity chart, extracted totals, top/quiet rules, action outcomes, webhook health, top apps) that drills down to the Extracted data browser (browse/filter/search, swipe delete with undo), CSV/JSON export, single + bulk delete, retention sweep + settings, storage usage view
 - **Webhooks** — webhook library (methods, headers, auth, query params, test payload), `SEND_WEBHOOK` action (fields + template payload modes), WorkManager delivery with retry/backoff + local queue + per-webhook status
@@ -60,6 +60,7 @@ Everything committed to the first public (F-Droid) release ships together here. 
 
 - [x] **"Start from a template" as the first option in the create-rule flow** (FAB/RuleEditor) — Guiding Principle #1's "templates first"; seed templates already exist, this only wires the entry point. Highest activation ROI on the board.
 - [x] **Read-aloud (TTS) action** — speak extracted fields on match ("Received 45 euros from Maria"); fully local, accessibility/hands-free differentiator. Additive (schemaless action config), committed to v1 by product choice rather than structural necessity — first candidate to cut if the timeline slips.
+- [x] **Copy field to clipboard** — e.g. tracking numbers or OTPs ready to paste. *(Shipped as `COPY_TO_CLIPBOARD` with a `{{token}}` template, clip marked sensitive on Android 13+; additive, schemaless config.)*
 - [x] **Notification reply/interaction** — send replies or trigger a notification's own actions. RemoteInput + per-app fragility; not core. *(Shipped marked **beta**; `SEND_REPLY` via RemoteInput, exempt from starter-template coverage.)*
 
 ### Correctness (blocks the flagship use case)
@@ -90,7 +91,6 @@ Additive and migration-safe by design (new action types use schemaless config; n
 
 ### More actions
 
-- **Copy field to clipboard** — e.g. tracking numbers ready to paste (exclude sensitive categories by default; Android 13+ clipboard redaction)
 - **Add to calendar** — extracted date/time → calendar event via the insert `Intent` (no permission needed)
 - **Broadcast intent for automation apps** — fire a local broadcast/intent with extracted data as extras so Tasker/MacroDroid/Automate users can chain workflows; cheap, big for the power-user audience, zero network
 - **Post a summary notification** — replace a noisy notification with a clean, renamed one built from extracted fields (the "re-writer" use case)

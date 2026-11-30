@@ -23,6 +23,8 @@ import dev.gaferneira.notificapp.domain.model.VibrationPattern
  * when [backgroundType] is `IMAGE`
  * @property cooldownSeconds Rule-safety cooldown, in seconds (`0` disables it): a chatty source
  * app re-matching this rule within the window is suppressed instead of re-ringing
+ * @property repeatIntervalSeconds Repeat reminder: re-fire the alarm every N seconds until it is
+ * dismissed (`0` disables it and the alarm loops continuously)
  */
 data class AlarmOptions(
     val soundUri: String?,
@@ -38,4 +40,5 @@ data class AlarmOptions(
     val backgroundImageUri: String?,
     val backgroundImageIsDark: Boolean,
     val cooldownSeconds: Int,
+    val repeatIntervalSeconds: Int,
 )

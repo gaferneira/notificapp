@@ -1,0 +1,26 @@
+{
+  "format": "notificapp-rules",
+  "schemaVersion": 1,
+  "webhooks": [],
+  "rules": [
+  {
+    "id": "template-batch-news-every-2h",
+    "name": "Batch news every 2 hours",
+    "description": "Holds back news notifications and delivers them together every 2 hours between 8:00 and 22:00. Pick your news apps in the next step.",
+    "category": "Noise control",
+    "isActive": true,
+    "isDryRun": false,
+    "targetApps": null,
+    "isIncludeMode": true,
+    "conditionLogic": "ALL",
+    "conditions": [
+
+    ],
+    "actions": [
+      { "id": "action-1", "type": "snooze_notification", "isEnabled": true, "config": { "snooze_mode": "SCHEDULED", "snooze_schedule_start_hour": "8", "snooze_schedule_start_minute": "0", "snooze_schedule_interval_minutes": "120", "snooze_schedule_window_end_hour": "22", "snooze_schedule_window_end_minute": "0" }, "fields": [] }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+  ]
+}

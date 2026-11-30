@@ -1,0 +1,26 @@
+{
+  "format": "notificapp-rules",
+  "schemaVersion": 1,
+  "webhooks": [],
+  "rules": [
+  {
+    "id": "template-throttle-chatty-group",
+    "name": "Throttle a chatty chat",
+    "description": "Lets one notification through, then drops the rest for 2 minutes, so a busy group chat does not buzz you constantly. Pick the app and replace the sample text with the group or sender name in the condition.",
+    "category": "Noise control",
+    "isActive": true,
+    "isDryRun": false,
+    "targetApps": null,
+    "isIncludeMode": true,
+    "conditionLogic": "ALL",
+    "conditions": [
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["Group name"] }
+    ],
+    "actions": [
+      { "id": "action-1", "type": "snooze_notification", "isEnabled": true, "config": { "snooze_mode": "THROTTLE", "snooze_throttle_window_minutes": "2" }, "fields": [] }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+  ]
+}

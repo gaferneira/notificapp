@@ -267,6 +267,8 @@
     <string name="alarm_background_image_dark_label">Dark image (use light text)</string>
     <string name="alarm_options_title">Alarm options</string>
     <string name="alarm_off_label">Off</string>
+    <string name="alarm_repeat_label">Repeat reminder</string>
+    <string name="alarm_repeat_subtitle">Every %1$s until dismissed</string>
     <string name="alarm_sound_label">Sound</string>
     <string name="alarm_sound_default">Default alarm sound</string>
     <string name="alarm_vibration_label">Vibration</string>
@@ -620,6 +622,8 @@
     <string name="action_type_webhook_description">POST notification data to a configured webhook</string>
     <string name="action_type_read_aloud_label">Read aloud</string>
     <string name="action_type_read_aloud_description">Speak a short message built from the notification\'s data</string>
+    <string name="action_type_copy_to_clipboard_label">Copy to clipboard</string>
+    <string name="action_type_copy_to_clipboard_description">Copy text built from the notification\'s data, such as a verification code</string>
     <string name="action_type_send_reply_label">Send reply</string>
     <string name="action_type_send_reply_description">Reply to the notification directly - best-effort, only works on apps that support it</string>
 
@@ -1007,6 +1011,8 @@
     <string name="rule_editor_insert_field">Insert field</string>
     <string name="read_aloud_spoken_text">Spoken text</string>
     <string name="read_aloud_spoken_hint">Received {{field.&lt;id>}} from {{field.&lt;id>}}</string>
+    <string name="copy_to_clipboard_text">Text to copy</string>
+    <string name="copy_to_clipboard_hint">Code: {{field.&lt;id>}}</string>
     <string name="send_reply_text">Reply text</string>
     <string name="send_reply_text_hint">Got it, thanks {{field.&lt;id>}}</string>
     <string name="send_reply_best_effort_note">Only works on apps that support direct reply. If they don\'t, this action quietly does nothing - check the notification\'s per-action outcomes to see whether it fired.</string>
@@ -1126,6 +1132,16 @@
     <string name="template_data_usage_description">Records how much mobile data you have used and your plan size, in GB, from your carrier\'s usage alerts.</string>
     <string name="template_category_reminders">Reminders</string>
     <string name="template_category_usage">Usage</string>
+    <string name="template_batch_news_name">Batch news every 2 hours</string>
+    <string name="template_batch_news_description">Holds back news notifications and delivers them together every 2 hours, from 8:00 to 22:00. Pick your news apps in the next step.</string>
+    <string name="template_copy_codes_name">Copy verification codes</string>
+    <string name="template_copy_codes_description">Copies the one-time code from verification notifications to the clipboard and dismisses the notification, so you can paste it straight away. Each code is also saved to this rule\'s data; delete the rule\'s data if you don\'t want to keep them.</string>
+    <string name="template_throttle_chat_name">Throttle a chatty chat</string>
+    <string name="template_throttle_chat_description">Lets one notification through, then drops the rest for 2 minutes, so a busy group chat does not buzz you constantly. Replace the sample text with the group or sender name in the condition.</string>
+    <string name="template_device_alert_name">Device alert with sound and vibration</string>
+    <string name="template_device_alert_description">Plays the alarm sound and vibrates when a notification says your device is fully charged. Pick the app that sends it, or edit the text to match another alert.</string>
+    <string name="template_priority_person_name">Priority messages from someone</string>
+    <string name="template_priority_person_description">Rings an alarm with sound and vibration for messages from a person you choose, on weekdays from 9:00 to 21:00. Replace the sample name in the text condition and pick your messaging app.</string>
     <string name="inbox_title">Inbox</string>
     <string name="inbox_subtitle">Live Notification Feed</string>
     <string name="inbox_back_cd">Go back</string>

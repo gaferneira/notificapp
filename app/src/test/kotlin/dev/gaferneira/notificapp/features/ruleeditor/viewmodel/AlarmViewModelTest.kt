@@ -8,6 +8,7 @@ import dev.gaferneira.notificapp.domain.model.AlarmOptionsConfig
 import dev.gaferneira.notificapp.domain.model.AlarmSnoozeConfig
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.VibrationPattern
+import dev.gaferneira.notificapp.domain.model.getAlarmRepeatIntervalSeconds
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AlarmContract
 import io.kotest.matchers.shouldBe
@@ -62,6 +63,17 @@ class AlarmViewModelTest {
             state.backgroundType shouldBe AlarmBackgroundType.NONE
             state.backgroundImageUri shouldBe null
             state.cooldownSeconds shouldBe 0
+            state.repeatIntervalSeconds shouldBe 0
+        }
+
+        @Test
+        fun `repeat interval change is clamped and zero disables it`() {
+            viewModel.onEvent(AlarmContract.UiEvent.OnRepeatIntervalChange(3))
+            viewModel.uiState.value.repeatIntervalSeconds shouldBe 10
+            viewModel.onEvent(AlarmContract.UiEvent.OnRepeatIntervalChange(60))
+            viewModel.uiState.value.toRuleAction().getAlarmRepeatIntervalSeconds() shouldBe 60
+            viewModel.onEvent(AlarmContract.UiEvent.OnRepeatIntervalChange(0))
+            viewModel.uiState.value.repeatIntervalSeconds shouldBe 0
         }
 
         @Test

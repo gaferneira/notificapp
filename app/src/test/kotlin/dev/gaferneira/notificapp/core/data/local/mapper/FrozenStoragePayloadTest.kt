@@ -295,6 +295,7 @@ class FrozenStoragePayloadTest {
             "SEND_WEBHOOK",
             "READ_ALOUD",
             "SEND_REPLY",
+            "COPY_TO_CLIPBOARD",
         )
         ActionOutcome.entries.map { it.name } shouldContainExactly listOf("SUCCESS", "FAILED", "SKIPPED", "SUPPRESSED")
     }

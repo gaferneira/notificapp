@@ -20,12 +20,14 @@ import dev.gaferneira.notificapp.domain.model.AlarmBackgroundConfig
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundType
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_BACKGROUND_IMAGE_IS_DARK
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_FULLSCREEN_ENABLED
+import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_DURATION_MINUTES
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_ENABLED
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_MAX_COUNT
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SOUND_ENABLED
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_VIBRATION_ENABLED
 import dev.gaferneira.notificapp.domain.model.VibrationPattern
+import dev.gaferneira.notificapp.domain.model.normalizeAlarmRepeatIntervalSeconds
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -48,6 +50,9 @@ class AlarmService : Service() {
 
     @Inject
     lateinit var alarmStateHolder: AlarmStateHolder
+
+    @Inject
+    lateinit var alarmRepeatScheduler: AlarmRepeatScheduler
 
     @Inject
     lateinit var alarmUiIntentFactory: AlarmUiIntentFactory
@@ -74,6 +79,7 @@ class AlarmService : Service() {
 
     override fun onDestroy() {
         // Defensive: never leave audio/vibration running if the service dies for any reason.
+        alarmRepeatScheduler.close()
         alarmPlayer.stop()
         super.onDestroy()
     }
@@ -97,9 +103,23 @@ class AlarmService : Service() {
 
         // Single active alarm: stop any prior ring before starting this one.
         alarmPlayer.stop()
-        if (current.soundEnabled) alarmPlayer.play(current.soundUri)
-        if (current.vibrationEnabled) alarmPlayer.vibrate(current.vibrationPattern)
+        ring()
         alarmStateHolder.setRinging(true, current.sourceKey)
+        // Repeat reminder: ring() played a single pass, so re-fire every N seconds until stopped
+        // (stopAlarm cancels the loop). With interval 0 the loop is cancelled and ring() looped.
+        alarmRepeatScheduler.start(current.repeatIntervalSeconds) {
+            if (alarmStateHolder.isRinging.value) ring()
+        }
+    }
+
+    /**
+     * Plays the sound and vibration for [current]: looping continuously when the repeat reminder
+     * is off, or a single pass when it is on (the scheduler re-triggers it).
+     */
+    private fun ring() {
+        val continuous = current.repeatIntervalSeconds <= 0
+        if (current.soundEnabled) alarmPlayer.play(current.soundUri, loop = continuous)
+        if (current.vibrationEnabled) alarmPlayer.vibrate(current.vibrationPattern, repeat = continuous)
     }
 
     private fun handleDismiss() {
@@ -158,6 +178,7 @@ class AlarmService : Service() {
      */
     private fun stopAlarm() {
         alarmStateHolder.setRinging(false)
+        alarmRepeatScheduler.cancel()
         alarmPlayer.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -312,6 +333,9 @@ class AlarmService : Service() {
                 imageIsDark = getBooleanExtra(EXTRA_BACKGROUND_IMAGE_IS_DARK, DEFAULT_ALARM_BACKGROUND_IMAGE_IS_DARK),
             ),
             suppressNotification = getBooleanExtra(EXTRA_SUPPRESS_NOTIFICATION, false),
+            repeatIntervalSeconds = normalizeAlarmRepeatIntervalSeconds(
+                getIntExtra(EXTRA_REPEAT_INTERVAL_SECONDS, DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS),
+            ),
         ),
         sourceKey = getStringExtra(EXTRA_SOURCE_KEY),
     )
@@ -343,6 +367,7 @@ class AlarmService : Service() {
         private const val EXTRA_BACKGROUND_IMAGE_IS_DARK = "extra_background_image_is_dark"
         private const val EXTRA_SUPPRESS_NOTIFICATION = "extra_suppress_notification"
         private const val EXTRA_SOURCE_KEY = "extra_source_key"
+        private const val EXTRA_REPEAT_INTERVAL_SECONDS = "extra_repeat_interval_seconds"
 
         private const val REQUEST_DISMISS = 1
         private const val REQUEST_SNOOZE = 2
@@ -383,6 +408,7 @@ class AlarmService : Service() {
             .putExtra(EXTRA_BACKGROUND_IMAGE_IS_DARK, request.backgroundImageIsDark)
             .putExtra(EXTRA_SUPPRESS_NOTIFICATION, request.suppressNotification)
             .putExtra(EXTRA_SOURCE_KEY, request.sourceKey)
+            .putExtra(EXTRA_REPEAT_INTERVAL_SECONDS, request.repeatIntervalSeconds)
 
         /** Intent that dismisses the ringing alarm — used by the alarm UI's Dismiss control. */
         fun dismissIntent(context: Context): Intent = Intent(context, AlarmService::class.java).setAction(ACTION_DISMISS)

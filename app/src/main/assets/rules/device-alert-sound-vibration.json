@@ -1,0 +1,26 @@
+{
+  "format": "notificapp-rules",
+  "schemaVersion": 1,
+  "webhooks": [],
+  "rules": [
+  {
+    "id": "template-device-alert-sound-vibration",
+    "name": "Device alert with sound and vibration",
+    "description": "Plays the alarm sound and vibrates when a notification says your device is fully charged. Pick the app that sends it in the next step, or edit the text to match another alert.",
+    "category": "Alerts",
+    "isActive": true,
+    "isDryRun": false,
+    "targetApps": null,
+    "isIncludeMode": true,
+    "conditionLogic": "ALL",
+    "conditions": [
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["fully charged"] }
+    ],
+    "actions": [
+      { "id": "action-1", "type": "create_alarm", "isEnabled": true, "config": { "alarm_sound_enabled": "true", "alarm_vibration_enabled": "true", "alarm_fullscreen_enabled": "false" }, "fields": [] }
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+  ]
+}

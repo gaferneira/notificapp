@@ -5,6 +5,7 @@ import dev.gaferneira.notificapp.core.extraction.UserRegex
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec.withFreshIdentityForImport
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.BETA_ACTION_TYPES
+import dev.gaferneira.notificapp.domain.model.COPY_TO_CLIPBOARD_TEMPLATE_KEY
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -144,6 +145,16 @@ class RuleTemplatesTest {
 
         values?.get("Tracking number") shouldBe "1Z999AA10123456784"
         values?.get("Delivered") shouldBe "true"
+    }
+
+    @Test
+    fun `copy codes template copies the extracted code to the clipboard and dismisses`() {
+        val rule = RuleJsonCodec.decode(readTemplateAsset("copy-otp-and-dismiss.json")).getOrThrow().single().rule
+
+        rule.actions.map { it.type } shouldBe listOf(ActionType.SAVE_DATA, ActionType.COPY_TO_CLIPBOARD, ActionType.DISMISS_NOTIFICATION)
+        val codeFieldId = rule.saveDataFields().single().id
+        rule.actions[1].config[COPY_TO_CLIPBOARD_TEMPLATE_KEY] shouldBe "{{field.$codeFieldId}}"
+        runTemplate("copy-otp-and-dismiss.json", "Your verification code is 482913")?.get("Code") shouldBe "482913"
     }
 
     @Test

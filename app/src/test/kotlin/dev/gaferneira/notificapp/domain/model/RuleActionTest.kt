@@ -261,4 +261,18 @@ class RuleActionTest {
         snooze("-5").getValidSnoozeDurationMinutes() shouldBe null
         snooze("0").getSnoozeDurationMinutes() shouldBe DEFAULT_SNOOZE_DURATION_MINUTES
     }
+
+    @Test
+    fun `copy to clipboard template round trips through the factory and reader`() {
+        val action = RuleAction.createCopyToClipboard(id = "a1", template = "Code: {{field.x}}")
+
+        action.type shouldBe ActionType.COPY_TO_CLIPBOARD
+        action.config shouldBe mapOf(COPY_TO_CLIPBOARD_TEMPLATE_KEY to "Code: {{field.x}}")
+        action.getCopyToClipboardTemplate() shouldBe "Code: {{field.x}}"
+    }
+
+    @Test
+    fun `copy to clipboard template defaults to empty when unset`() {
+        RuleAction(id = "a1", type = ActionType.COPY_TO_CLIPBOARD).getCopyToClipboardTemplate() shouldBe ""
+    }
 }

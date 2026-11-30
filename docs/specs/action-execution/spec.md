@@ -222,6 +222,27 @@ The system SHALL speak text via on-device text-to-speech when a matched rule has
 - **WHEN** the text-to-speech controller throws while speaking
 - **THEN** the outcome is `FAILED`
 
+### Requirement: Copy-to-clipboard action execution
+The system SHALL copy text to the system clipboard when a matched rule has an enabled `COPY_TO_CLIPBOARD` action, via a `ClipboardActionExecutor` bound into the `ActionExecutor` multibinding. The copied text SHALL be the action's `copy_to_clipboard_template` resolved with the same tokens as Read aloud. On Android 13+ the clip SHALL be marked sensitive so it is hidden from clipboard previews. If the resolved text is blank (including an unset or blank template), the executor SHALL NOT touch the clipboard and SHALL return `SKIPPED`. If copying throws, the executor SHALL return `FAILED` (cancellation is rethrown).
+
+#### Scenario: Template with field token is copied
+- **GIVEN** a `COPY_TO_CLIPBOARD` action with template `{{field.code}}`
+- **WHEN** the rule matches with an extracted field of id `code` and value `482913`
+- **THEN** `482913` is placed on the clipboard
+- **AND** the outcome is `SUCCESS`
+
+#### Scenario: Clip is marked sensitive on Android 13+
+- **WHEN** a clip is copied on Android 13 or later
+- **THEN** it carries the sensitive-content flag
+
+#### Scenario: Unset, blank, or unresolved template is skipped
+- **WHEN** the template is unset, blank, or resolves to blank text
+- **THEN** the clipboard is left unchanged and the outcome is `SKIPPED`
+
+#### Scenario: Clipboard failure
+- **WHEN** the clipboard controller throws while copying
+- **THEN** the outcome is `FAILED`
+
 ### Requirement: Send-reply action execution
 The system SHALL reply to the source notification through its Android direct-reply (`RemoteInput`) action when a matched rule has an enabled `SEND_REPLY` (BETA) action, via a `NotificationReplyActionExecutor`. The reply text SHALL be the action's `send_reply_template` resolved with the same tokens as Read aloud. The action needs a live notification: it SHALL return `SKIPPED`, without error, when the notification has no `sbnKey` (for example the re-evaluate path), when the resolved text is blank, when the notification listener is not connected, or when the source notification exposes no reply action. It SHALL return `SUCCESS` only when the reply was dispatched, and `FAILED` only when dispatching throws (cancellation is rethrown).
 

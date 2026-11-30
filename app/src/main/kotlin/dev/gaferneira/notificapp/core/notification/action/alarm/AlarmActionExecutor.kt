@@ -11,6 +11,7 @@ import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundImageUri
 import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundPresetId
 import dev.gaferneira.notificapp.domain.model.getAlarmBackgroundType
 import dev.gaferneira.notificapp.domain.model.getAlarmCooldownSeconds
+import dev.gaferneira.notificapp.domain.model.getAlarmRepeatIntervalSeconds
 import dev.gaferneira.notificapp.domain.model.getAlarmSnoozeDurationMinutes
 import dev.gaferneira.notificapp.domain.model.getAlarmSnoozeMaxCount
 import dev.gaferneira.notificapp.domain.model.getAlarmSoundUri
@@ -79,6 +80,7 @@ class AlarmActionExecutor @Inject constructor(
                         imageUri = action.getAlarmBackgroundImageUri(),
                         imageIsDark = action.isAlarmBackgroundImageDark(),
                     ),
+                    repeatIntervalSeconds = action.getAlarmRepeatIntervalSeconds(),
                 ),
                 sourceKey = notification.sbnKey,
             ),

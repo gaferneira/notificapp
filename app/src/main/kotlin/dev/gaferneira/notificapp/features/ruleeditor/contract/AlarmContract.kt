@@ -8,6 +8,7 @@ import dev.gaferneira.notificapp.domain.model.AlarmSnoozeConfig
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_BACKGROUND_IMAGE_IS_DARK
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_COOLDOWN_SECONDS
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_FULLSCREEN_ENABLED
+import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_DURATION_MINUTES
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_ENABLED
 import dev.gaferneira.notificapp.domain.model.DEFAULT_ALARM_SNOOZE_MAX_COUNT
@@ -45,6 +46,7 @@ object AlarmContract {
         val backgroundImageUri: String? = null,
         val backgroundImageIsDark: Boolean = DEFAULT_ALARM_BACKGROUND_IMAGE_IS_DARK,
         val cooldownSeconds: Int = DEFAULT_ALARM_COOLDOWN_SECONDS,
+        val repeatIntervalSeconds: Int = DEFAULT_ALARM_REPEAT_INTERVAL_SECONDS,
     ) {
         fun toOptions(): AlarmOptions = AlarmOptions(
             soundUri = soundUri,
@@ -60,6 +62,7 @@ object AlarmContract {
             backgroundImageUri = backgroundImageUri,
             backgroundImageIsDark = backgroundImageIsDark,
             cooldownSeconds = cooldownSeconds,
+            repeatIntervalSeconds = repeatIntervalSeconds,
         )
 
         fun toRuleAction(): RuleAction = RuleAction.createAlarm(
@@ -79,6 +82,7 @@ object AlarmContract {
                     imageIsDark = backgroundImageIsDark,
                 ),
                 cooldownSeconds = cooldownSeconds,
+                repeatIntervalSeconds = repeatIntervalSeconds,
             ),
         )
     }
@@ -99,6 +103,9 @@ object AlarmContract {
         data class OnSnoozeDurationChange(val minutes: Int) : UiEvent()
         data class OnSnoozeMaxCountChange(val count: Int) : UiEvent()
         data class OnCooldownSecondsChange(val seconds: Int) : UiEvent()
+
+        /** Repeat-reminder interval in seconds; `0` turns it off, other values are clamped to the allowed range. */
+        data class OnRepeatIntervalChange(val seconds: Int) : UiEvent()
         data class OnBackgroundPresetSelected(val preset: AlarmBackgroundPreset) : UiEvent()
 
         /** A new background image was picked; see [AlarmViewModel.onEvent] for the URI-release logic */

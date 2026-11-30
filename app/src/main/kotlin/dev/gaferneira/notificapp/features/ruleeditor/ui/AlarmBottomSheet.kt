@@ -63,6 +63,7 @@ import dev.gaferneira.notificapp.features.ruleeditor.ui.components.AlarmNotifica
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.AlarmToggleRow
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.CooldownSecondsSelector
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.FullScreenIntentPermissionHint
+import dev.gaferneira.notificapp.features.ruleeditor.ui.components.RepeatRow
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.SnoozeRow
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.SoundRow
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.VibrationRow
@@ -191,6 +192,7 @@ private fun AlarmOptions.toSimulationRequest(title: String, text: String): Alarm
             imageUri = backgroundImageUri,
             imageIsDark = backgroundImageIsDark,
         ),
+        repeatIntervalSeconds = repeatIntervalSeconds,
     ),
 )
 
@@ -240,6 +242,10 @@ fun AlarmOptionsSelector(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             VibrationRow(options = options, onEvent = onEvent)
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            RepeatRow(options = options, onEvent = onEvent)
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 

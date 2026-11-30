@@ -153,6 +153,9 @@ data class RuleAction(
                 options.background.imageUri?.let { put(ALARM_BACKGROUND_IMAGE_URI_KEY, it) }
                 put(ALARM_BACKGROUND_IMAGE_IS_DARK_KEY, options.background.imageIsDark.toString())
                 put(ALARM_COOLDOWN_SECONDS_KEY, options.cooldownSeconds.toString())
+                // Additive key: only written when repeating, so existing rules serialize unchanged.
+                normalizeAlarmRepeatIntervalSeconds(options.repeatIntervalSeconds).takeIf { it > 0 }
+                    ?.let { put(ALARM_REPEAT_INTERVAL_SECONDS_KEY, it.toString()) }
             },
         )
 
@@ -225,6 +228,21 @@ data class RuleAction(
         )
 
         /**
+         * Create a `COPY_TO_CLIPBOARD` action that copies [template] to the system clipboard when
+         * the rule matches. [template] uses the same `{{token}}` convention as [createReadAloud].
+         */
+        fun createCopyToClipboard(
+            id: String,
+            template: String,
+            isEnabled: Boolean = true,
+        ): RuleAction = RuleAction(
+            id = id,
+            type = ActionType.COPY_TO_CLIPBOARD,
+            isEnabled = isEnabled,
+            config = mapOf(COPY_TO_CLIPBOARD_TEMPLATE_KEY to template),
+        )
+
+        /**
          * Create a `SEND_REPLY` (BETA) action that replies to the source notification via its
          * Android direct-reply (`RemoteInput`) action, with [template] resolved the same
          * `{{token}}` way as [createReadAloud]. Inherently fragile - only apps that expose a
@@ -286,6 +304,9 @@ enum class ActionType {
 
     @SerialName("send_reply")
     SEND_REPLY,
+
+    @SerialName("copy_to_clipboard")
+    COPY_TO_CLIPBOARD,
 }
 
 /**
