@@ -74,6 +74,12 @@
     <string name="templates_title">Plantillas de reglas</string>
     <string name="templates_subtitle">Empieza con una regla lista y ajústala a tus apps. No se guarda nada hasta que toques Guardar.</string>
     <string name="templates_filter_all">Todas</string>
+    <plurals name="templates_evidence_matches">
+        <item quantity="one">Coincide con %d de tus notificaciones recientes</item>
+        <item quantity="many">Coincide con %d de tus notificaciones recientes</item>
+        <item quantity="other">Coincide con %d de tus notificaciones recientes</item>
+    </plurals>
+    <string name="templates_added">Añadida</string>
     <string name="home_checklist_title">Primeros pasos</string>
     <string name="home_checklist_progress">%1$d de %2$d completos</string>
     <string name="home_checklist_access_done">Acceso a notificaciones activado</string>

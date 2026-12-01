@@ -31,6 +31,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
 import dev.gaferneira.notificapp.core.ui.navigation.navOptions
 import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplateItem
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplatesEffect
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplatesEvent
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplatesUiState
@@ -115,12 +117,20 @@ internal fun RuleTemplatesContent(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(items = uiState.templates, key = { it.assetFileName }) { template ->
+                items(items = uiState.templates, key = { it.info.assetFileName }) { item ->
+                    val template = item.info
+                    val matchCount = item.matchCount
                     RuleTemplateCard(
                         category = stringResource(template.categoryRes),
                         name = stringResource(template.nameRes),
                         description = stringResource(template.descriptionRes),
                         onClick = { onEvent(RuleTemplatesEvent.OnTemplateClick(template)) },
+                        statusText = when {
+                            item.isAdded -> stringResource(R.string.templates_added)
+                            matchCount != null && matchCount > 0 ->
+                                pluralStringResource(R.plurals.templates_evidence_matches, matchCount, matchCount)
+                            else -> null
+                        },
                     )
                 }
             }
@@ -185,7 +195,9 @@ private fun RuleTemplatesContentPreview() {
         RuleTemplatesContent(
             uiState = RuleTemplatesUiState(
                 categories = RuleTemplates.all.map { it.category }.distinct().toImmutableList(),
-                templates = RuleTemplates.all.toImmutableList(),
+                templates = RuleTemplates.all.mapIndexed { index, info ->
+                    RuleTemplateItem(info = info, matchCount = if (index == 0) 12 else null, isAdded = index == 1)
+                }.toImmutableList(),
             ),
             onEvent = {},
             navigateBack = {},

@@ -31,6 +31,7 @@ import dev.gaferneira.notificapp.core.ui.utils.getCategoryIcon
  * description) and the templates gallery (full description).
  *
  * @param style optional [Style] override, e.g. `NotificappStyles.innerPanelStyle` when nested in another card
+ * @param statusText optional highlighted line under the description (e.g. local match evidence, "Added")
  * @param shape ripple clip; keep it in sync with the shape set by [style]
  */
 @Composable
@@ -43,6 +44,7 @@ fun RuleTemplateCard(
     style: Style = Style,
     shape: Shape = MaterialTheme.shapes.large,
     descriptionMaxLines: Int = Int.MAX_VALUE,
+    statusText: String? = null,
 ) {
     TonalCard(
         modifier = modifier
@@ -76,6 +78,13 @@ fun RuleTemplateCard(
                     maxLines = descriptionMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (statusText != null) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -96,6 +105,7 @@ private fun RuleTemplateCardPreview() {
             name = "Bank payment tracker",
             description = "Extracts the amount and date from your bank's payment notifications into a searchable dataset.",
             onClick = {},
+            statusText = "Matches 12 of your recent notifications",
         )
     }
 }

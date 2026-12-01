@@ -11,8 +11,21 @@ data class RuleTemplatesUiState(
     val categories: ImmutableList<String> = persistentListOf(),
     /** The active filter, or null for "All". */
     val selectedCategory: String? = null,
-    /** Templates matching [selectedCategory]. */
-    val templates: ImmutableList<RuleTemplateInfo> = persistentListOf(),
+    /** Templates matching [selectedCategory], most relevant first once ranking has loaded. */
+    val templates: ImmutableList<RuleTemplateItem> = persistentListOf(),
+)
+
+/**
+ * A template plus its local evidence.
+ *
+ * @property matchCount recent notifications it would have matched, or null when there is no evidence (nothing was tested)
+ * @property isAdded whether the user already has a rule that looks like this template
+ */
+@Immutable
+data class RuleTemplateItem(
+    val info: RuleTemplateInfo,
+    val matchCount: Int? = null,
+    val isAdded: Boolean = false,
 )
 
 sealed interface RuleTemplatesEvent {

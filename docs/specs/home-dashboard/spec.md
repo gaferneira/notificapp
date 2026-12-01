@@ -124,6 +124,31 @@ Home SHALL show a persistent "New rule" floating button that opens the templates
 - WHEN Home renders
 - THEN the "New rule" button is not shown
 
+### Requirement: Templates screen ranks by local relevance
+The templates screen (`Routes.ruleTemplates()`) SHALL order the bundled templates by relevance computed entirely on-device, with no new permissions. Each template's rule SHALL be dry-run against the most recent captured notifications (at most 300, none older than 30 days), each evaluated at the moment it was captured so day-of-week and time-range conditions are honest. The result per template is a distinct-notification match count (the evidence) and an "added" flag. A template without conditions SHALL get no evidence, since it would match everything.
+
+Order: templates not yet added with evidence (match count greater than zero) first, highest count first; then the other not-yet-added templates; then added templates. Ties and templates without evidence keep the curated `RuleTemplates` order, so a user with no history sees exactly the curated order. A template counts as "added" when one of the user's rules has the same name (trimmed, case-insensitive) as the template's English or localized name; no template id is persisted on rules. The curated order SHALL render immediately and be re-ordered when ranking arrives (no blocking spinner). The category filter SHALL apply on top of the ranked order. A template with evidence SHALL show "Matches N of your recent notifications"; an added template SHALL show an "Added" label instead. Any failure (history, rules, an unreadable template asset) SHALL degrade to curated order, or to no evidence for that template, and never crash.
+
+#### Scenario: Recent notifications match a template
+- GIVEN recent captured notifications that a later template in the curated order would have matched
+- WHEN the templates screen opens
+- THEN that template moves above templates without evidence and its card shows how many recent notifications it matches
+
+#### Scenario: No history
+- GIVEN no captured notifications
+- WHEN the templates screen opens
+- THEN templates appear in curated order with no evidence text
+
+#### Scenario: Template already added
+- GIVEN the user has a rule named like a template
+- WHEN the templates screen opens
+- THEN that template is listed after the not-yet-added ones and shows "Added"
+
+#### Scenario: Ranking fails
+- GIVEN the notification history cannot be read
+- WHEN the templates screen opens
+- THEN templates appear in curated order and nothing crashes
+
 ### Requirement: "Last 7 days" stats row
 Outside first run, Home SHALL show a "Last 7 days" stats row with two tappable tiles, each computed over a rolling window starting exactly 7 days before the moment the window was computed (not a calendar week, so the tiles never reset to zero on Monday):
 - "Captured": the number of captured notifications with a timestamp at or after the window start.
