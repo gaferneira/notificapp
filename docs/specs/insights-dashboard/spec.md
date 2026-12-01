@@ -189,12 +189,12 @@ The screen SHALL NOT show a "Browse extracted data" button, a separate "Webhook 
 
 ### Requirement: Global empty state
 
-When no rule exists and the period has no captured or handled notifications, actions or extracted values, the screen SHALL show an empty state instead of the stats, attention row, activity and breakdown cards: a dimmed, non-interactive ghost of the dashboard (hidden from accessibility services), a card titled "Insights appear once your first rule runs" with a short explanation and a hint with the coral create button inline ("Tap + to create your first rule"), and an arrow at the bottom centre pointing at the bottom bar's create button. The empty state has no action of its own.
+When no rule exists and the period has no captured or handled notifications, actions or extracted values, the screen SHALL show an empty state instead of the stats, attention row, activity and breakdown cards: a dimmed, non-interactive ghost of the dashboard (hidden from accessibility services), a card titled "Insights appear once your first rule runs" with a short explanation and a hint with the coral create button inline ("Tap + to create your first rule"). The bottom bar's own arrow points at the create button (see the home-dashboard spec). The empty state has no action of its own.
 
 #### Scenario: Fresh install
 - GIVEN no rules exist and nothing was captured
 - WHEN the user opens Insights
-- THEN the ghost dashboard, the explanation card and the arrow towards the create button are shown
+- THEN the ghost dashboard and the explanation card are shown
 - AND no stat, chart or breakdown is announced or tappable
 
 ### Requirement: Loading and error states

@@ -21,6 +21,7 @@ import dev.gaferneira.notificapp.core.ui.Resource
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.domain.model.Rule
+import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
 import dev.gaferneira.notificapp.features.rules.contract.PendingRuleImport
@@ -29,9 +30,12 @@ import dev.gaferneira.notificapp.features.rules.contract.RulesEffect
 import dev.gaferneira.notificapp.features.rules.contract.RulesEvent
 import dev.gaferneira.notificapp.features.rules.contract.RulesUiState
 import dev.gaferneira.notificapp.features.rules.contract.filterAndSort
+import dev.gaferneira.notificapp.features.rules.contract.quickFiltersFor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +47,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.time.Clock
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 /**
@@ -59,6 +65,7 @@ import javax.inject.Inject
 @HiltViewModel
 class RulesViewModel @Inject constructor(
     private val ruleRepository: RuleRepository,
+    private val ruleExecutionRepository: RuleExecutionRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val ruleImportResolver: RuleImportResolver,
     private val ruleExporter: RuleExporter,
@@ -74,6 +81,10 @@ class RulesViewModel @Inject constructor(
     private val searchQuery = MutableStateFlow("")
     private val filter = MutableStateFlow(RuleFilter())
     private var observeRulesJob: Job? = null
+    private var observeActivityJob: Job? = null
+
+    /** Time source for the 7-day activity window; replaceable in tests (kept out of the Hilt constructor). */
+    internal var clock: Clock = Clock.systemDefaultZone()
 
     /** Content waiting for the file picker to return a destination (Save to file flow). */
     private var exportAwaitingLocation: RuleExport? = null
@@ -81,6 +92,7 @@ class RulesViewModel @Inject constructor(
     init {
         restoreSavedFilter()
         loadRules()
+        loadActivity()
 
         // Combine all state flows to produce filtered rules
         viewModelScope.launch {
@@ -101,6 +113,7 @@ class RulesViewModel @Inject constructor(
             copy(
                 rules = Resource.Success(filteredRules),
                 allRules = rules,
+                quickFilters = quickFiltersFor(rules),
                 searchQuery = query,
                 filter = currentFilter,
             )
@@ -109,7 +122,10 @@ class RulesViewModel @Inject constructor(
 
     override fun onEvent(event: RulesEvent) {
         when (event) {
-            is RulesEvent.LoadRules -> loadRules()
+            is RulesEvent.LoadRules -> {
+                loadRules()
+                loadActivity()
+            }
             is RulesEvent.Refresh -> refreshRules()
             is RulesEvent.OnRuleClick -> onRuleClick(event.ruleId)
             is RulesEvent.OnRuleLongClick,
@@ -129,11 +145,27 @@ class RulesViewModel @Inject constructor(
             is RulesEvent.OnRuleToggleActive -> onRuleToggleActive(event.ruleId)
             is RulesEvent.OnAddRuleClick -> onAddRuleClick()
             is RulesEvent.OnSearchQueryChange -> onSearchQueryChange(event.query)
-            is RulesEvent.OnFilterChange -> onFilterChange(event.filter)
-            is RulesEvent.OnRemoveFilter -> onFilterChange(filter.value.without(event.chip))
-            RulesEvent.OnClearFilters -> onClearFilters()
+            is RulesEvent.OnFilterChange,
+            is RulesEvent.OnQuickStatusSelected,
+            is RulesEvent.OnQuickCategoryToggled,
+            RulesEvent.OnClearAppFilter,
+            is RulesEvent.OnRemoveFilter,
+            RulesEvent.OnClearFilters,
+            -> onFilterEvent(event)
             is RulesEvent.OnRuleTextReceived -> onRuleTextReceived(event.text)
             is RulesEvent.OnRuleFileChosen -> onRuleFileChosen(event.uri)
+        }
+    }
+
+    private fun onFilterEvent(event: RulesEvent) {
+        when (event) {
+            is RulesEvent.OnFilterChange -> onFilterChange(event.filter)
+            is RulesEvent.OnQuickStatusSelected -> onFilterChange(filter.value.copy(status = event.status))
+            is RulesEvent.OnQuickCategoryToggled -> onFilterChange(filter.value.withCategoryToggled(event.name))
+            RulesEvent.OnClearAppFilter -> onFilterChange(filter.value.copy(selectedApps = emptySet(), includeGlobalRules = false))
+            is RulesEvent.OnRemoveFilter -> onFilterChange(filter.value.without(event.chip))
+            RulesEvent.OnClearFilters -> onClearFilters()
+            else -> Unit
         }
     }
 
@@ -181,6 +213,23 @@ class RulesViewModel @Inject constructor(
                     // init does not re-emit; leave the Loading/Error state explicitly.
                     if (uiState.value.rules !is Resource.Success) publishRules()
                 }
+        }
+    }
+
+    /**
+     * Observes per-rule activity (matches in the last 7 days + last match). It is decoration for the
+     * rows, so a failure is logged and leaves the activity empty without touching the rules list.
+     */
+    private fun loadActivity() {
+        observeActivityJob?.cancel()
+        observeActivityJob = viewModelScope.launch {
+            val since = clock.millis() - TimeUnit.DAYS.toMillis(ACTIVITY_WINDOW_DAYS)
+            ruleExecutionRepository.observeRuleActivity(since)
+                .catch { e ->
+                    Timber.e(e, "Failed to load rule activity")
+                    setState { copy(activity = persistentMapOf()) }
+                }
+                .collectLatest { activity -> setState { copy(activity = activity.toImmutableMap()) } }
         }
     }
 
@@ -410,6 +459,14 @@ class RulesViewModel @Inject constructor(
 }
 
 private const val MULTI_RULE_FILE_NAME = "notificapp-rules"
+private const val ACTIVITY_WINDOW_DAYS = 7L
+
+/** Toggles [name] in the category dimension; null toggles "Uncategorized". */
+private fun RuleFilter.withCategoryToggled(name: String?): RuleFilter = if (name == null) {
+    copy(includeUncategorized = !includeUncategorized)
+} else {
+    copy(selectedCategories = if (name in selectedCategories) selectedCategories - name else selectedCategories + name)
+}
 
 /**
  * Maps a [RuleJsonCodec.decode] failure to a localized message. The codec's English `message` is

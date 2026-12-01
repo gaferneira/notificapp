@@ -104,6 +104,25 @@ class HomeQueriesInstrumentedTest {
     }
 
     @Test
+    fun ruleExecutionDao_observeRuleActivity_groups_per_rule_counting_the_window_and_the_latest_match() = runBlocking<Unit> {
+        insertMinimalRuleAndNotification(ruleId = "r1", notificationId = "n1")
+        database.ruleDao().upsert(testRule("r2"))
+        val dao = database.ruleExecutionDao()
+        dao.upsert(testExecution(id = "e1", ruleId = "r1", notificationId = "n1", createdAt = 1_000L, wasDryRun = false))
+        dao.upsert(testExecution(id = "e2", ruleId = "r1", notificationId = "n1", createdAt = 5_000L, wasDryRun = true))
+        dao.upsert(testExecution(id = "e3", ruleId = "r1", notificationId = "n1", createdAt = 6_000L, wasDryRun = false))
+        dao.upsert(testExecution(id = "e4", ruleId = "r2", notificationId = "n1", createdAt = 1_000L, wasDryRun = false))
+
+        val rows = dao.observeRuleActivity(since = 5_000L).first().associateBy { it.ruleId }
+
+        rows.size shouldBe 2
+        rows.getValue("r1").matchesSince shouldBe 2
+        rows.getValue("r1").lastMatchedAt shouldBe 6_000L
+        rows.getValue("r2").matchesSince shouldBe 0
+        rows.getValue("r2").lastMatchedAt shouldBe 1_000L
+    }
+
+    @Test
     fun notificationDao_home_counts_match_the_inbox_list_for_the_same_window() = runBlocking<Unit> {
         val notificationDao = database.notificationDao()
         notificationDao.upsert(testNotification(id = "n1", packageName = "com.a", timestamp = 5_000L, isProcessed = true))

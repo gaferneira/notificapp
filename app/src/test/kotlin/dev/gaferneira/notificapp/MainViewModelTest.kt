@@ -8,8 +8,10 @@ import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationCommand
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
+import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.SelectedApp
 import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -32,12 +34,13 @@ class MainViewModelTest {
     private val messenger = AppMessenger()
     private val inbox = ExternalRuleFileInbox()
     private val backupInbox = ExternalBackupFileInbox()
+    private val ruleRepository = FakeRuleRepository()
     private lateinit var viewModel: MainViewModel
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = MainViewModel(repository, navigationHandler, messenger, inbox, backupInbox)
+        viewModel = MainViewModel(repository, navigationHandler, messenger, inbox, backupInbox, ruleRepository)
     }
 
     @AfterEach
@@ -48,6 +51,23 @@ class MainViewModelTest {
     @Test
     fun `starts with null appFlowState, meaning still checking`() {
         viewModel.appFlowState.value shouldBe null
+    }
+
+    @Test
+    fun `create hint starts hidden so it never flashes before rules load`() {
+        viewModel.showCreateHint.value shouldBe false
+    }
+
+    @Test
+    fun `create hint shows while there are no rules and hides once one exists`() = runTest(testDispatcher) {
+        viewModel.showCreateHint.test {
+            awaitItem() shouldBe false // initial value, before the rules are read
+            awaitItem() shouldBe true // no rules
+
+            ruleRepository.setRules(listOf(Rule(id = "1", name = "First", description = null)))
+
+            awaitItem() shouldBe false
+        }
     }
 
     private fun savedApps() = Result.success(listOf(SelectedApp(packageName = "com.a", appName = "A", isEnabled = true)))

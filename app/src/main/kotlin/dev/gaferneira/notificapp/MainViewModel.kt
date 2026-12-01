@@ -9,12 +9,17 @@ import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -34,7 +39,18 @@ class MainViewModel @Inject constructor(
     private val appMessenger: AppMessenger,
     private val externalRuleFileInbox: ExternalRuleFileInbox,
     private val externalBackupFileInbox: ExternalBackupFileInbox,
+    ruleRepository: RuleRepository,
 ) : ViewModel() {
+
+    /**
+     * True while the user has no rules: the bottom bar then points an arrow at its create button on
+     * every tab. Starts false so the arrow never flashes before the rules are read, and stays false
+     * if they can't be read.
+     */
+    val showCreateHint: StateFlow<Boolean> = ruleRepository.observeAllRules()
+        .map { it.isEmpty() }
+        .catch { emit(false) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initialValue = false)
 
     private val _appFlowState = MutableStateFlow<AppFlowState?>(null) // null = still checking
     val appFlowState: StateFlow<AppFlowState?> = _appFlowState.asStateFlow()
@@ -102,3 +118,5 @@ class MainViewModel @Inject constructor(
         }
     }
 }
+
+private const val STOP_TIMEOUT_MS = 5_000L

@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
@@ -129,8 +128,8 @@ internal fun FilterBottomSheetContent(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+                .padding(horizontal = NotificappTheme.tokens.spacing.xl, vertical = NotificappTheme.tokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xl),
         ) {
             Text(
                 text = stringResource(R.string.filter_rules_title),
@@ -180,9 +179,10 @@ private fun StatusSection(
     val options = listOf(
         ChoiceOption(RuleFilter.Status.ALL, stringResource(R.string.status_all)),
         ChoiceOption(RuleFilter.Status.ENABLED, stringResource(R.string.status_enabled)),
+        ChoiceOption(RuleFilter.Status.DRY_RUN, stringResource(R.string.status_dry_run)),
         ChoiceOption(RuleFilter.Status.DISABLED, stringResource(R.string.status_disabled)),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.rules_filter_section_status))
         SegmentedChoiceGroup(
             options = options,
@@ -198,11 +198,11 @@ private fun CategorySection(
     uiState: RulesFilterContract.UiState,
     onEvent: (RulesFilterContract.UiEvent) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.rules_filter_section_categories))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
         ) {
             uiState.categories.forEach { category ->
                 SelectableFilterChip(
@@ -228,7 +228,7 @@ private fun AppsSection(
     onEvent: (RulesFilterContract.UiEvent) -> Unit,
     onChooseApps: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.rules_filter_section_apps))
         AppFilterSection(
             selectedApps = uiState.selectedApps.map { AppPickerOption(it.packageName, it.name) },
@@ -254,9 +254,9 @@ private fun IncludeGlobalRulesRow(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = 4.dp),
+            .padding(vertical = NotificappTheme.tokens.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.lg),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -285,13 +285,13 @@ private fun SortSection(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val sortLabel = stringResource(sortBy.labelRes())
     val title = stringResource(R.string.sort_by)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs)) {
         FilterSectionTitle(title)
         Box {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = NotificappTheme.tokens.sizes.minTouchTarget)
                     .clickable(role = Role.Button) { expanded = true }
                     .semantics {
                         contentDescription = "$title, $sortLabel"

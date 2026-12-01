@@ -5,6 +5,7 @@ import dev.gaferneira.notificapp.domain.model.ExtractedFieldValue
 import dev.gaferneira.notificapp.domain.model.RecentActivity
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.RuleMatchActivity
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import kotlinx.coroutines.flow.Flow
@@ -138,6 +139,25 @@ class FakeRuleExecutionRepository(
                 testModeMatches = rows.count { it.wasDryRun },
                 lastTriggeredAt = rows.maxOfOrNull { it.createdAt },
             )
+        }
+    }
+
+    /** Opt-in failure injection: when set, [observeRuleActivity] fails with this error. */
+    var activityError: Throwable? = null
+
+    override fun observeRuleActivity(since: Long): Flow<Map<String, RuleMatchActivity>> {
+        activityError?.let { error -> return flow { throw error } }
+        return executionsByNotification.map { map ->
+            map.values.flatten()
+                .filter { it.ruleId != null }
+                .groupBy { it.ruleId!! }
+                .mapValues { (ruleId, rows) ->
+                    RuleMatchActivity(
+                        ruleId = ruleId,
+                        matchesLast7Days = rows.count { it.createdAt >= since },
+                        lastMatchedAt = rows.maxOfOrNull { it.createdAt },
+                    )
+                }
         }
     }
 }

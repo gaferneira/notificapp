@@ -277,7 +277,7 @@ internal class NotificappRobot(
     private fun awaitRulesList(description: String): Boolean = ui.waitForAny(
         "$description (search field or empty state)",
         By.clazz("android.widget.EditText"),
-        ui.text(R.string.rules_empty_title),
+        ui.text(R.string.rules_explainer_hero_title),
     ) == 0
 
     companion object {

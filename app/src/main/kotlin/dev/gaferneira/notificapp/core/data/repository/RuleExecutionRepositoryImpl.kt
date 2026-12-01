@@ -18,6 +18,7 @@ import dev.gaferneira.notificapp.domain.model.ExtractedDataUpdate
 import dev.gaferneira.notificapp.domain.model.RecentActivity
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.RuleMatchActivity
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import kotlinx.coroutines.CancellationException
@@ -166,6 +167,22 @@ internal class RuleExecutionRepositoryImpl @Inject constructor(
             }
             .flowOn(ioDispatcher)
     }
+
+    override fun observeRuleActivity(since: Long): Flow<Map<String, RuleMatchActivity>> = ruleExecutionDao.observeRuleActivity(since)
+        .map { rows ->
+            rows.associate { row ->
+                row.ruleId to RuleMatchActivity(
+                    ruleId = row.ruleId,
+                    matchesLast7Days = row.matchesSince,
+                    lastMatchedAt = row.lastMatchedAt,
+                )
+            }
+        }
+        .catch { e ->
+            Timber.e(e, "Failed to observe rule activity")
+            throw Failure.analyzeCause(e)
+        }
+        .flowOn(ioDispatcher)
 
     private companion object {
         const val DAYS_7 = 7L

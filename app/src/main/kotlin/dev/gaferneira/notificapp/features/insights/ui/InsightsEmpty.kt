@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +36,8 @@ private const val GHOST_BREAKDOWN_ROWS = 2
 
 /**
  * Nothing to show yet (no rules, no data): a dimmed, non-interactive ghost of the dashboard around a card
- * that says when insights appear and where to create the first rule, plus an arrow at the bottom centre
- * pointing at the bottom bar's create button.
+ * that says when insights appear and where to create the first rule. The arrow at the create button
+ * comes from the bottom bar itself, which shows it on every tab while there are no rules.
  */
 @Composable
 internal fun InsightsEmptyState(modifier: Modifier = Modifier) {
@@ -62,15 +60,6 @@ internal fun InsightsEmptyState(modifier: Modifier = Modifier) {
                     BreakdownSkeleton(shimmer, rows = GHOST_BREAKDOWN_ROWS)
                 }
             }
-        }
-        // The create button is centred in the bottom bar, right under this arrow.
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = tokens.spacing.sm), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Filled.ArrowDownward,
-                contentDescription = null,
-                tint = tokens.colors.textMuted,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
         }
     }
 }

@@ -5,9 +5,12 @@ import dev.gaferneira.notificapp.core.rulesharing.WebhookRequirement
 import dev.gaferneira.notificapp.core.ui.Resource
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.Rule
+import dev.gaferneira.notificapp.domain.model.RuleMatchActivity
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_REF_KEY
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 
 /**
  * Data class representing the state of rules with filtered results.
@@ -16,12 +19,17 @@ import kotlinx.collections.immutable.persistentListOf
  * @property allRules The complete list of unfiltered rules from the repository
  * @property searchQuery Current search query string
  * @property filter Current applied filter and sort
+ * @property quickFilters Counts behind the quick-filter chip row, derived from [allRules]
+ * @property activity Per-rule match activity (last 7 days + last match) keyed by rule id; empty
+ * while loading or when the activity query fails
  */
 data class RulesUiState(
     val rules: Resource<ImmutableList<Rule>> = Resource.Loading(),
     val allRules: ImmutableList<Rule> = persistentListOf(),
     val searchQuery: String = "",
     val filter: RuleFilter = RuleFilter(),
+    val quickFilters: RuleQuickFilters = RuleQuickFilters(),
+    val activity: ImmutableMap<String, RuleMatchActivity> = persistentMapOf(),
     /** A successfully decoded, not-yet-saved import (rules with fresh identities + the webhooks they need) awaiting user confirmation */
     val pendingImport: PendingRuleImport? = null,
     /** Wire names of actions dropped from the pending import because this app version doesn't recognize them */
@@ -42,6 +50,28 @@ data class RulesUiState(
     /** The rule shown in the import confirmation dialog: the first one of the pending import. */
     val importPreview: Rule? get() = pendingImport?.rules?.firstOrNull()
 }
+
+/**
+ * Counts behind the quick-filter chip row. Always computed over every rule (not the filtered
+ * list), so chip counts stay stable while filtering.
+ *
+ * @property enabledCount Rules the ENABLED status matches (active, dry-run ones included)
+ * @property dryRunCount Rules the DRY_RUN status matches (active and in dry-run)
+ * @property disabledCount Rules the DISABLED status matches (not active)
+ * @property categories Named categories with their rule count, sorted case-insensitively
+ * @property uncategorizedCount Rules without a category
+ */
+data class RuleQuickFilters(
+    val allCount: Int = 0,
+    val enabledCount: Int = 0,
+    val dryRunCount: Int = 0,
+    val disabledCount: Int = 0,
+    val categories: List<CategoryCount> = emptyList(),
+    val uncategorizedCount: Int = 0,
+)
+
+/** A rule category and how many rules use it. */
+data class CategoryCount(val name: String, val count: Int)
 
 /**
  * Decoded import awaiting confirmation: [rules] are ready to save once [webhooks] are resolved against
@@ -99,6 +129,15 @@ sealed interface RulesEvent {
     data class OnSearchQueryChange(val query: String) : RulesEvent
     data class OnFilterChange(val filter: RuleFilter) : RulesEvent
 
+    /** Tap on a status quick-filter chip: sets [RuleFilter.status]. */
+    data class OnQuickStatusSelected(val status: RuleFilter.Status) : RulesEvent
+
+    /** Tap on a category quick-filter chip: toggles [name] in the filter; null is "Uncategorized". */
+    data class OnQuickCategoryToggled(val name: String?) : RulesEvent
+
+    /** Dismisses the "N apps" chip: clears the selected apps and the global-rules toggle. */
+    data object OnClearAppFilter : RulesEvent
+
     /** Removes a single active filter (tap on a dismissible chip under the search bar). */
     data class OnRemoveFilter(val chip: RuleFilterChip) : RulesEvent
 
@@ -144,7 +183,8 @@ sealed interface RulesEffect {
  * filters" empty-state action) and [withoutFilters] keeps it. Matching lives in
  * [RuleFilter.matches] (see `RuleFiltering.kt`).
  *
- * @property status Enabled/disabled filter
+ * @property status Status filter: ENABLED = every active rule (dry-run ones included), DRY_RUN =
+ * active rules in dry-run, DISABLED = inactive rules
  * @property selectedCategories Selected category names (OR)
  * @property includeUncategorized Also match rules whose category is null (part of the category dimension)
  * @property selectedApps Selected package names (OR). A rule matches when it MENTIONS the app in
@@ -164,6 +204,9 @@ data class RuleFilter(
         ALL,
         ENABLED,
         DISABLED,
+
+        /** Active rules in dry-run. Appended last: persisted by name, so the order is free. */
+        DRY_RUN,
     }
 
     enum class SortBy {

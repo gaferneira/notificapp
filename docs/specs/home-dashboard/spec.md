@@ -119,6 +119,15 @@ The bottom bar on every main tab screen (Home, Insights, Rules, Settings) and on
 - WHEN the user picks "Start from scratch", "Use a template" or "From a notification"
 - THEN the sheet closes and the blank rule editor, the templates screen or Inbox opens respectively
 
+### Requirement: Create-button arrow while there are no rules
+While the user has no rules, the bottom bar SHALL show a coral down arrow floating just above the create button, on every screen that shows the bar. It SHALL take no layout space and SHALL NOT intercept taps. Each time a bar appears (for example on switching tabs) the arrow SHALL fade in, bounce three times and then rest. It SHALL be hidden from accessibility services, SHALL be hidden while the "Create a rule" sheet is open, and SHALL disappear once a rule exists. It SHALL NOT show before the rules have been read or when they cannot be read.
+
+#### Scenario: Arrow on every tab until the first rule
+- GIVEN the user has no rules
+- WHEN any screen with the bottom bar is shown
+- THEN the arrow bounces above the create button and then rests
+- AND once a rule is saved the arrow is no longer shown
+
 ### Requirement: Templates screen ranks by local relevance
 The templates screen (`Routes.ruleTemplates()`) SHALL order the bundled templates by relevance computed entirely on-device, with no new permissions. Each template's rule SHALL be dry-run against the most recent captured notifications (at most 300, none older than 30 days), each evaluated at the moment it was captured so day-of-week and time-range conditions are honest. The result per template is a distinct-notification match count (the evidence) and an "added" flag. A template without conditions SHALL get no evidence, since it would match everything.
 

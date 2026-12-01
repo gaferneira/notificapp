@@ -26,12 +26,13 @@ data class RulesFilterSettings(
     val sortBy: RulesSort = RulesSort.CATEGORY_ASC,
 )
 
-/** Enabled/disabled filter for the rules list. */
+/** Status filter for the rules list. Read tolerantly: unknown stored values fall back to [ALL]. */
 @Serializable
 enum class RulesStatusFilter {
     ALL,
     ENABLED,
     DISABLED,
+    DRY_RUN,
 }
 
 /** Sort order for the rules list. */

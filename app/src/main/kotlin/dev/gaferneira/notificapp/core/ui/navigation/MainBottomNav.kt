@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Home
@@ -66,35 +67,47 @@ fun MainBottomNav(
     val tokens = NotificappTheme.tokens
     var showCreateSheet by rememberSaveable { mutableStateOf(false) }
 
-    Column {
-        HairlineDivider()
-        NavigationBar(containerColor = tokens.colors.card, tonalElevation = tokens.elevation.none) {
-            AppDestinations.entries.forEachIndexed { index, destination ->
-                if (index == CREATE_BUTTON_SLOT) {
-                    CreateButtonSlot(onClick = { showCreateSheet = true })
+    val showCreateHint = LocalShowCreateHint.current && !showCreateSheet
+    // The arrow floats above the bar, over the screen content: it takes no layout space, so
+    // nothing shifts when it appears, and it has no click handling, so taps pass through.
+    Box {
+        if (showCreateHint) {
+            CreateButtonArrow(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = -(tokens.sizes.icon + tokens.spacing.sm)),
+            )
+        }
+        Column {
+            HairlineDivider()
+            NavigationBar(containerColor = tokens.colors.card, tonalElevation = tokens.elevation.none) {
+                AppDestinations.entries.forEachIndexed { index, destination ->
+                    if (index == CREATE_BUTTON_SLOT) {
+                        CreateButtonSlot(onClick = { showCreateSheet = true })
+                    }
+                    NavigationBarItem(
+                        icon = {
+                            Icon(
+                                imageVector = destination.icon,
+                                // The label below is already announced; a description here would read the tab name twice.
+                                contentDescription = null,
+                            )
+                        },
+                        label = {
+                            Text(stringResource(destination.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        selected = destination == selectedDestination,
+                        colors = NavigationBarItemDefaults.colors(
+                            unselectedIconColor = tokens.colors.textSecondary,
+                            unselectedTextColor = tokens.colors.textSecondary,
+                        ),
+                        onClick = {
+                            if (destination != selectedDestination) {
+                                navigateTo(destination.screen(), navOptions { clearStack() })
+                            }
+                        },
+                    )
                 }
-                NavigationBarItem(
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            // The label below is already announced; a description here would read the tab name twice.
-                            contentDescription = null,
-                        )
-                    },
-                    label = {
-                        Text(stringResource(destination.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    selected = destination == selectedDestination,
-                    colors = NavigationBarItemDefaults.colors(
-                        unselectedIconColor = tokens.colors.textSecondary,
-                        unselectedTextColor = tokens.colors.textSecondary,
-                    ),
-                    onClick = {
-                        if (destination != selectedDestination) {
-                            navigateTo(destination.screen(), navOptions { clearStack() })
-                        }
-                    },
-                )
             }
         }
     }

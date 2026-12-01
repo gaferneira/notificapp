@@ -89,6 +89,32 @@ class RuleFilteringTest {
         }
 
         @Test
+        fun `dry run status matches only active rules in dry run`() {
+            val dryRun = createTestRule(id = "dry", isActive = true, isDryRun = true)
+            val offDryRun = createTestRule(id = "offDry", isActive = false, isDryRun = true)
+            val live = createTestRule(id = "live", isActive = true, isDryRun = false)
+
+            RuleFilter(status = RuleFilter.Status.DRY_RUN).ids(listOf(dryRun, offDryRun, live)) shouldBe listOf("dry")
+        }
+
+        @Test
+        fun `enabled status keeps matching every active rule including dry run ones`() {
+            val dryRun = createTestRule(id = "dry", isActive = true, isDryRun = true)
+            val off = createTestRule(id = "off", isActive = false)
+
+            RuleFilter(status = RuleFilter.Status.ENABLED).ids(listOf(dryRun, off)) shouldBe listOf("dry")
+        }
+
+        @Test
+        fun `a dry run status counts as an active filter and shows as a chip`() {
+            val filter = RuleFilter(status = RuleFilter.Status.DRY_RUN)
+
+            filter.activeFilterCount() shouldBe 1
+            filter.activeChips() shouldBe listOf(RuleFilterChip.Status(RuleFilter.Status.DRY_RUN))
+            filter.without(RuleFilterChip.Status(RuleFilter.Status.DRY_RUN)) shouldBe RuleFilter()
+        }
+
+        @Test
         fun `categories combine with OR`() {
             RuleFilter(selectedCategories = setOf("Finance", "Deliveries")).ids(rules) shouldBe listOf("on", "off")
         }
@@ -222,6 +248,52 @@ class RuleFilteringTest {
                 createTestRule(id = "3", name = "a", isActive = true),
             )
             RuleFilter(sortBy = RuleFilter.SortBy.STATUS).sort(rules).map { it.id } shouldBe listOf("3", "2", "1")
+        }
+    }
+
+    @Nested
+    inner class QuickFilters {
+
+        @Test
+        fun `counts rules per status over all rules`() {
+            val rules = listOf(
+                createTestRule(id = "live", isActive = true, isDryRun = false),
+                createTestRule(id = "dry", isActive = true, isDryRun = true),
+                createTestRule(id = "off", isActive = false),
+                createTestRule(id = "offDry", isActive = false, isDryRun = true),
+            )
+
+            val quick = quickFiltersFor(rules)
+
+            quick.allCount shouldBe 4
+            quick.enabledCount shouldBe 2
+            quick.dryRunCount shouldBe 1
+            quick.disabledCount shouldBe 2
+        }
+
+        @Test
+        fun `counts categories sorted case insensitively with the uncategorized count apart`() {
+            val rules = listOf(
+                createTestRule(id = "1", category = "finance"),
+                createTestRule(id = "2", category = "Deliveries"),
+                createTestRule(id = "3", category = "finance"),
+                createTestRule(id = "4", category = null),
+                createTestRule(id = "5", category = "Alerts"),
+            )
+
+            val quick = quickFiltersFor(rules)
+
+            quick.categories shouldBe listOf(
+                CategoryCount("Alerts", 1),
+                CategoryCount("Deliveries", 1),
+                CategoryCount("finance", 2),
+            )
+            quick.uncategorizedCount shouldBe 1
+        }
+
+        @Test
+        fun `no rules gives empty quick filters`() {
+            quickFiltersFor(emptyList()) shouldBe RuleQuickFilters()
         }
     }
 }

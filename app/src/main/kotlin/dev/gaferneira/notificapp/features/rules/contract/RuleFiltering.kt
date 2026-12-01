@@ -10,7 +10,7 @@ fun Rule.mentionsApp(pkg: String): Boolean = targetApps?.any { it.packageName ==
  * The single source of truth for whether [rule] passes this filter (and the optional free-text
  * [query]). Used by the Rules list and by the filter sheet's live "Show N rules" count.
  *
- * - Status: ALL / ENABLED / DISABLED.
+ * - Status: ALL / ENABLED (active) / DISABLED (inactive) / DRY_RUN (active and in dry-run).
  * - Categories: OR across [RuleFilter.selectedCategories] plus null-category rules when
  *   [RuleFilter.includeUncategorized]. Empty selection matches everything.
  * - Apps: OR across selected packages. A rule matches a package when it MENTIONS it
@@ -30,6 +30,7 @@ private fun RuleFilter.matchesStatus(rule: Rule): Boolean = when (status) {
     RuleFilter.Status.ALL -> true
     RuleFilter.Status.ENABLED -> rule.isActive
     RuleFilter.Status.DISABLED -> !rule.isActive
+    RuleFilter.Status.DRY_RUN -> rule.isActive && rule.isDryRun
 }
 
 private fun RuleFilter.matchesCategory(rule: Rule): Boolean = when {
@@ -62,3 +63,17 @@ fun RuleFilter.sort(rules: List<Rule>): List<Rule> = when (sortBy) {
 
 /** Filters [rules] with [matches] and orders them with [sort]. */
 fun RuleFilter.filterAndSort(rules: List<Rule>, query: String = ""): List<Rule> = sort(rules.filter { matches(it, query) })
+
+/** Counts for the quick-filter chip row over [rules] (all rules, not the filtered list). */
+fun quickFiltersFor(rules: List<Rule>): RuleQuickFilters = RuleQuickFilters(
+    allCount = rules.size,
+    enabledCount = rules.count { it.isActive },
+    dryRunCount = rules.count { it.isActive && it.isDryRun },
+    disabledCount = rules.count { !it.isActive },
+    categories = rules.mapNotNull { it.category }
+        .groupingBy { it }
+        .eachCount()
+        .map { (name, count) -> CategoryCount(name, count) }
+        .sortedBy { it.name.lowercase() },
+    uncategorizedCount = rules.count { it.category == null },
+)

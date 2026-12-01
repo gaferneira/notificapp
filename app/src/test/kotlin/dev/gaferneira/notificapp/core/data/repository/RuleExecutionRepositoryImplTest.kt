@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import dev.gaferneira.notificapp.core.data.local.AppDatabase
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
+import dev.gaferneira.notificapp.core.data.local.dao.RuleActivityRow
 import dev.gaferneira.notificapp.core.data.local.dao.RuleExecutionDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleExecutionWithValues
 import dev.gaferneira.notificapp.core.data.local.dao.RuleStatsRow
@@ -13,6 +14,7 @@ import dev.gaferneira.notificapp.core.data.local.entity.RuleExecutionEntity
 import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.domain.model.ExtractedDataUpdate
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.RuleMatchActivity
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -202,6 +204,40 @@ class RuleExecutionRepositoryImplTest {
         every { ruleExecutionDao.observeRuleStats(any(), any(), any()) } returns flow { throw IllegalStateException("db error") }
 
         repository().observeRuleStats("rule-1").test {
+            awaitError().shouldBeInstanceOf<dev.gaferneira.notificapp.core.common.Failure>()
+        }
+    }
+
+    @Test
+    fun `observeRuleActivity passes the cutoff through and maps rows keyed by rule id`() = runTest(testDispatcher) {
+        every { ruleExecutionDao.observeRuleActivity(500L) } returns flowOf(
+            listOf(RuleActivityRow("r1", 3, 900L), RuleActivityRow("r2", 0, 100L)),
+        )
+
+        repository().observeRuleActivity(500L).test {
+            awaitItem() shouldBe mapOf(
+                "r1" to RuleMatchActivity("r1", 3, 900L),
+                "r2" to RuleMatchActivity("r2", 0, 100L),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `observeRuleActivity emits an empty map when no rule has executions`() = runTest(testDispatcher) {
+        every { ruleExecutionDao.observeRuleActivity(any()) } returns flowOf(emptyList())
+
+        repository().observeRuleActivity(0L).test {
+            awaitItem() shouldBe emptyMap()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `observeRuleActivity surfaces DAO errors as a Failure`() = runTest(testDispatcher) {
+        every { ruleExecutionDao.observeRuleActivity(any()) } returns flow { throw IllegalStateException("db error") }
+
+        repository().observeRuleActivity(0L).test {
             awaitError().shouldBeInstanceOf<dev.gaferneira.notificapp.core.common.Failure>()
         }
     }

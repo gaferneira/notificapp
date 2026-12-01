@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +55,7 @@ import dev.gaferneira.notificapp.core.notification.EnforceRetentionUseCase
 import dev.gaferneira.notificapp.core.rulesharing.IncomingRuleFile
 import dev.gaferneira.notificapp.core.ui.locale.LocaleController
 import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
+import dev.gaferneira.notificapp.core.ui.navigation.LocalShowCreateHint
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationCommand
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Navigator
@@ -275,7 +277,11 @@ fun Notificapp(
         }
     }
 
-    NotificappNavHost(navigator = navigator, context = context, messageHostState = messageHostState)
+    // No rules yet: every tab's bottom bar points an arrow at the create button.
+    val showCreateHint by viewModel.showCreateHint.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalShowCreateHint provides showCreateHint) {
+        NotificappNavHost(navigator = navigator, context = context, messageHostState = messageHostState)
+    }
 }
 
 @Composable

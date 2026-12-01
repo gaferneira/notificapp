@@ -33,12 +33,12 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.GroupedListCard
-import dev.gaferneira.notificapp.core.designsystem.component.InlineGlyphHint
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplateInfo
 import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.components.CreateButtonHint
 import dev.gaferneira.notificapp.core.ui.components.RuleTemplateCard
 import dev.gaferneira.notificapp.features.home.contract.RecentActivityUi
 import dev.gaferneira.notificapp.features.home.contract.RecurringSuggestionUi
@@ -102,16 +102,6 @@ internal fun StarterTemplates(
         // duplicating its actions, so the user knows where rules come from next time.
         CreateButtonHint()
     }
-}
-
-/** "Or tap (+) anytime to create a rule your way", with a miniature of the coral create button inline. */
-@Composable
-private fun CreateButtonHint() {
-    InlineGlyphHint(
-        template = stringResource(R.string.home_create_hint),
-        contentDescription = stringResource(R.string.home_create_hint_a11y),
-        modifier = Modifier.padding(top = NotificappTheme.tokens.spacing.xs),
-    )
 }
 
 @Composable

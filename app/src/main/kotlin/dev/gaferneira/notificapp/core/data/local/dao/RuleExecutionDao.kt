@@ -175,6 +175,23 @@ internal interface RuleExecutionDao {
     fun observeRuleStats(ruleId: String, since7Days: Long, since30Days: Long): Flow<RuleStatsRow>
 
     /**
+     * Per-rule activity for every rule that has executions, in a single GROUP BY pass (no per-rule
+     * queries). Counts ALL executions (live and dry-run) at or after [since]; `lastMatchedAt` is the
+     * latest execution overall. Executions whose rule was deleted (`rule_id` NULL) are skipped.
+     */
+    @Query(
+        """
+        SELECT rule_id AS ruleId,
+               COALESCE(SUM(CASE WHEN created_at >= :since THEN 1 ELSE 0 END), 0) AS matchesSince,
+               MAX(created_at) AS lastMatchedAt
+        FROM rule_executions
+        WHERE rule_id IS NOT NULL
+        GROUP BY rule_id
+        """,
+    )
+    fun observeRuleActivity(since: Long): Flow<List<RuleActivityRow>>
+
+    /**
      * Rule matches per local calendar day since [since] (epoch millis), non-dry-run only. Days
      * without matches are omitted; the repository zero-fills them. Same `localtime` bucketing as
      * `DataBrowserDao.getTrend`. Assumes SQLite's `localtime` equals `ZoneId.systemDefault()`, which
@@ -262,6 +279,13 @@ internal data class RuleStatsRow(
     val live: Int,
     val testMode: Int,
     val lastTriggeredAt: Long?,
+)
+
+/** Projection for [RuleExecutionDao.observeRuleActivity]. */
+internal data class RuleActivityRow(
+    val ruleId: String,
+    val matchesSince: Int,
+    val lastMatchedAt: Long?,
 )
 
 /** Projection for [RuleExecutionDao.observeRecentActivity]. */

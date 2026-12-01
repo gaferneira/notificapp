@@ -13,7 +13,9 @@ import dev.gaferneira.notificapp.core.ui.Resource
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
+import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.RuleMatchActivity
 import dev.gaferneira.notificapp.domain.model.WEBHOOK_ID_KEY
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookAuth
@@ -22,6 +24,7 @@ import dev.gaferneira.notificapp.domain.model.preferences.RulesSort
 import dev.gaferneira.notificapp.domain.model.preferences.RulesStatusFilter
 import dev.gaferneira.notificapp.domain.model.preferences.UserPreferences
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
+import dev.gaferneira.notificapp.features.rules.contract.CategoryCount
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilter
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilterChip
 import dev.gaferneira.notificapp.features.rules.contract.RulesEffect
@@ -29,6 +32,7 @@ import dev.gaferneira.notificapp.features.rules.contract.RulesEvent
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestField
 import dev.gaferneira.notificapp.testutil.createTestRule
+import dev.gaferneira.notificapp.testutil.fakes.FakeRuleExecutionRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleFileStore
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
@@ -62,6 +66,7 @@ class RulesViewModelTest {
     private lateinit var webhookRepository: FakeWebhookRepository
     private lateinit var fileStore: FakeRuleFileStore
     private lateinit var inbox: ExternalRuleFileInbox
+    private lateinit var executionRepository: FakeRuleExecutionRepository
     private lateinit var viewModel: RulesViewModel
 
     @BeforeEach
@@ -72,9 +77,12 @@ class RulesViewModelTest {
         webhookRepository = FakeWebhookRepository()
         fileStore = FakeRuleFileStore()
         inbox = ExternalRuleFileInbox()
-        viewModel = RulesViewModel(ruleRepository, preferences, RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
+        executionRepository = FakeRuleExecutionRepository()
+        viewModel = newViewModel(preferences)
         testDispatcher.scheduler.advanceUntilIdle()
     }
+
+    private fun newViewModel(prefs: FakeUserPreferencesRepository) = RulesViewModel(ruleRepository, executionRepository, prefs, RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
 
     @AfterEach
     fun tearDown() {
@@ -802,7 +810,7 @@ class RulesViewModelTest {
             )
 
             // When: a new ViewModel starts
-            val restored = RulesViewModel(ruleRepository, FakeUserPreferencesRepository(UserPreferences(rulesFilterSettings = saved)), RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
+            val restored = newViewModel(FakeUserPreferencesRepository(UserPreferences(rulesFilterSettings = saved)))
             testDispatcher.scheduler.advanceUntilIdle()
 
             // Then
@@ -813,6 +821,164 @@ class RulesViewModelTest {
                 includeGlobalRules = true,
                 sortBy = RuleFilter.SortBy.UPDATED_RECENT,
             )
+        }
+    }
+
+    @Nested
+    inner class QuickFilterTests {
+
+        private fun seed() {
+            ruleRepository.setRules(
+                listOf(
+                    createTestRule(id = "live", category = "Finance", isActive = true),
+                    createTestRule(id = "dry", category = "Finance", isActive = true, isDryRun = true),
+                    createTestRule(id = "off", category = "Deliveries", isActive = false),
+                    createTestRule(id = "none", category = null, isActive = true),
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+
+        @Test
+        fun `quick filter counts are derived from all rules`() = runTest(testDispatcher) {
+            seed()
+
+            val quick = viewModel.uiState.value.quickFilters
+            quick.allCount shouldBe 4
+            quick.enabledCount shouldBe 3
+            quick.dryRunCount shouldBe 1
+            quick.disabledCount shouldBe 1
+            quick.categories shouldBe listOf(CategoryCount("Deliveries", 1), CategoryCount("Finance", 2))
+            quick.uncategorizedCount shouldBe 1
+        }
+
+        @Test
+        fun `quick filter counts ignore the applied filter`() = runTest(testDispatcher) {
+            seed()
+
+            viewModel.onEvent(RulesEvent.OnQuickStatusSelected(RuleFilter.Status.DISABLED))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.quickFilters.allCount shouldBe 4
+        }
+
+        @Test
+        fun `selecting a quick status sets the filter and saves it`() = runTest(testDispatcher) {
+            seed()
+
+            viewModel.onEvent(RulesEvent.OnQuickStatusSelected(RuleFilter.Status.DRY_RUN))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.filter.status shouldBe RuleFilter.Status.DRY_RUN
+            (viewModel.uiState.value.rules as Resource.Success).data!!.map { it.id } shouldBe listOf("dry")
+            preferences.rulesFilters().status shouldBe RulesStatusFilter.DRY_RUN
+        }
+
+        @Test
+        fun `toggling a quick category adds then removes it and saves`() = runTest(testDispatcher) {
+            seed()
+
+            viewModel.onEvent(RulesEvent.OnQuickCategoryToggled("Finance"))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.filter.selectedCategories shouldBe setOf("Finance")
+            preferences.rulesFilters().selectedCategories shouldBe listOf("Finance")
+
+            viewModel.onEvent(RulesEvent.OnQuickCategoryToggled("Finance"))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.filter.selectedCategories shouldBe emptySet()
+        }
+
+        @Test
+        fun `toggling the uncategorized quick category flips includeUncategorized`() = runTest(testDispatcher) {
+            seed()
+
+            viewModel.onEvent(RulesEvent.OnQuickCategoryToggled(null))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.filter.includeUncategorized shouldBe true
+            (viewModel.uiState.value.rules as Resource.Success).data!!.map { it.id } shouldBe listOf("none")
+
+            viewModel.onEvent(RulesEvent.OnQuickCategoryToggled(null))
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.uiState.value.filter.includeUncategorized shouldBe false
+        }
+
+        @Test
+        fun `clearing the app filter drops apps and the global-rules toggle but keeps the rest`() = runTest(testDispatcher) {
+            viewModel.onEvent(
+                RulesEvent.OnFilterChange(
+                    RuleFilter(
+                        status = RuleFilter.Status.ENABLED,
+                        selectedApps = setOf("com.a"),
+                        includeGlobalRules = true,
+                    ),
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(RulesEvent.OnClearAppFilter)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.filter shouldBe RuleFilter(status = RuleFilter.Status.ENABLED)
+            preferences.rulesFilters().selectedApps shouldBe emptyList()
+            preferences.rulesFilters().includeGlobalRules shouldBe false
+        }
+
+        @Test
+        fun `a saved dry run status is restored`() = runTest(testDispatcher) {
+            val saved = RulesFilterSettings(status = RulesStatusFilter.DRY_RUN)
+
+            val restored = newViewModel(FakeUserPreferencesRepository(UserPreferences(rulesFilterSettings = saved)))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            restored.uiState.value.filter.status shouldBe RuleFilter.Status.DRY_RUN
+        }
+    }
+
+    @Nested
+    inner class ActivityTests {
+
+        private val now = java.time.Instant.parse("2026-12-01T12:00:00Z")
+        private val cutoff = now.toEpochMilli() - java.util.concurrent.TimeUnit.DAYS.toMillis(7)
+
+        private fun execution(id: String, ruleId: String, createdAt: Long) = RuleExecution(
+            id = id,
+            notificationId = "n-$id",
+            ruleId = ruleId,
+            ruleName = ruleId,
+            createdAt = createdAt,
+        )
+
+        @Test
+        fun `exposes per-rule activity counting the last 7 days from the clock`() = runTest(testDispatcher) {
+            executionRepository.setExecutions(
+                "n",
+                listOf(
+                    execution("e1", "r1", cutoff + 1_000),
+                    execution("e2", "r1", cutoff - 1_000),
+                    execution("e3", "r2", cutoff - 5_000),
+                ),
+            )
+            viewModel.clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC)
+
+            viewModel.onEvent(RulesEvent.LoadRules)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.activity shouldBe mapOf(
+                "r1" to RuleMatchActivity("r1", 1, cutoff + 1_000),
+                "r2" to RuleMatchActivity("r2", 0, cutoff - 5_000),
+            )
+        }
+
+        @Test
+        fun `an activity failure keeps the rules list and leaves activity empty`() = runTest(testDispatcher) {
+            executionRepository.activityError = IllegalStateException("db")
+            ruleRepository.setRules(listOf(createTestRule(id = "a")))
+
+            viewModel.onEvent(RulesEvent.LoadRules)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.activity shouldBe emptyMap()
+            (viewModel.uiState.value.rules as Resource.Success).data!!.map { it.id } shouldBe listOf("a")
         }
     }
 
@@ -869,7 +1035,7 @@ class RulesViewModelTest {
             // Given: a repository whose stream fails
             val repository = mockk<RuleRepository>()
             every { repository.observeAllRules() } returns flow { throw IllegalStateException("boom") }
-            val vm = RulesViewModel(repository, FakeUserPreferencesRepository(), RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
+            val vm = RulesViewModel(repository, executionRepository, FakeUserPreferencesRepository(), RuleImportResolver(webhookRepository), RuleExporter(webhookRepository), fileStore, inbox, testDispatcher)
             testDispatcher.scheduler.advanceUntilIdle()
             vm.uiState.value.rules.shouldBeInstanceOf<Resource.Error<*>>()
 

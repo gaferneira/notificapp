@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.domain.model.ExtractedDataUpdate
 import dev.gaferneira.notificapp.domain.model.RecentActivity
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.RuleMatchActivity
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import kotlinx.coroutines.flow.Flow
 
@@ -70,4 +71,12 @@ interface RuleExecutionRepository {
      * errors with a `Failure` if the query fails; with no executions it emits a zeroed [RuleStats].
      */
     fun observeRuleStats(ruleId: String): Flow<RuleStats>
+
+    /**
+     * Observe per-rule activity for every rule that has executions, keyed by rule id, computed by a
+     * single aggregate query. Counts live and dry-run executions alike; [since] (epoch millis,
+     * inclusive) bounds only the match count, `lastMatchedAt` is the latest ever. Rules without
+     * executions are absent from the map. The flow errors with a `Failure` if the query fails.
+     */
+    fun observeRuleActivity(since: Long): Flow<Map<String, RuleMatchActivity>>
 }

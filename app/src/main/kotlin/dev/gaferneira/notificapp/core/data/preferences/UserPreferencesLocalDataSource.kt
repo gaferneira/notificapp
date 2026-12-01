@@ -30,6 +30,9 @@ class UserPreferencesLocalDataSource @Inject constructor(
         ignoreUnknownKeys = true
         encodeDefaults = true
         isLenient = true
+        // An unknown enum value (e.g. a newer app version's) falls back to the property default
+        // instead of discarding every saved preference.
+        coerceInputValues = true
     }
 
     /**
