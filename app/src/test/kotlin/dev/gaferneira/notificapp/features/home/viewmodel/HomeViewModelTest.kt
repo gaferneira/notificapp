@@ -372,6 +372,18 @@ class HomeViewModelTest {
             viewModel.uiState.value.hasError shouldBe false
             viewModel.uiState.value.isLoading shouldBe false
         }
+
+        @Test
+        fun `retry keeps the error visible while it reloads`() = runTest(testDispatcher) {
+            every { ruleRepository.observeAllRules() } returns flow { throw IllegalStateException("boom") }
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(HomeEvent.OnRetry)
+
+            viewModel.uiState.value.hasError shouldBe true
+            viewModel.uiState.value.isLoading shouldBe true
+        }
     }
 
     @Nested

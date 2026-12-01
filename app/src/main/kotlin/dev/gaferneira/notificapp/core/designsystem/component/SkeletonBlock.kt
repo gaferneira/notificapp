@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -31,7 +32,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
@@ -73,6 +76,10 @@ fun rememberShimmerState(): ShimmerState {
     return remember(progress) { ShimmerState(progress, enabled = true) }
 }
 
+/** A shimmer that never moves: blocks drawn with it are plain static placeholders (e.g. a dimmed ghost layout). */
+@Composable
+fun rememberStaticShimmerState(): ShimmerState = remember { ShimmerState(mutableStateOf(0f), enabled = false) }
+
 /**
  * A placeholder block for layout-matched loading skeletons, with a left-to-right highlight sweep
  * positioned in window coordinates (blocks sharing a [shimmer] light up as one beam). Purely
@@ -108,6 +115,28 @@ fun SkeletonBlock(
                 )
             },
     )
+}
+
+/** A text-line placeholder as tall as [style]'s glyphs, so a skeleton matches the real type scale. */
+@Composable
+fun SkeletonTextLine(
+    style: TextStyle,
+    widthFraction: Float,
+    shimmer: ShimmerState,
+    modifier: Modifier = Modifier,
+) {
+    val height = with(LocalDensity.current) { style.fontSize.toDp() }
+    SkeletonBlock(
+        modifier = modifier.fillMaxWidth(widthFraction).height(height),
+        shimmer = shimmer,
+        cornerRadius = height / 2,
+    )
+}
+
+/** A round placeholder (avatar, app icon, icon badge). */
+@Composable
+fun SkeletonCircle(size: Dp, shimmer: ShimmerState, modifier: Modifier = Modifier) {
+    SkeletonBlock(modifier = modifier.size(size), shimmer = shimmer, cornerRadius = size / 2)
 }
 
 @Composable

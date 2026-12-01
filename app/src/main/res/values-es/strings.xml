@@ -106,7 +106,7 @@
     <!-- Home - Last 7 Days Stats -->
     <string name="home_last_7_days_title">Últimos 7 días</string>
     <string name="home_stat_captured">Capturadas</string>
-    <string name="home_stat_handled">Gestionadas por reglas</string>
+    <string name="home_stat_handled">Gestionadas</string>
     <string name="home_stat_captured_open">Abrir notificaciones capturadas</string>
     <string name="home_stat_handled_open">Abrir notificaciones gestionadas por reglas</string>
     <plurals name="home_week_summary">
@@ -1350,7 +1350,7 @@
     <string name="settings_storage_notifications">Notificaciones</string>
     <string name="settings_storage_rules">Reglas</string>
     <string name="settings_storage_rule_executions">Ejecuciones de reglas</string>
-    <string name="settings_storage_extracted_values">Valores extraídos</string>
+    <string name="settings_storage_extracted_values">Valores</string>
     <string name="settings_storage_monitored_apps">Aplicaciones monitoreadas</string>
     <string name="settings_storage_unavailable">—</string>
     <string name="settings_clear_data_title">Borrar todos los datos</string>
@@ -1379,9 +1379,9 @@
     <string name="insights_period_7_days">7 días</string>
     <string name="insights_period_30_days">30 días</string>
     <string name="insights_tile_captured">Capturadas</string>
-    <string name="insights_tile_handled">Gestionadas por reglas</string>
-    <string name="insights_tile_actions_run">Acciones ejecutadas</string>
-    <string name="insights_tile_values_extracted">Valores extraídos</string>
+    <string name="insights_tile_handled">Gestionadas</string>
+    <string name="insights_tile_actions_run">Acciones</string>
+    <string name="insights_tile_values_extracted">Valores</string>
     <plurals name="insights_tile_actions_failed">
         <item quantity="one">%d fallida</item>
         <item quantity="many">%d de fallidas</item>
@@ -1390,7 +1390,6 @@
     <string name="insights_section_activity">Actividad</string>
     <string name="insights_chart_description">Ejecuciones de reglas por día, últimos %1$d días: total %2$d, máximo %3$d el %4$s</string>
     <string name="insights_chart_description_empty">Ejecuciones de reglas por día, últimos %1$d días: ninguna</string>
-    <string name="insights_chart_subtitle_rule_runs">Ejecuciones de reglas por día</string>
     <string name="insights_chart_summary">%1$s en total · %2$s por día · máximo %3$s el %4$s</string>
     <string name="insights_chart_summary_empty">Sin ejecuciones de reglas en este período</string>
     <string name="insights_chart_max">Máx. %1$s</string>
@@ -1403,9 +1402,6 @@
     <string name="insights_chart_metric_handled">Gestionadas</string>
     <string name="insights_chart_metric_rule_runs">Ejecuciones</string>
     <string name="insights_chart_metric_actions_failed">Acciones fallidas</string>
-    <string name="insights_chart_subtitle_notifications">Notificaciones capturadas por día</string>
-    <string name="insights_chart_subtitle_handled">Notificaciones gestionadas por reglas por día</string>
-    <string name="insights_chart_subtitle_actions_failed">Acciones fallidas por día</string>
     <string name="insights_chart_summary_empty_notifications">Sin notificaciones en este período</string>
     <string name="insights_chart_summary_empty_handled">Sin notificaciones gestionadas en este período</string>
     <string name="insights_chart_summary_empty_actions_failed">Sin acciones fallidas en este período</string>
@@ -1430,22 +1426,18 @@
         <item quantity="many">%2$s: %1$d de acciones fallidas</item>
         <item quantity="other">%2$s: %1$d acciones fallidas</item>
     </plurals>
-    <string name="insights_section_totals">Totales extraídos</string>
     <string name="insights_total_title">%1$s · %2$s</string>
     <plurals name="insights_values_count">
         <item quantity="one">%d valor</item>
         <item quantity="many">%d de valores</item>
         <item quantity="other">%d valores</item>
     </plurals>
-    <string name="insights_section_rules">Reglas</string>
     <plurals name="insights_rule_runs">
         <item quantity="one">%d ejecución</item>
         <item quantity="many">%d de ejecuciones</item>
         <item quantity="other">%d ejecuciones</item>
     </plurals>
-    <string name="insights_quiet_rules_title">Reglas inactivas</string>
     <string name="insights_quiet_rule_hint">Sin ejecuciones en los últimos 30 días</string>
-    <string name="insights_section_actions">Acciones</string>
     <string name="insights_action_sheet_title_all">Acciones por regla</string>
     <string name="insights_action_sheet_empty">Sin resultados de acciones en este período</string>
     <plurals name="insights_outcome_succeeded">
@@ -1458,25 +1450,45 @@
         <item quantity="many">%d de omitidas</item>
         <item quantity="other">%d omitidas</item>
     </plurals>
-    <string name="insights_section_webhooks">Webhooks</string>
-    <string name="insights_webhook_delivered">Entregado</string>
-    <string name="insights_webhook_config_error">Error de configuración</string>
-    <string name="insights_webhook_unreachable">Inaccesible</string>
-    <string name="insights_webhook_no_deliveries">Aún sin entregas</string>
-    <string name="insights_webhook_last_delivery">Última entrega %1$s</string>
-    <plurals name="insights_webhook_pending_retries">
-        <item quantity="one">%d reintento pendiente</item>
-        <item quantity="many">%d de reintentos pendientes</item>
-        <item quantity="other">%d reintentos pendientes</item>
+    <string name="insights_attention_sheet_title">Requiere atención</string>
+    <string name="insights_attention_failed_actions_hint">Ver qué reglas</string>
+    <plurals name="insights_attention_webhooks">
+        <item quantity="one">%d webhook con fallos</item>
+        <item quantity="many">%d de webhooks con fallos</item>
+        <item quantity="other">%d webhooks con fallos</item>
     </plurals>
-    <string name="insights_section_top_apps">Apps principales</string>
-    <string name="insights_browse_data">Explorar datos extraídos</string>
-    <string name="insights_error_title">Algo salió mal</string>
+    <plurals name="insights_attention_quiet_rules">
+        <item quantity="one">%d regla inactiva</item>
+        <item quantity="many">%d de reglas inactivas</item>
+        <item quantity="other">%d reglas inactivas</item>
+    </plurals>
+    <plurals name="insights_attention_failed_actions">
+        <item quantity="one">%d acción fallida</item>
+        <item quantity="many">%d de acciones fallidas</item>
+        <item quantity="other">%d acciones fallidas</item>
+    </plurals>
+    <string name="insights_tab_rules">Reglas</string>
+    <string name="insights_tab_apps">Apps</string>
+    <string name="insights_tab_actions">Acciones</string>
+    <string name="insights_tab_values">Valores</string>
+    <string name="insights_see_all">Ver todo</string>
+    <string name="insights_full_list_rules">Reglas principales</string>
+    <string name="insights_full_list_apps">Apps principales</string>
+    <string name="insights_full_list_actions">Acciones</string>
+    <string name="insights_breakdown_empty_rules">Sin ejecuciones de reglas en este período</string>
+    <string name="insights_breakdown_empty_apps">Sin notificaciones en este período</string>
+    <string name="insights_breakdown_empty_actions">Sin resultados de acciones en este período</string>
+    <string name="insights_breakdown_empty_values">Sin valores extraídos en este período</string>
+    <string name="insights_loading_description">Cargando estadísticas</string>
+    <string name="insights_error_title">No pudimos cargar tus estadísticas</string>
+    <string name="insights_error_body">Tus datos están a salvo en este dispositivo. Inténtalo de nuevo en un momento.</string>
     <string name="insights_error_message">No pudimos cargar tus estadísticas. Inténtalo de nuevo.</string>
     <string name="insights_error_retry">Reintentar</string>
-    <string name="insights_empty_title">Aún no hay estadísticas</string>
-    <string name="insights_empty_message">Crea una regla y Notificapp empezará a mostrar lo que hace por ti.</string>
-    <string name="insights_empty_action">Ir a reglas</string>
+    <string name="insights_empty_title">Las estadísticas aparecen cuando se ejecute tu primera regla</string>
+    <string name="insights_empty_message">Tus reglas capturan, gestionan y extraen datos de las notificaciones, y aquí se muestra lo que hacen.</string>
+    <string name="insights_create_hint" formatted="false">Toca %1$s para crear tu primera regla</string>
+    <string name="insights_create_hint_a11y">Toca el botón Crear regla de la barra inferior para crear tu primera regla</string>
+    <string name="insights_deleted_rule">Regla eliminada</string>
 
     <!-- Copia de seguridad -->
     <string name="settings_backup_title">Copia de seguridad</string>

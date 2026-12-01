@@ -253,7 +253,7 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
     // numeric `.dp`/`.sp` literals are forbidden in their ui/ packages; `*Previews.kt` files are
     // exempt. Extend `migratedScreenDirs` as each screen migrates.
     val hardcodedVisualRegex = Regex("""Color\(0x|\b\d+(\.\d+)?\.(dp|sp)\b""")
-    val migratedScreenDirs = listOf("features/home/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
+    val migratedScreenDirs = listOf("features/home/ui", "features/insights/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
     migratedScreenDirs.filter { it.exists() }.forEach { dir ->
         ktFiles(dir).filter { !it.name.endsWith("Previews.kt") }.forEach { f ->
             f.readLines().forEachIndexed { idx, line ->

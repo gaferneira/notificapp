@@ -105,8 +105,9 @@ private enum class HomePhase { Loading, Error, Content }
 
 private val HomeUiState.phase: HomePhase
     get() = when {
-        isLoading -> HomePhase.Loading
+        // A retry keeps the error card up (isLoading + hasError): its button shows the progress.
         hasError -> HomePhase.Error
+        isLoading -> HomePhase.Loading
         else -> HomePhase.Content
     }
 
@@ -135,7 +136,7 @@ internal fun HomeScreenContent(
             val bodyModifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = tokens.spacing.gutter)
             when (phase) {
                 HomePhase.Loading -> HomeLoadingState(modifier = bodyModifier)
-                HomePhase.Error -> HomeErrorState(onRetry = { onEvent(HomeEvent.OnRetry) }, modifier = bodyModifier)
+                HomePhase.Error -> HomeErrorState(onRetry = { onEvent(HomeEvent.OnRetry) }, isRetrying = uiState.isLoading, modifier = bodyModifier)
                 HomePhase.Content -> HomeContentList(
                     uiState = uiState,
                     contentPadding = innerPadding,

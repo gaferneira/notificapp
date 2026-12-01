@@ -1,23 +1,16 @@
 package dev.gaferneira.notificapp.features.home.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.style.Style
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.FilledTonalButton
@@ -35,17 +28,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.em
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.GroupedListCard
+import dev.gaferneira.notificapp.core.designsystem.component.InlineGlyphHint
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
@@ -116,46 +104,15 @@ internal fun StarterTemplates(
     }
 }
 
-/** Glyph size relative to the hint text, so it scales with the user's font size. */
-private val HINT_GLYPH_SIZE = 1.5.em
-private const val HINT_GLYPH_ID = "createButton"
-private const val HINT_PLACEHOLDER = "%1\$s"
-
 /** "Or tap (+) anytime to create a rule your way", with a miniature of the coral create button inline. */
 @Composable
 private fun CreateButtonHint() {
-    val tokens = NotificappTheme.tokens
-    val template = stringResource(R.string.home_create_hint)
-    val description = stringResource(R.string.home_create_hint_a11y)
-    val before = template.substringBefore(HINT_PLACEHOLDER)
-    val after = template.substringAfter(HINT_PLACEHOLDER, missingDelimiterValue = "")
-    val text = buildAnnotatedString {
-        append(before)
-        appendInlineContent(HINT_GLYPH_ID, "+")
-        append(after)
-    }
-    val glyph = InlineTextContent(Placeholder(HINT_GLYPH_SIZE, HINT_GLYPH_SIZE, PlaceholderVerticalAlign.Center)) {
-        Box(
-            modifier = Modifier.fillMaxSize().background(tokens.colors.accent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = Icons.Filled.Add, contentDescription = null, tint = tokens.colors.onAccent, modifier = Modifier.fillMaxSize(HINT_GLYPH_ICON_FRACTION))
-        }
-    }
-    Text(
-        text = text,
-        inlineContent = mapOf(HINT_GLYPH_ID to glyph),
-        style = MaterialTheme.typography.bodyMedium,
-        color = tokens.colors.textSecondary,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = tokens.spacing.xs)
-            .clearAndSetSemantics { contentDescription = description },
+    InlineGlyphHint(
+        template = stringResource(R.string.home_create_hint),
+        contentDescription = stringResource(R.string.home_create_hint_a11y),
+        modifier = Modifier.padding(top = NotificappTheme.tokens.spacing.xs),
     )
 }
-
-private const val HINT_GLYPH_ICON_FRACTION = 0.75f
 
 @Composable
 internal fun RecurringSuggestionsSection(

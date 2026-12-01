@@ -340,16 +340,19 @@ internal interface RuleDao {
     @Query("SELECT COUNT(*) FROM rules")
     fun observeCount(): Flow<Int>
 
-    /** Enabled rules with no non-dry-run execution at or after [since] (epoch millis). */
+    /**
+     * Enabled rules with no non-dry-run execution at or after [since] (epoch millis), last saved at or
+     * before [settledBefore]: a rule created or edited recently has not had time to match anything yet.
+     */
     @Query(
         """
         SELECT r.id AS ruleId, r.name AS ruleName FROM rules r
-        WHERE r.is_active = 1 AND NOT EXISTS (
+        WHERE r.is_active = 1 AND r.updated_at <= :settledBefore AND NOT EXISTS (
             SELECT 1 FROM rule_executions re
             WHERE re.rule_id = r.id AND re.was_dry_run = 0 AND re.created_at >= :since
         )
         ORDER BY r.name ASC, r.id ASC
         """,
     )
-    fun observeQuietRulesSince(since: Long): Flow<List<RuleRef>>
+    fun observeQuietRulesSince(since: Long, settledBefore: Long): Flow<List<RuleRef>>
 }

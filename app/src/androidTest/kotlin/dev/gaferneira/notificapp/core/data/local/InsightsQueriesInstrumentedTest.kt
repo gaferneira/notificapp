@@ -155,8 +155,9 @@ class InsightsQueriesInstrumentedTest {
     }
 
     @Test
-    fun observeQuietRulesSince_lists_only_active_rules_without_a_recent_real_execution() = runBlocking<Unit> {
+    fun observeQuietRulesSince_lists_only_settled_active_rules_without_a_recent_real_execution() = runBlocking<Unit> {
         seedRule("busy", "Busy")
+        seedRule("fresh", "Fresh", updatedAt = 9_000L)
         seedRule("quiet", "Quiet")
         seedRule("dry-only", "Dry only")
         seedRule("old", "Old")
@@ -167,7 +168,7 @@ class InsightsQueriesInstrumentedTest {
         executions.upsert(execution("e2", "dry-only", "n1", createdAt = 9_000L, dryRun = true))
         executions.upsert(execution("e3", "old", "n1", createdAt = 1_000L))
 
-        val quiet = database.ruleDao().observeQuietRulesSince(5_000L).first()
+        val quiet = database.ruleDao().observeQuietRulesSince(since = 5_000L, settledBefore = 5_000L).first()
 
         quiet.map { it.ruleId } shouldBe listOf("dry-only", "old", "quiet")
     }
@@ -207,8 +208,10 @@ class InsightsQueriesInstrumentedTest {
         top shouldBe listOf(AppActivity("com.b", "New B", 3), AppActivity("com.a", "App A", 2), AppActivity("com.d", "App D", 2))
     }
 
-    private suspend fun seedRule(id: String, name: String, isActive: Boolean = true) {
-        database.ruleDao().upsert(RuleEntity(id = id, name = name, description = null, category = null, isActive = isActive))
+    private suspend fun seedRule(id: String, name: String, isActive: Boolean = true, updatedAt: Long = 1_000L) {
+        database.ruleDao().upsert(
+            RuleEntity(id = id, name = name, description = null, category = null, isActive = isActive, updatedAt = updatedAt),
+        )
     }
 
     /** `action_results` JSON with one SEND_WEBHOOK result of the given outcome. */

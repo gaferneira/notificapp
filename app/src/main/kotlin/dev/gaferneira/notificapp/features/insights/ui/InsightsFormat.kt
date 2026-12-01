@@ -1,11 +1,14 @@
 package dev.gaferneira.notificapp.features.insights.ui
 
 import dev.gaferneira.notificapp.core.ui.components.BarChartEntry
+import dev.gaferneira.notificapp.core.ui.text.integerFormat
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.TrendPoint
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -13,6 +16,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Currency
 import java.util.Locale
+import kotlin.math.abs
 
 private const val MONEY_FRACTION_DIGITS = 2
 
@@ -83,4 +87,24 @@ internal fun buildTrendChart(trend: List<TrendPoint>, period: InsightsPeriod, lo
         peakCount = peak?.first?.count ?: 0,
         peakDayLabel = peakLabel,
     )
+}
+
+private val COMPACT_UNITS = listOf(1_000_000_000L to "B", 1_000_000L to "M", 1_000L to "k")
+
+/**
+ * A short figure for tight spaces: 1,234 -> "1.2k", 12,543 -> "12.5k", 1,200,000 -> "1.2M". Values
+ * under 1,000 keep the locale's plain format. The fraction is truncated, never rounded up, so a
+ * count is not overstated ("12,999" is "12.9k"); a trailing ".0" is dropped. The unit letters are
+ * not localized. Pair it with the full value as the accessibility description.
+ */
+internal fun formatCompactCount(count: Int, locale: Locale): String {
+    val magnitude = abs(count.toLong())
+    val (divisor, suffix) = COMPACT_UNITS.firstOrNull { magnitude >= it.first } ?: return integerFormat(locale).format(count)
+    val format = NumberFormat.getNumberInstance(locale).apply {
+        maximumFractionDigits = 1
+        minimumFractionDigits = 0
+        roundingMode = RoundingMode.DOWN
+    }
+    // BigDecimal keeps the division exact: 2,900 / 1,000 as a Double would truncate to "2.8".
+    return format.format(BigDecimal.valueOf(count.toLong()).divide(BigDecimal.valueOf(divisor))) + suffix
 }

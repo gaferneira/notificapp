@@ -101,7 +101,7 @@ class InsightsRepositoryImplTest {
         every { ruleExecutionDao.observeRuleActionResultsSince(any()) } returns flowOf(ruleOutcomes)
         every { extractedFieldValueDao.observeNumericTotalsSince(any()) } returns flowOf(totals)
         every { ruleExecutionDao.observeTopRulesSince(any(), any()) } returns flowOf(topRules)
-        every { ruleDao.observeQuietRulesSince(any()) } returns flowOf(quiet)
+        every { ruleDao.observeQuietRulesSince(any(), any()) } returns flowOf(quiet)
         every { notificationDao.observeTopAppsSince(any(), any()) } returns flowOf(topApps)
         every { ruleExecutionDao.observeActionResultsSince(any()) } returns flowOf(outcomes)
     }
@@ -219,7 +219,7 @@ class InsightsRepositoryImplTest {
     }
 
     @Test
-    fun `given top rules and apps, when observing, then the DAOs are capped at 5 and results pass through`() = runTest {
+    fun `given top rules and apps, when observing, then the DAOs are capped at 50 and results pass through`() = runTest {
         val rules = (1..5).map { RuleActivity("r$it", "Rule $it", 10 - it) }
         val apps = (1..5).map { AppActivity("com.app$it", "App $it", 10 - it) }
         stubDaos(topRules = rules, topApps = apps)
@@ -228,21 +228,32 @@ class InsightsRepositoryImplTest {
 
         result.topRules shouldBe rules
         result.topApps shouldBe apps
-        verify { ruleExecutionDao.observeTopRulesSince(any(), 5) }
-        verify { notificationDao.observeTopAppsSince(any(), 5) }
+        verify { ruleExecutionDao.observeTopRulesSince(any(), 50) }
+        verify { notificationDao.observeTopAppsSince(any(), 50) }
     }
 
     @Test
     fun `given each period, when observing, then quiet rules always look back 30 days`() = runTest {
         stubDaos()
         val quietSince = mutableListOf<Long>()
-        every { ruleDao.observeQuietRulesSince(capture(quietSince)) } returns flowOf(listOf(RuleRef("q", "Quiet")))
+        every { ruleDao.observeQuietRulesSince(capture(quietSince), any()) } returns flowOf(listOf(RuleRef("q", "Quiet")))
 
         val sevenDays = summary(InsightsPeriod.DAYS_7)
         summary(InsightsPeriod.DAYS_30)
 
         sevenDays.quietRules shouldBe listOf(RuleRef("q", "Quiet"))
         quietSince shouldBe listOf(NOW - THIRTY_DAYS_MILLIS, NOW - THIRTY_DAYS_MILLIS)
+    }
+
+    @Test
+    fun `given a rule saved less than a week ago, when observing, then it is not yet considered quiet`() = runTest {
+        stubDaos()
+        val settledBefore = mutableListOf<Long>()
+        every { ruleDao.observeQuietRulesSince(any(), capture(settledBefore)) } returns flowOf(emptyList())
+
+        summary()
+
+        settledBefore shouldBe listOf(NOW - SEVEN_DAYS_MILLIS)
     }
 
     @Test
@@ -353,5 +364,6 @@ class InsightsRepositoryImplTest {
         val DISMISS = ActionType.DISMISS_NOTIFICATION
         val NOW: Long = ZonedDateTime.of(2026, 3, 15, 12, 0, 0, 0, ZoneId.systemDefault()).toInstant().toEpochMilli()
         const val THIRTY_DAYS_MILLIS = 30L * 24 * 60 * 60 * 1000
+        const val SEVEN_DAYS_MILLIS = 7L * 24 * 60 * 60 * 1000
     }
 }

@@ -220,19 +220,19 @@ The Extracted data screen SHALL show one of two empty states when the list has z
 
 The browser SHALL be a pushed route (`Screen.DataBrowser(ruleId, since)`) titled "Extracted data" with a back arrow and no bottom navigation. When opened with a `ruleId`, the list SHALL start filtered to that rule, shown as a removable chip. When opened with a `since` (inclusive epoch-millis lower bound, e.g. an Insights period start), the list SHALL start with an open-ended date range from that instant, shown as a removable "Since <date>" chip. Both are seeded only on first creation of the screen's state: a chip the user removed SHALL stay removed after process death and recreation, and neither value is persisted beyond that visit.
 
-#### Scenario: Opened from the Insights browse button
-- GIVEN the user is on Insights
-- WHEN the user taps "Browse extracted data"
+#### Scenario: Opened from the Insights Values "See all"
+- GIVEN the user is on Insights with the Values tab selected
+- WHEN the user taps "See all"
 - THEN the browser opens with no filter and shows a back arrow and no bottom navigation
 
 #### Scenario: Opened pre-filtered to a rule
-- GIVEN the user taps an extracted-totals row for rule A on Insights
+- GIVEN the user taps a Values-tab row for rule A on Insights
 - WHEN the browser opens
 - THEN only rule A's rows are listed and a chip for rule A is visible
 - AND removing the chip shows all rows
 
 #### Scenario: Opened with a since window
-- GIVEN the user taps an Insights tile that passes a period start as `since`
+- GIVEN the user taps the Insights Values stat, which passes a period start as `since`
 - WHEN the browser opens
 - THEN only data from that instant on is listed and a "Since <date>" chip is visible
 - AND removing the chip shows all rows

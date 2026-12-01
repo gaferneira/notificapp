@@ -141,4 +141,41 @@ class InsightsFormatTest {
     fun `currency sum with a non-ISO unit appends it as text`() {
         FieldSumFormats(Locale.US).format(5.0, RuleField.FieldType.CURRENCY, "pts") shouldBe "5.00 pts"
     }
+
+    @Test
+    fun `compact count keeps values under a thousand in plain format`() {
+        formatCompactCount(0, locale) shouldBe "0"
+        formatCompactCount(999, locale) shouldBe "999"
+    }
+
+    @Test
+    fun `compact count abbreviates thousands with one decimal`() {
+        formatCompactCount(1_000, locale) shouldBe "1k"
+        formatCompactCount(1_234, locale) shouldBe "1.2k"
+        formatCompactCount(12_543, locale) shouldBe "12.5k"
+        formatCompactCount(12_500, locale) shouldBe "12.5k"
+    }
+
+    @Test
+    fun `compact count truncates instead of rounding up`() {
+        formatCompactCount(12_999, locale) shouldBe "12.9k"
+        formatCompactCount(999_999, locale) shouldBe "999.9k"
+        formatCompactCount(2_900, locale) shouldBe "2.9k"
+    }
+
+    @Test
+    fun `compact count abbreviates millions and billions`() {
+        formatCompactCount(1_200_000, locale) shouldBe "1.2M"
+        formatCompactCount(Int.MAX_VALUE, locale) shouldBe "2.1B"
+    }
+
+    @Test
+    fun `compact count uses the locale decimal separator`() {
+        formatCompactCount(12_543, Locale.GERMANY) shouldBe "12,5k"
+    }
+
+    @Test
+    fun `compact count handles negative values`() {
+        formatCompactCount(-1_234, locale) shouldBe "-1.2k"
+    }
 }

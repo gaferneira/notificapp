@@ -35,7 +35,7 @@ Home SHALL show a layout-matched loading skeleton until its first data emission:
 #### Scenario: Retry recovers
 - GIVEN Home shows the error state
 - WHEN the user taps "Retry" and the data emits successfully
-- THEN Home shows the loading skeleton and then its normal content with no error
+- THEN the error card stays with a spinning, disabled "Retry" button, and then Home shows its normal content with no error
 
 ### Requirement: Monitoring status banner
 Outside the first-run checklist, Home SHALL display a monitoring banner as the head of the hero card (the app icon's indigo gradient, the screen's single headline element). A problem state (paused, access off, no apps) SHALL replace the healthy status inside the hero with its message and a coral action button rather than stacking a separate warning card. The banner's state is derived from the notification listener status, the enabled monitored apps (`SelectedAppRepository`), and the rule count (`RuleRepository`). The listener status SHALL be refreshed each time Home resumes, and a failure to read it (e.g. `SecurityException`) SHALL be treated as "access off" without crashing.

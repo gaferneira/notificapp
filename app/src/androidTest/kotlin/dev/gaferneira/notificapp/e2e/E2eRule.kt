@@ -11,7 +11,8 @@ import java.io.File
 
 /**
  * Wraps one E2E test: assumes the fixture is installed, provisions permissions, starts from a clean state
- * (no leftover `QA E2E` rules, deleted through the Rules UI, and no fixture notifications), and on failure saves a screenshot and UI hierarchy dump under
+ * (no leftover `QA E2E` rules, deleted through the Rules UI; no QA-marker fixture notifications in the Inbox, deleted
+ * through their detail screen together with their rule history and extracted values; none left in the shade), and on failure saves a screenshot and UI hierarchy dump under
  * `<externalFilesDir>/e2e-failures/` (path logged under tag [QaFixture.TAG]). Cleanup runs again afterwards.
  */
 internal class E2eRule : TestRule {
@@ -46,6 +47,8 @@ internal class E2eRule : TestRule {
         app.launch()
         val removed = app.deleteTestRules()
         if (removed > 0) Log.i(QaFixture.TAG, "Removed $removed '${NotificappRobot.RULE_NAME_PREFIX}' rule(s)")
+        val purged = app.deleteTestNotifications()
+        if (purged > 0) Log.i(QaFixture.TAG, "Removed $purged QA fixture notification(s) with their rule history and extracted data")
         fixture.clearNotifications()
         device.pressHome()
     }

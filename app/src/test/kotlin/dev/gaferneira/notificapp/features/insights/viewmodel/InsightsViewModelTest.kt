@@ -7,15 +7,22 @@ import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
+import dev.gaferneira.notificapp.domain.model.RuleRef
 import dev.gaferneira.notificapp.domain.model.TrendMetric
+import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
+import dev.gaferneira.notificapp.domain.model.WebhookHealth
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import dev.gaferneira.notificapp.features.insights.contract.ActionBreakdownUiState
+import dev.gaferneira.notificapp.features.insights.contract.InsightsBreakdownTab
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEffect
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEvent
 import dev.gaferneira.notificapp.testutil.fakes.FakeInsightsRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeInsightsRepository.Companion.WINDOW_START
 import dev.gaferneira.notificapp.testutil.fakes.FakeInsightsRepository.Companion.emptySummary
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -131,6 +138,25 @@ class InsightsViewModelTest {
     }
 
     @Test
+    fun `retry keeps the error while it reloads and clears it on success`() = runTest(testDispatcher) {
+        // Given
+        repository.setFailure(IllegalStateException("db down"))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        repository.setSummary(populated(captured = 7))
+
+        // When
+        viewModel.onEvent(InsightsEvent.OnRetry)
+
+        // Then the card stays up (error kept, loading shown) until the result arrives
+        viewModel.uiState.value.error shouldBe UiText.StringResource(R.string.insights_error_message)
+        viewModel.uiState.value.isLoading shouldBe true
+        advanceUntilIdle()
+        viewModel.uiState.value.error shouldBe null
+        viewModel.uiState.value.isLoading shouldBe false
+    }
+
+    @Test
     fun `live updates from the repository replace the summary`() = runTest(testDispatcher) {
         // Given
         val viewModel = createViewModel()
@@ -203,8 +229,6 @@ class InsightsViewModelTest {
             InsightsEvent.OnTopAppClick("com.bank") to InsightsEffect.NavigateToInbox(NotificationStatusFilter.ALL, since = WINDOW_START, app = "com.bank"),
             InsightsEvent.OnRuleClick("rule-2") to InsightsEffect.NavigateToRuleDetails("rule-2"),
             InsightsEvent.OnWebhooksClick to InsightsEffect.NavigateToWebhooks,
-            InsightsEvent.OnBrowseDataClick to InsightsEffect.NavigateToDataBrowser(),
-            InsightsEvent.OnGoToRulesClick to InsightsEffect.NavigateToRules,
         )
 
         viewModel.effect.test {
@@ -427,6 +451,233 @@ class InsightsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         viewModel.uiState.value.actionBreakdown shouldBe null
+    }
+
+    private fun webhook(status: WebhookDeliveryStatus, retries: Int = 0, id: String = "w") = WebhookHealth(id, "Hook $id", status, lastDeliveryAt = 1L, pendingRetries = retries)
+
+    private fun loadedWith(summary: dev.gaferneira.notificapp.domain.model.InsightsSummary): InsightsViewModel {
+        repository.setSummary(summary)
+        return createViewModel().also { testDispatcher.scheduler.advanceUntilIdle() }
+    }
+
+    @Test
+    fun `breakdown tab defaults to rules and switches on select`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.uiState.value.selectedBreakdownTab shouldBe InsightsBreakdownTab.RULES
+
+        viewModel.onEvent(InsightsEvent.OnBreakdownTabSelect(InsightsBreakdownTab.APPS))
+
+        viewModel.uiState.value.selectedBreakdownTab shouldBe InsightsBreakdownTab.APPS
+    }
+
+    @Test
+    fun `see all opens the full list sheet for rules, apps and actions`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        listOf(InsightsBreakdownTab.RULES, InsightsBreakdownTab.APPS, InsightsBreakdownTab.ACTIONS).forEach { tab ->
+            viewModel.onEvent(InsightsEvent.OnBreakdownTabSelect(tab))
+            viewModel.onEvent(InsightsEvent.OnSeeAllClick)
+
+            viewModel.uiState.value.fullListSheet shouldBe tab
+            viewModel.onEvent(InsightsEvent.OnFullListSheetDismiss)
+        }
+    }
+
+    @Test
+    fun `see all on the values tab opens the data browser and no sheet`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnBreakdownTabSelect(InsightsBreakdownTab.VALUES))
+
+        viewModel.effect.test {
+            viewModel.onEvent(InsightsEvent.OnSeeAllClick)
+            advanceUntilIdle()
+
+            awaitItem() shouldBe InsightsEffect.NavigateToDataBrowser()
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.uiState.value.fullListSheet shouldBe null
+    }
+
+    @Test
+    fun `dismissing the full list sheet closes it`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnSeeAllClick)
+
+        viewModel.onEvent(InsightsEvent.OnFullListSheetDismiss)
+
+        viewModel.uiState.value.fullListSheet shouldBe null
+    }
+
+    @Test
+    fun `tapping a rule row in the full list closes the sheet and opens the rule`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnSeeAllClick)
+
+        viewModel.effect.test {
+            viewModel.onEvent(InsightsEvent.OnRuleClick("r1"))
+            advanceUntilIdle()
+
+            awaitItem() shouldBe InsightsEffect.NavigateToRuleDetails("r1")
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.uiState.value.fullListSheet shouldBe null
+    }
+
+    @Test
+    fun `tapping an app row in the full list closes the sheet and opens the inbox`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnBreakdownTabSelect(InsightsBreakdownTab.APPS))
+        viewModel.onEvent(InsightsEvent.OnSeeAllClick)
+
+        viewModel.onEvent(InsightsEvent.OnTopAppClick("com.bank"))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.fullListSheet shouldBe null
+    }
+
+    @Test
+    fun `tapping an action row in the full list closes the list and opens its breakdown`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnBreakdownTabSelect(InsightsBreakdownTab.ACTIONS))
+        viewModel.onEvent(InsightsEvent.OnSeeAllClick)
+
+        viewModel.onEvent(InsightsEvent.OnActionClick(ActionType.DISMISS_NOTIFICATION))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.fullListSheet shouldBe null
+        viewModel.uiState.value.actionBreakdown?.type shouldBe ActionType.DISMISS_NOTIFICATION
+    }
+
+    @Test
+    fun `changing the period closes the full list sheet`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnSeeAllClick)
+
+        viewModel.onEvent(InsightsEvent.OnPeriodChange(InsightsPeriod.DAYS_30))
+
+        viewModel.uiState.value.fullListSheet shouldBe null
+    }
+
+    @Test
+    fun `no summary or a healthy summary has no attention issues`() = runTest(testDispatcher) {
+        val healthy = populated(captured = 1).copy(
+            webhooks = persistentListOf(webhook(WebhookDeliveryStatus.DELIVERED)),
+            actionOutcomes = persistentMapOf(ActionType.DISMISS_NOTIFICATION to OutcomeCounts(success = 3, skipped = 1)),
+        )
+        val viewModel = loadedWith(healthy)
+
+        viewModel.uiState.value.attention.hasIssues shouldBe false
+        viewModel.uiState.value.attention.failingWebhooks shouldBe persistentListOf()
+        InsightsViewModel(FakeInsightsRepository()).uiState.value.attention.hasIssues shouldBe false
+    }
+
+    @Test
+    fun `a webhook delivered with no retries is not failing`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(webhooks = persistentListOf(webhook(WebhookDeliveryStatus.DELIVERED))))
+
+        viewModel.uiState.value.attention.failingWebhooks shouldBe persistentListOf()
+    }
+
+    @Test
+    fun `config error, unreachable and pending retries make a webhook failing`() = runTest(testDispatcher) {
+        val failing = listOf(
+            webhook(WebhookDeliveryStatus.CONFIG_ERROR, id = "a"),
+            webhook(WebhookDeliveryStatus.UNREACHABLE, id = "b"),
+            webhook(WebhookDeliveryStatus.DELIVERED, retries = 2, id = "c"),
+        )
+        val ok = webhook(WebhookDeliveryStatus.DELIVERED, id = "d")
+        val viewModel = loadedWith(populated(1).copy(webhooks = persistentListOf(failing[0], failing[1], failing[2], ok)))
+
+        val attention = viewModel.uiState.value.attention
+        attention.failingWebhooks.shouldContainExactly(failing)
+        attention.hasIssues shouldBe true
+    }
+
+    @Test
+    fun `quiet rules are an attention issue`() = runTest(testDispatcher) {
+        val quiet = RuleRef("r1", "Quiet")
+        val viewModel = loadedWith(populated(1).copy(quietRules = persistentListOf(quiet)))
+
+        viewModel.uiState.value.attention.quietRules.shouldContainExactly(quiet)
+        viewModel.uiState.value.attention.hasIssues shouldBe true
+    }
+
+    @Test
+    fun `failed actions are summed across action types`() = runTest(testDispatcher) {
+        val outcomes = persistentMapOf(
+            ActionType.DISMISS_NOTIFICATION to OutcomeCounts(success = 5, failed = 2),
+            ActionType.SNOOZE_NOTIFICATION to OutcomeCounts(failed = 3),
+        )
+        val viewModel = loadedWith(populated(1).copy(actionOutcomes = outcomes))
+
+        viewModel.uiState.value.attention.failedActions shouldBe 5
+        viewModel.uiState.value.attention.hasIssues shouldBe true
+    }
+
+    @Test
+    fun `attention sheet opens and closes`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onEvent(InsightsEvent.OnAttentionClick)
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe true
+
+        viewModel.onEvent(InsightsEvent.OnAttentionSheetDismiss)
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
+    }
+
+    @Test
+    fun `attention webhook row closes the sheet and opens the webhooks`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnAttentionClick)
+
+        viewModel.effect.test {
+            viewModel.onEvent(InsightsEvent.OnWebhooksClick)
+            advanceUntilIdle()
+
+            awaitItem() shouldBe InsightsEffect.NavigateToWebhooks
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
+    }
+
+    @Test
+    fun `attention quiet rule row closes the sheet and opens the rule`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnAttentionClick)
+
+        viewModel.effect.test {
+            viewModel.onEvent(InsightsEvent.OnRuleClick("quiet-1"))
+            advanceUntilIdle()
+
+            awaitItem() shouldBe InsightsEffect.NavigateToRuleDetails("quiet-1")
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
+    }
+
+    @Test
+    fun `attention failed actions row closes the sheet and opens the breakdown for every type`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onEvent(InsightsEvent.OnAttentionClick)
+
+        viewModel.onEvent(InsightsEvent.OnActionsRunTileClick)
+        advanceUntilIdle()
+
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
+        viewModel.uiState.value.actionBreakdown?.type shouldBe null
+        repository.requestedBreakdowns shouldBe listOf(null to InsightsPeriod.DAYS_7)
     }
 
     @Test

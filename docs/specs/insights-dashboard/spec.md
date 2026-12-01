@@ -2,111 +2,216 @@
 
 ## Purpose
 
-Defines the Insights dashboard, the Data tab (bottom-nav label "Insights"): an at-a-glance, on-device summary of what rules did over a selectable period, with drill-downs to the Inbox, Rule Details, Webhooks, Rules and the Extracted data browser. All figures exclude dry-run executions and update live as data changes.
+Defines the Insights dashboard, the Data tab (bottom-nav label "Insights"): a compact, at-a-glance, on-device summary of what rules did over a selectable period, with drill-downs to the Inbox, Rule Details, Webhooks and the Extracted data browser. All figures exclude dry-run executions and update live as data changes. The screen is a single scrolling column: stats card, attention row (only with issues), activity card, breakdown card.
 
 ## Requirements
 
-### Requirement: Period toggle
+### Requirement: Period dropdown
 
-The screen SHALL offer a 7 / 30 day toggle (default 7). The period covers local calendar days, today included. Switching it SHALL recompute the period-based sections; selecting the already-selected period SHALL do nothing.
+The top bar SHALL offer a dropdown with the options "7 days" and "30 days" (default 7 days). The period covers local calendar days, today included. Selecting a different period SHALL recompute the period-based content, close the full-list sheet and dismiss the action breakdown sheet (its rows belong to the old period); selecting the already-selected period SHALL do nothing. The dropdown SHALL NOT be shown in the full-screen error state.
 
 #### Scenario: Switching to 30 days
 - GIVEN Insights shows the 7 day period
-- WHEN the user selects 30 days
-- THEN the overview tiles, activity chart, totals, top rules, action outcomes and top apps reflect the last 30 local days
+- WHEN the user opens the top-bar dropdown and selects "30 days"
+- THEN the stats, activity chart and breakdown card reflect the last 30 local days
 
-### Requirement: Overview tiles
+#### Scenario: Selecting the current period
+- GIVEN Insights shows the 7 day period
+- WHEN the user selects "7 days" again
+- THEN nothing is reloaded
 
-The screen SHALL show four tiles: Captured (notifications in the period), Handled by rules (processed notifications in the period), Actions run (actions that succeeded or failed) and Values extracted. Actions run SHALL show "N failed" when at least one action failed. Captured opens the Inbox with all statuses, Handled by rules opens the Inbox filtered to Processed, Values extracted opens the Extracted data browser; each destination is bounded from the period start for that visit (removable), so it lists exactly what the tile counted. Actions run is not tappable.
+### Requirement: Stats card
 
-#### Scenario: Failed actions are surfaced
-- GIVEN 10 actions ran in the period, 2 of them failed
+The screen SHALL show one card with four stats in a single row, in this order: Captured (notifications in the period), Handled (notifications processed by rules in the period), Actions (actions that succeeded or failed) and Values (extracted values). Each value SHALL be displayed in compact form (for example "12.5k", truncated rather than rounded up) and SHALL expose the full, locale-formatted number as its accessibility description. Captured opens the Inbox with all statuses, Handled opens the Inbox filtered to Processed, and Values opens the Extracted data browser; each destination is bounded from the period start for that visit (removable), so it lists exactly what the stat counted. Actions SHALL be tappable only when its count is above zero and then opens the action breakdown sheet listing every action type, grouped per rule and per type with the rules with the most failures first, scoped to the selected period. The stats card SHALL NOT show a "failed" line.
+
+#### Scenario: Compact number with full accessibility value
+- GIVEN 12,500 notifications were captured in the period
 - WHEN Insights is displayed
-- THEN the Actions run tile shows 10 and "2 failed"
+- THEN the Captured stat shows "12.5k"
+- AND its accessibility description is the full number "12,500"
 
-#### Scenario: Handled by rules drill-down
+#### Scenario: Handled drill-down
 - GIVEN Insights is displayed
-- WHEN the user taps Handled by rules
+- WHEN the user taps Handled
 - THEN the Inbox opens with the Processed filter, bounded from the period start
 
-### Requirement: Activity chart
+#### Scenario: Actions opens the breakdown
+- GIVEN 10 actions ran in the period
+- WHEN the user taps Actions
+- THEN a bottom sheet "Actions by rule" lists the per-rule results of every action type
 
-The screen SHALL show a bar chart of daily rule runs (non-dry-run executions) with exactly one bar per day of the period, oldest first, zero-filled, with an accessibility description giving total and peak day. The section SHALL be hidden if there is no trend data.
+#### Scenario: Actions not tappable when nothing ran
+- GIVEN no action succeeded or failed in the period
+- WHEN Insights is displayed
+- THEN the Actions stat is shown but is not tappable
 
-#### Scenario: Zero-activity days appear
-- GIVEN a 7 day period where one day had no rule runs
-- WHEN the chart is displayed
-- THEN 7 bars are shown and that day's bar has zero height
+### Requirement: Attention row
 
-### Requirement: Extracted totals
+Below the stats card the screen SHALL show a single attention row, only when at least one of these holds: a webhook is failing (its last delivery status is Config error or Unreachable, or it has more than zero pending retries), an enabled rule last saved (created or edited) more than 7 days ago has no non-dry-run execution in the last 30 days (a quiet rule; independent of the selected period), or at least one action failed in the period. The row SHALL summarise only the non-empty parts in one line, for example "2 webhooks failing · 3 quiet rules · 4 failed actions". The row SHALL be hidden when none of the three holds. Tapping the row SHALL always open the "Needs attention" bottom sheet, which lists: one row for all failing webhooks (title with the count, subtitle with their names) that opens the webhook list; one row for failed actions that opens the action breakdown sheet for every action type; and one row per quiet rule ("No runs in the last 30 days") that opens that rule's Rule Details. Choosing a row closes the Needs attention sheet before navigating or opening the next sheet.
 
-The screen SHALL list, per numeric or currency extraction field, the sum and the number of values in the period, titled "Rule · Field". Sums are per field and never mixed across fields. Tapping a row opens the Extracted data browser pre-filtered to that rule and bounded from the period start. The section SHALL be hidden when empty.
+#### Scenario: Healthy dashboard
+- GIVEN no webhook is failing, no enabled rule is quiet and no action failed
+- WHEN Insights is displayed
+- THEN no attention row is shown
 
-#### Scenario: Totals drill-down
-- GIVEN rule "Bank" has a currency field "Amount" with values in the period
-- WHEN the user taps its row
-- THEN the Extracted data browser opens filtered to rule "Bank"
+#### Scenario: Summary line
+- GIVEN 2 webhooks are failing, 3 enabled rules have not run in 30 days and 4 actions failed in the period
+- WHEN Insights is displayed
+- THEN the attention row reads "2 webhooks failing · 3 quiet rules · 4 failed actions"
 
-### Requirement: Top rules and quiet rules
+#### Scenario: Webhook with pending retries
+- GIVEN a webhook has 2 queued failed deliveries but its last delivery was successful
+- WHEN Insights is displayed
+- THEN it counts as a failing webhook in the attention row
 
-The screen SHALL list up to 5 rules by run count in the period (tap opens Rule Details) and, under "Quiet rules", every enabled rule with no non-dry-run execution in the last 30 days, independent of the period toggle. The section SHALL be hidden when both lists are empty.
-
-#### Scenario: Quiet rule listed
+#### Scenario: Quiet rule independent of the period
 - GIVEN an enabled rule has not run in 30 days
 - WHEN Insights is displayed with either period
-- THEN the rule appears under Quiet rules with "No runs in 30 days"
+- THEN the attention row counts it as a quiet rule
 
-### Requirement: Action outcomes
+#### Scenario: Recently saved rule is not quiet yet
+- GIVEN an enabled rule was created or edited 2 days ago and has not run since
+- WHEN Insights is displayed
+- THEN it is not counted as a quiet rule
+- AND it becomes quiet once 7 days have passed since that save without a run
 
-The screen SHALL show, per action type (taken from each execution's recorded action snapshot, so edited or deleted actions still count) that has outcomes in the period, the counts succeeded, failed and skipped (suppressed counts as skipped). The section SHALL be hidden when empty.
+#### Scenario: Opening a quiet rule
+- GIVEN the Needs attention sheet is open with a quiet rule listed
+- WHEN the user taps that rule
+- THEN the sheet closes and Rule Details for that rule opens
+
+#### Scenario: Opening failed actions
+- GIVEN the Needs attention sheet is open and an action failed
+- WHEN the user taps the failed actions row
+- THEN the sheet closes and the action breakdown sheet for every action type opens
+
+#### Scenario: Opening failing webhooks
+- GIVEN the Needs attention sheet is open and a webhook is failing
+- WHEN the user taps the webhooks row
+- THEN the sheet closes and the webhook list opens
+
+### Requirement: Activity chart card
+
+The screen SHALL show a card titled "Activity" with a bar chart of daily counts, exactly one bar per day of the period, oldest first, zero-filled, with a dropdown in the card header to choose the metric: Notifications (default; matches the Captured stat), Handled (matches the Handled stat), Rule runs (non-dry-run executions) and Actions failed (failed action outcomes per day). Switching the metric is client-side and SHALL NOT reload data or clear other state. A summary line SHALL show the total, the daily average and the peak day for the metric, or a metric-specific "none in this period" message when the series is all zero. The chart SHALL have an accessibility description giving total and peak day (or "none"), and tapping a bar SHALL show that day's value; a bar selected on one metric is not kept when the metric changes. The card SHALL be hidden if the selected metric has no trend data.
+
+#### Scenario: Zero-activity days appear
+- GIVEN a 7 day period where one day had no captured notifications
+- WHEN the chart is displayed with the Notifications metric
+- THEN 7 bars are shown and that day's bar has zero height
+
+#### Scenario: Switching metric
+- GIVEN the chart shows Notifications
+- WHEN the user selects "Actions failed" in the card dropdown
+- THEN the bars, the summary line and the accessibility description describe failed actions per day
+
+#### Scenario: Empty metric
+- GIVEN no action failed in the period
+- WHEN the user selects "Actions failed"
+- THEN the summary reads "No failed actions in this period" and all bars have zero height
+
+### Requirement: Breakdown card
+
+The screen SHALL show one card with four tabs, Rules, Apps, Actions and Values (Rules selected by default), and the selected tab's first 4 rows. Selecting a tab SHALL only change the visible list. When the selected tab has no rows the card SHALL show a tab-specific empty message ("No rule runs in this period", "No notifications in this period", "No action results in this period", "No extracted values in this period"). Rows:
+
+- Rules: rules by run count in the period (non-dry-run), busiest first, showing "N runs"; tapping a row opens Rule Details, except for a deleted rule (its history is listed, with a muted title and a "Deleted rule" subtitle, but it is not tappable).
+- Apps: source apps by captured notifications in the period, most first, with the app icon and the count; tapping a row opens the Inbox for that app with all statuses, bounded from the period start.
+- Actions: one row per action type that has outcomes in the period (taken from each execution's recorded action snapshot, so edited or deleted actions still count) showing only the non-zero counts among succeeded, failed and skipped (suppressed counts as skipped), failed in the error color; tapping a row opens the action breakdown sheet for that type.
+- Values: one row per numeric or currency extraction field in the period, titled "Rule · Field", with the number of values and the sum (sums are per field and never mixed across fields); tapping a row opens the Extracted data browser pre-filtered to that rule and bounded from the period start.
+
+Rows that open something (every row except those of a deleted rule, on the Rules and Values tabs and in the sheets) SHALL end with a chevron. Rows of a deleted rule SHALL show a muted title and "Deleted rule" as (the end of) their subtitle, and keep their counts.
+
+A "See all" row SHALL be shown at the bottom of the card when the selected tab has more than 4 rows, and always on the Values tab. On Rules, Apps and Actions, "See all" opens a bottom sheet (titles "Top rules", "Top apps", "Actions") listing every row of that tab, where the data holds up to 50 rules and up to 50 apps; choosing a row in the sheet closes it first, then behaves as the card row. On Values, "See all" opens the Extracted data browser with no filter (no rule and no period bound).
+
+#### Scenario: First four rows
+- GIVEN 8 rules ran in the period
+- WHEN Insights is displayed with the Rules tab selected
+- THEN the 4 busiest rules are listed followed by a "See all" row
+
+#### Scenario: Deleted rule row
+- GIVEN a rule ran in the period and was deleted afterwards
+- WHEN Insights is displayed with the Rules tab selected
+- THEN its row shows the rule's name muted with "Deleted rule" below it and its run count
+- AND the row has no chevron and tapping it does nothing
+
+#### Scenario: See all on Rules
+- GIVEN 8 rules ran in the period
+- WHEN the user taps "See all" on the Rules tab
+- THEN a "Top rules" bottom sheet lists all 8 rules
+- AND tapping one closes the sheet and opens its Rule Details
+
+#### Scenario: No See all for short lists
+- GIVEN 3 apps captured notifications in the period
+- WHEN the user selects the Apps tab
+- THEN 3 rows are listed and there is no "See all" row
+
+#### Scenario: Cap of 50
+- GIVEN 70 apps captured notifications in the period
+- WHEN the user taps "See all" on the Apps tab
+- THEN the sheet lists the 50 apps with the most notifications
 
 #### Scenario: Outcomes per type
 - GIVEN a webhook action succeeded 3 times and failed once
-- WHEN Insights is displayed
-- THEN the Webhook row shows "3 succeeded · 1 failed · 0 skipped"
+- WHEN the user selects the Actions tab
+- THEN the Webhook row shows "3 succeeded · 1 failed"
 
-### Requirement: Webhook health
+#### Scenario: Values drill-down
+- GIVEN rule "Bank" has a currency field "Amount" with values in the period
+- WHEN the user selects the Values tab and taps its row
+- THEN the Extracted data browser opens filtered to rule "Bank" and bounded from the period start
 
-The screen SHALL show, per configured webhook, its last delivery status (Delivered, Config error, Unreachable, or No deliveries yet), the time of the last delivery when known, and the number of pending retries when above zero. It uses current webhook state only (no delivery history). Tapping the section opens the webhook list. The section SHALL be hidden when no webhook exists.
+#### Scenario: Values See all
+- GIVEN the Values tab is selected
+- WHEN the user taps "See all"
+- THEN the Extracted data browser opens with no filter
 
-#### Scenario: Pending retries
-- GIVEN a webhook has 2 queued failed deliveries
-- WHEN Insights is displayed
-- THEN its row shows the last status and "2 pending retries" in the error color
+#### Scenario: Empty tab
+- GIVEN no extracted values exist in the period
+- WHEN the user selects the Values tab
+- THEN "No extracted values in this period" is shown
 
-### Requirement: Top apps
+### Requirement: Action breakdown sheet
 
-The screen SHALL list up to 5 source apps by captured notifications in the period, hidden when empty.
+The action breakdown sheet SHALL list, per rule that produced action results in the selected period, the counts of succeeded, failed and skipped actions (non-zero counts only, suppressed counted as skipped), most failures first. When opened for a single action type it SHALL be titled with that type and list only that type's results; when opened for every type it SHALL be titled "Actions by rule" and prefix each row with the action type. It SHALL update live while open, show "No action results in this period" when empty, and tapping a rule row SHALL close the sheet and open that rule's Rule Details. The sheet is opened from the Actions stat, the Actions tab rows and the failed actions row of the Needs attention sheet, and replaces any open full-list or attention sheet.
 
-#### Scenario: Top apps limited
-- GIVEN notifications from 8 apps in the period
-- WHEN Insights is displayed
-- THEN the 5 apps with the most notifications are listed
+#### Scenario: Rule drill-down from the sheet
+- GIVEN the action breakdown sheet lists rule "Bank"
+- WHEN the user taps "Bank"
+- THEN the sheet closes and Rule Details for "Bank" opens
 
-### Requirement: Browse extracted data call to action
+### Requirement: Removed sections
 
-The screen SHALL end with a "Browse extracted data" button that opens the Extracted data browser without a filter.
+The screen SHALL NOT show a "Browse extracted data" button, a separate "Webhook health" section, a separate "Quiet rules" section, a period toggle, an "N failed" line under the Actions stat, or a "top 5" limit on rules and apps. Webhook and quiet-rule problems surface only through the attention row; the Extracted data browser is reached through the Values stat, the Values tab rows and the Values "See all".
 
-#### Scenario: Browse button
+#### Scenario: No standalone browse button
 - GIVEN Insights shows content
-- WHEN the user taps "Browse extracted data"
-- THEN the browser opens with no filter
+- WHEN the user scrolls to the end of the screen
+- THEN the breakdown card is the last element and no "Browse extracted data" button is present
 
 ### Requirement: Global empty state
 
-When no rule exists and the period has no captured or handled notifications, actions or extracted values, the screen SHALL show an empty state ("No insights yet") with a "Go to rules" action that switches to the Rules tab, instead of the sections.
+When no rule exists and the period has no captured or handled notifications, actions or extracted values, the screen SHALL show an empty state instead of the stats, attention row, activity and breakdown cards: a dimmed, non-interactive ghost of the dashboard (hidden from accessibility services), a card titled "Insights appear once your first rule runs" with a short explanation and a hint with the coral create button inline ("Tap + to create your first rule"), and an arrow at the bottom centre pointing at the bottom bar's create button. The empty state has no action of its own.
 
 #### Scenario: Fresh install
 - GIVEN no rules exist and nothing was captured
 - WHEN the user opens Insights
-- THEN the empty state is shown
-- AND tapping "Go to rules" switches to the Rules tab
+- THEN the ghost dashboard, the explanation card and the arrow towards the create button are shown
+- AND no stat, chart or breakdown is announced or tappable
 
 ### Requirement: Loading and error states
 
-Until the first result arrives the screen SHALL show a progress indicator. If loading fails the screen SHALL show a full-screen error with a Retry button that reloads the data; while a period switch or retry is loading, the previous snapshot is kept in state. The period toggle is not shown in the error state.
+Until the first result arrives the screen SHALL show a loading skeleton (shimmering placeholders laid out like the stats, activity and breakdown cards, announced to accessibility services as "Loading insights"; the placeholder blocks appear only after a short delay so quick loads do not flash). While a period switch or retry is loading and a snapshot is already on screen, the previous snapshot is kept and faded, and the period dropdown shows a small spinner in place of its chevron. If the first load fails the screen SHALL show a full-screen error card ("Couldn't load your insights", with a reassuring message) with a Retry button that reloads the data, and the period dropdown is hidden. While a retry loads, the card stays on screen and the button shows a spinner and is disabled. If a refresh fails while a snapshot is on screen, the dashboard SHALL be kept and a transient error message shown instead of the full-screen error.
+
+#### Scenario: Loading skeleton
+- GIVEN the first load has not finished
+- WHEN Insights is displayed
+- THEN the skeleton is shown instead of the dashboard
 
 #### Scenario: Retry after failure
-- GIVEN loading failed and the error is shown
+- GIVEN the first load failed and the error is shown
 - WHEN the user taps Retry
-- THEN loading restarts and, on success, the dashboard replaces the error
+- THEN the error card stays with a spinning, disabled Retry button, and on success the dashboard replaces it
+
+#### Scenario: Refresh failure keeps the dashboard
+- GIVEN the dashboard is displayed
+- WHEN switching the period fails to load
+- THEN the previous dashboard stays and an error message is shown transiently

@@ -110,10 +110,11 @@ internal class InsightsRepositoryImpl @Inject constructor(
         val nowMillis = currentTimeProvider.nowEpochMillis()
         val (firstDay, since) = windowStart(period, nowMillis)
         val quietSince = nowMillis - QUIET_WINDOW_MILLIS
+        val settledBefore = nowMillis - QUIET_GRACE_MILLIS
 
         return combine(
             overviewFlow(since),
-            breakdownFlow(since, quietSince),
+            breakdownFlow(since, quietSince, settledBefore),
             actionStatsFlow(since),
             webhookHealthFlow(),
             trendsFlow(since),
@@ -145,10 +146,10 @@ internal class InsightsRepositoryImpl @Inject constructor(
         ruleDao.observeCount(),
     ) { captured, handled, values, rules -> Overview(captured, handled, values, rules) }
 
-    private fun breakdownFlow(since: Long, quietSince: Long): Flow<Breakdown> = combine(
+    private fun breakdownFlow(since: Long, quietSince: Long, settledBefore: Long): Flow<Breakdown> = combine(
         extractedFieldValueDao.observeNumericTotalsSince(since),
         ruleExecutionDao.observeTopRulesSince(since, TOP_LIMIT),
-        ruleDao.observeQuietRulesSince(quietSince),
+        ruleDao.observeQuietRulesSince(quietSince, settledBefore),
         notificationDao.observeTopAppsSince(since, TOP_LIMIT),
     ) { totals, top, quiet, apps -> Breakdown(totals, top, quiet, apps) }
 
@@ -204,8 +205,12 @@ internal class InsightsRepositoryImpl @Inject constructor(
     )
 
     private companion object {
-        const val TOP_LIMIT = 5
+        // The dashboard card shows the first rows; the "See all" sheets list the rest, so load more than fit on screen.
+        const val TOP_LIMIT = 50
         const val QUIET_WINDOW_MILLIS = 30L * 24 * 60 * 60 * 1000
+
+        // A rule saved (created or edited) less than a week ago is not flagged as quiet yet.
+        const val QUIET_GRACE_MILLIS = 7L * 24 * 60 * 60 * 1000
     }
 }
 

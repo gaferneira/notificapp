@@ -29,7 +29,7 @@ ANDROID_SERIAL=emulator-5554 scripts/qa-e2e.sh                                # 
 ANDROID_SERIAL=emulator-5554 scripts/qa-e2e.sh DismissWithEvidenceE2ETest     # one class
 ```
 
-The script installs the debug app, its test APK and the fixture, then runs the tests with `am instrument`. It avoids `connectedAndroidTest`, which uninstalls the app and its data afterwards. The tests grant notification access and posting permission through shell commands, select the fixture in the app picker, and only create or delete rules whose names start with `QA E2E`. On failure they save a screenshot and UI dump to the app's external files directory under `e2e-failures/`.
+The script installs the debug app, its test APK and the fixture, then runs the tests with `am instrument`. It avoids `connectedAndroidTest`, which uninstalls the app and its data afterwards. The tests grant notification access and posting permission through shell commands, select the fixture in the app picker, and only create or delete rules whose names start with `QA E2E`. Before and after each test they also delete, through the Inbox and each notification's detail screen, every fixture notification carrying a `QA-XXXXXX` marker. The app removes a notification together with its rule executions and extracted values, so a run leaves no `QA E2E` history in Insights or the Data browser. Notifications from other apps are never deleted. On failure they save a screenshot and UI dump to the app's external files directory under `e2e-failures/`.
 
 Other rules on the device that match the fixture's alerts still run. The assertions are isolated by unique rule names and markers, but an "all apps" rule with an audible action will fire during the run.
 

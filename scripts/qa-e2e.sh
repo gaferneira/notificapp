@@ -5,7 +5,8 @@
 #
 # Installs the debug app, its test APK and the QA fixture with `installDebug` (keeps existing app
 # data) and runs the tests with `am instrument`. It deliberately avoids `connectedAndroidTest`,
-# which uninstalls the app afterwards. Tests only create and delete rules named "QA E2E ...".
+# which uninstalls the app afterwards. Tests only create and delete rules named "QA E2E ...", and
+# also delete the QA-marker notifications the fixture posted (with their rule history and extracted data).
 set -euo pipefail
 
 if [ -z "${ANDROID_SERIAL:-}" ]; then

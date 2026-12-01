@@ -94,8 +94,9 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** [HomeUiState.hasError] stays until data arrives (a new state replaces it), so the error card can show its retrying button. */
     private fun retry() {
-        setState { copy(isLoading = true, hasError = false) }
+        setState { copy(isLoading = true) }
         observeHome()
     }
 

@@ -74,7 +74,7 @@ The system SHALL expose statistics as structured data consumable by a UI layer, 
 #### Scenario: Trend is rendered as a chart on Insights
 - GIVEN rule executions exist in the selected period
 - WHEN the user opens the Insights tab
-- THEN the daily rule-match trend is shown as a bar chart on the Activity section
+- THEN a daily bar chart is shown on the Activity card (default metric Notifications; Rule runs is selectable)
 
 #### Scenario: Data Browser has no stats header
 - GIVEN the user opens the Extracted data browser

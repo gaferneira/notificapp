@@ -11,6 +11,7 @@ import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import dev.gaferneira.notificapp.domain.repository.InsightsRepository
 import dev.gaferneira.notificapp.features.insights.contract.ActionBreakdownUiState
+import dev.gaferneira.notificapp.features.insights.contract.InsightsBreakdownTab
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEffect
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEvent
 import dev.gaferneira.notificapp.features.insights.contract.InsightsUiState
@@ -48,18 +49,61 @@ class InsightsViewModel @Inject constructor(
             // Tiles and totals are window-bound, so their destinations get the same window start.
             InsightsEvent.OnCapturedClick -> sendEffect(InsightsEffect.NavigateToInbox(NotificationStatusFilter.ALL, windowStart()))
             InsightsEvent.OnHandledClick -> sendEffect(InsightsEffect.NavigateToInbox(NotificationStatusFilter.PROCESSED, windowStart()))
-            InsightsEvent.OnValuesExtractedClick -> sendEffect(InsightsEffect.NavigateToDataBrowser(since = windowStart()))
-            is InsightsEvent.OnFieldTotalClick -> sendEffect(InsightsEffect.NavigateToDataBrowser(event.ruleId, windowStart()))
-            is InsightsEvent.OnTopAppClick -> sendEffect(InsightsEffect.NavigateToInbox(NotificationStatusFilter.ALL, windowStart(), event.packageName))
-            is InsightsEvent.OnRuleClick -> sendEffect(InsightsEffect.NavigateToRuleDetails(event.ruleId))
+            InsightsEvent.OnValuesExtractedClick,
+            is InsightsEvent.OnFieldTotalClick,
+            -> onValuesEvent(event)
+            is InsightsEvent.OnTopAppClick -> navigateFromSheet(
+                InsightsEffect.NavigateToInbox(NotificationStatusFilter.ALL, windowStart(), event.packageName),
+            )
+            is InsightsEvent.OnRuleClick -> navigateFromSheet(InsightsEffect.NavigateToRuleDetails(event.ruleId))
             is InsightsEvent.OnActionClick,
             InsightsEvent.OnActionsRunTileClick,
             InsightsEvent.OnActionBreakdownDismiss,
             is InsightsEvent.OnActionBreakdownRuleClick,
             -> onBreakdownEvent(event)
-            InsightsEvent.OnWebhooksClick -> sendEffect(InsightsEffect.NavigateToWebhooks)
-            InsightsEvent.OnBrowseDataClick -> sendEffect(InsightsEffect.NavigateToDataBrowser())
-            InsightsEvent.OnGoToRulesClick -> sendEffect(InsightsEffect.NavigateToRules)
+            InsightsEvent.OnWebhooksClick -> navigateFromSheet(InsightsEffect.NavigateToWebhooks)
+            is InsightsEvent.OnBreakdownTabSelect,
+            InsightsEvent.OnSeeAllClick,
+            InsightsEvent.OnFullListSheetDismiss,
+            InsightsEvent.OnAttentionClick,
+            InsightsEvent.OnAttentionSheetDismiss,
+            -> onSheetEvent(event)
+        }
+    }
+
+    /** Rows of the full-list and attention sheets reuse the regular events: close those sheets, then navigate. */
+    private fun navigateFromSheet(effect: InsightsEffect) {
+        closeListSheets()
+        sendEffect(effect)
+    }
+
+    private fun closeListSheets() {
+        setState { copy(fullListSheet = null, isAttentionSheetOpen = false) }
+    }
+
+    private fun onValuesEvent(event: InsightsEvent) {
+        when (event) {
+            InsightsEvent.OnValuesExtractedClick -> sendEffect(InsightsEffect.NavigateToDataBrowser(since = windowStart()))
+            is InsightsEvent.OnFieldTotalClick -> sendEffect(InsightsEffect.NavigateToDataBrowser(event.ruleId, windowStart()))
+            else -> Unit
+        }
+    }
+
+    private fun onSheetEvent(event: InsightsEvent) {
+        when (event) {
+            is InsightsEvent.OnBreakdownTabSelect -> setState { copy(selectedBreakdownTab = event.tab) }
+            InsightsEvent.OnSeeAllClick -> seeAll()
+            InsightsEvent.OnFullListSheetDismiss -> setState { copy(fullListSheet = null) }
+            InsightsEvent.OnAttentionClick -> setState { copy(isAttentionSheetOpen = true) }
+            InsightsEvent.OnAttentionSheetDismiss -> setState { copy(isAttentionSheetOpen = false) }
+            else -> Unit
+        }
+    }
+
+    private fun seeAll() {
+        when (val tab = uiState.value.selectedBreakdownTab) {
+            InsightsBreakdownTab.VALUES -> sendEffect(InsightsEffect.NavigateToDataBrowser())
+            else -> setState { copy(fullListSheet = tab) }
         }
     }
 
@@ -82,7 +126,7 @@ class InsightsViewModel @Inject constructor(
     private fun changePeriod(newPeriod: InsightsPeriod) {
         if (newPeriod == period.value) return
         dismissActionBreakdown() // its rows belong to the old period
-        setState { copy(period = newPeriod, isLoading = true, error = null) }
+        setState { copy(period = newPeriod, isLoading = true, error = null, fullListSheet = null) }
         period.value = newPeriod
     }
 
@@ -92,7 +136,7 @@ class InsightsViewModel @Inject constructor(
 
     private fun openActionBreakdown(type: ActionType?) {
         breakdownJob?.cancel()
-        setState { copy(actionBreakdown = ActionBreakdownUiState(type = type)) }
+        setState { copy(fullListSheet = null, isAttentionSheetOpen = false, actionBreakdown = ActionBreakdownUiState(type = type)) }
         breakdownJob = viewModelScope.launch {
             insightsRepository.observeActionBreakdown(type, period.value).collect { result ->
                 result
@@ -112,8 +156,9 @@ class InsightsViewModel @Inject constructor(
         setState { copy(actionBreakdown = null) }
     }
 
+    /** The error stays until the result arrives, so the error card shows a retrying button instead of swapping to the skeleton. */
     private fun retry() {
-        setState { copy(isLoading = true, error = null) }
+        setState { copy(isLoading = true) }
         reloadCount.value += 1
     }
 

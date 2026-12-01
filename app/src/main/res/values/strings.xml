@@ -406,7 +406,7 @@
     <!-- Home - Last 7 Days Stats -->
     <string name="home_last_7_days_title">Last 7 days</string>
     <string name="home_stat_captured">Captured</string>
-    <string name="home_stat_handled">Handled by rules</string>
+    <string name="home_stat_handled">Handled</string>
     <string name="home_stat_captured_open">Open captured notifications</string>
     <string name="home_stat_handled_open">Open notifications handled by rules</string>
     <plurals name="home_week_summary">
@@ -1376,9 +1376,9 @@
     <string name="insights_period_7_days">7 days</string>
     <string name="insights_period_30_days">30 days</string>
     <string name="insights_tile_captured">Captured</string>
-    <string name="insights_tile_handled">Handled by rules</string>
-    <string name="insights_tile_actions_run">Actions run</string>
-    <string name="insights_tile_values_extracted">Values extracted</string>
+    <string name="insights_tile_handled">Handled</string>
+    <string name="insights_tile_actions_run">Actions</string>
+    <string name="insights_tile_values_extracted">Values</string>
     <plurals name="insights_tile_actions_failed">
         <item quantity="one">%d failed</item>
         <item quantity="other">%d failed</item>
@@ -1386,7 +1386,6 @@
     <string name="insights_section_activity">Activity</string>
     <string name="insights_chart_description">Rule runs per day, last %1$d days: total %2$d, peak %3$d on %4$s</string>
     <string name="insights_chart_description_empty">Rule runs per day, last %1$d days: none</string>
-    <string name="insights_chart_subtitle_rule_runs">Rule runs per day</string>
     <string name="insights_chart_summary">%1$s total · %2$s per day · peak %3$s on %4$s</string>
     <string name="insights_chart_summary_empty">No rule runs in this period</string>
     <string name="insights_chart_max">Max %1$s</string>
@@ -1398,9 +1397,6 @@
     <string name="insights_chart_metric_handled">Handled</string>
     <string name="insights_chart_metric_rule_runs">Rule runs</string>
     <string name="insights_chart_metric_actions_failed">Actions failed</string>
-    <string name="insights_chart_subtitle_notifications">Captured notifications per day</string>
-    <string name="insights_chart_subtitle_handled">Notifications handled by rules per day</string>
-    <string name="insights_chart_subtitle_actions_failed">Failed actions per day</string>
     <string name="insights_chart_summary_empty_notifications">No notifications in this period</string>
     <string name="insights_chart_summary_empty_handled">No handled notifications in this period</string>
     <string name="insights_chart_summary_empty_actions_failed">No failed actions in this period</string>
@@ -1422,20 +1418,16 @@
         <item quantity="one">%2$s: %1$d failed action</item>
         <item quantity="other">%2$s: %1$d failed actions</item>
     </plurals>
-    <string name="insights_section_totals">Extracted totals</string>
     <string name="insights_total_title">%1$s · %2$s</string>
     <plurals name="insights_values_count">
         <item quantity="one">%d value</item>
         <item quantity="other">%d values</item>
     </plurals>
-    <string name="insights_section_rules">Rules</string>
     <plurals name="insights_rule_runs">
         <item quantity="one">%d run</item>
         <item quantity="other">%d runs</item>
     </plurals>
-    <string name="insights_quiet_rules_title">Quiet rules</string>
     <string name="insights_quiet_rule_hint">No runs in the last 30 days</string>
-    <string name="insights_section_actions">Actions</string>
     <string name="insights_action_sheet_title_all">Actions by rule</string>
     <string name="insights_action_sheet_empty">No action results in this period</string>
     <plurals name="insights_outcome_succeeded">
@@ -1446,24 +1438,42 @@
         <item quantity="one">%d skipped</item>
         <item quantity="other">%d skipped</item>
     </plurals>
-    <string name="insights_section_webhooks">Webhooks</string>
-    <string name="insights_webhook_delivered">Delivered</string>
-    <string name="insights_webhook_config_error">Config error</string>
-    <string name="insights_webhook_unreachable">Unreachable</string>
-    <string name="insights_webhook_no_deliveries">No deliveries yet</string>
-    <string name="insights_webhook_last_delivery">Last delivery %1$s</string>
-    <plurals name="insights_webhook_pending_retries">
-        <item quantity="one">%d pending retry</item>
-        <item quantity="other">%d pending retries</item>
+    <string name="insights_attention_sheet_title">Needs attention</string>
+    <string name="insights_attention_failed_actions_hint">See which rules</string>
+    <plurals name="insights_attention_webhooks">
+        <item quantity="one">%d webhook failing</item>
+        <item quantity="other">%d webhooks failing</item>
     </plurals>
-    <string name="insights_section_top_apps">Top apps</string>
-    <string name="insights_browse_data">Browse extracted data</string>
-    <string name="insights_error_title">Something went wrong</string>
+    <plurals name="insights_attention_quiet_rules">
+        <item quantity="one">%d quiet rule</item>
+        <item quantity="other">%d quiet rules</item>
+    </plurals>
+    <plurals name="insights_attention_failed_actions">
+        <item quantity="one">%d failed action</item>
+        <item quantity="other">%d failed actions</item>
+    </plurals>
+    <string name="insights_tab_rules">Rules</string>
+    <string name="insights_tab_apps">Apps</string>
+    <string name="insights_tab_actions">Actions</string>
+    <string name="insights_tab_values">Values</string>
+    <string name="insights_see_all">See all</string>
+    <string name="insights_full_list_rules">Top rules</string>
+    <string name="insights_full_list_apps">Top apps</string>
+    <string name="insights_full_list_actions">Actions</string>
+    <string name="insights_breakdown_empty_rules">No rule runs in this period</string>
+    <string name="insights_breakdown_empty_apps">No notifications in this period</string>
+    <string name="insights_breakdown_empty_actions">No action results in this period</string>
+    <string name="insights_breakdown_empty_values">No extracted values in this period</string>
+    <string name="insights_loading_description">Loading insights</string>
+    <string name="insights_error_title">Couldn\'t load your insights</string>
+    <string name="insights_error_body">Your data is safe on this device. Try again in a moment.</string>
     <string name="insights_error_message">We couldn\'t load your insights. Try again.</string>
     <string name="insights_error_retry">Retry</string>
-    <string name="insights_empty_title">No insights yet</string>
-    <string name="insights_empty_message">Create a rule and Notificapp will start showing what it does for you.</string>
-    <string name="insights_empty_action">Go to rules</string>
+    <string name="insights_empty_title">Insights appear once your first rule runs</string>
+    <string name="insights_empty_message">Your rules capture, handle and extract from notifications, and this screen charts what they do.</string>
+    <string name="insights_create_hint" formatted="false">Tap %1$s to create your first rule</string>
+    <string name="insights_create_hint_a11y">Tap the Create rule button in the bottom bar to create your first rule</string>
+    <string name="insights_deleted_rule">Deleted rule</string>
 
     <!-- Backup & restore -->
     <string name="settings_backup_title">Backup &amp; restore</string>

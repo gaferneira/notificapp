@@ -6,10 +6,14 @@ import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
+import dev.gaferneira.notificapp.domain.model.RuleRef
 import dev.gaferneira.notificapp.domain.model.TrendMetric
+import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
+import dev.gaferneira.notificapp.domain.model.WebhookHealth
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 @Immutable
 data class InsightsUiState(
@@ -26,7 +30,16 @@ data class InsightsUiState(
     val chartMetric: TrendMetric = TrendMetric.NOTIFICATIONS,
     /** The per-rule action sheet; null while it is closed. */
     val actionBreakdown: ActionBreakdownUiState? = null,
+    /** Tab of the breakdown card (Rules | Apps | Actions | Values). */
+    val selectedBreakdownTab: InsightsBreakdownTab = InsightsBreakdownTab.RULES,
+    /** The full-list ("See all") sheet for this tab; null while it is closed. Never [InsightsBreakdownTab.VALUES]. */
+    val fullListSheet: InsightsBreakdownTab? = null,
+    val isAttentionSheetOpen: Boolean = false,
 ) {
+    /** Things that need the user's attention, derived from [summary]; empty when there is no summary. */
+    val attention: InsightsAttention
+        get() = summary?.let(InsightsAttention::from) ?: InsightsAttention()
+
     /** True when there is nothing to show at all: no rules and no data in the period. */
     val isGlobalEmpty: Boolean
         get() = summary?.let {
@@ -36,6 +49,35 @@ data class InsightsUiState(
                 it.actionsRunCount == 0 &&
                 it.valuesExtractedCount == 0
         } ?: false
+}
+
+/** Tabs of the breakdown card on the Insights screen. */
+enum class InsightsBreakdownTab { RULES, APPS, ACTIONS, VALUES }
+
+/**
+ * What needs attention: webhooks that are failing or have queued retries, enabled rules that went
+ * quiet, and failed actions. [hasIssues] is false when everything is healthy (the row is hidden).
+ */
+@Immutable
+data class InsightsAttention(
+    val failingWebhooks: ImmutableList<WebhookHealth> = persistentListOf(),
+    val quietRules: ImmutableList<RuleRef> = persistentListOf(),
+    val failedActions: Int = 0,
+) {
+    val hasIssues: Boolean
+        get() = failingWebhooks.isNotEmpty() || quietRules.isNotEmpty() || failedActions > 0
+
+    companion object {
+        fun from(summary: InsightsSummary): InsightsAttention = InsightsAttention(
+            failingWebhooks = summary.webhooks.filter { it.isFailing() }.toImmutableList(),
+            quietRules = summary.quietRules,
+            failedActions = summary.actionOutcomes.values.sumOf { it.failed },
+        )
+
+        private fun WebhookHealth.isFailing() = pendingRetries > 0 ||
+            lastStatus == WebhookDeliveryStatus.CONFIG_ERROR ||
+            lastStatus == WebhookDeliveryStatus.UNREACHABLE
+    }
 }
 
 /** Loaded-on-demand content of the action breakdown sheet. [type] null means every action type. */
@@ -65,8 +107,13 @@ sealed interface InsightsEvent {
     /** A rule row inside the breakdown sheet: closes it and opens the rule. */
     data class OnActionBreakdownRuleClick(val ruleId: String) : InsightsEvent
     data object OnWebhooksClick : InsightsEvent
-    data object OnBrowseDataClick : InsightsEvent
-    data object OnGoToRulesClick : InsightsEvent
+    data class OnBreakdownTabSelect(val tab: InsightsBreakdownTab) : InsightsEvent
+
+    /** "See all" of the selected tab: a full-list sheet, or the data browser for Values. */
+    data object OnSeeAllClick : InsightsEvent
+    data object OnFullListSheetDismiss : InsightsEvent
+    data object OnAttentionClick : InsightsEvent
+    data object OnAttentionSheetDismiss : InsightsEvent
 }
 
 sealed interface InsightsEffect {
@@ -84,7 +131,6 @@ sealed interface InsightsEffect {
     data class NavigateToDataBrowser(val ruleId: String? = null, val since: Long? = null) : InsightsEffect
     data class NavigateToRuleDetails(val ruleId: String) : InsightsEffect
     data object NavigateToWebhooks : InsightsEffect
-    data object NavigateToRules : InsightsEffect
 
     /** A refresh failed while data is on screen: keep the dashboard and surface a transient message. */
     data class ShowError(val message: UiText) : InsightsEffect

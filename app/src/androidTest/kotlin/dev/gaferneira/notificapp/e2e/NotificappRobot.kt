@@ -4,9 +4,12 @@ import android.app.Instrumentation
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import dev.gaferneira.notificapp.R
+import java.util.regex.Pattern
 
 /** Drives Notificapp's real UI (via accessibility text resolved from string resources) for the E2E flows. */
 internal class NotificappRobot(
@@ -86,17 +89,23 @@ internal class NotificappRobot(
         device.waitForIdle()
     }
 
-    /** Insights tab, then the "Captured" tile: the Inbox. */
+    /**
+     * A stat of the Insights stats card. Each cell is one merged node whose accessibility description
+     * is "<full number>, <label>", so it is matched by that suffix (the label alone also names a tab).
+     */
+    private fun statCell(@StringRes label: Int): BySelector = By.descEndsWith(", ${ui.str(label)}")
+
+    /** Insights tab, then the "Captured" stat: the Inbox. */
     fun openInbox() {
         openTab(R.string.insights_title)
-        ui.click(ui.text(R.string.insights_tile_captured), "Captured tile")
+        ui.click(statCell(R.string.insights_tile_captured), "Captured stat")
         ui.require(ui.text(R.string.inbox_title), "Inbox screen")
     }
 
-    /** Insights tab, then the "Values extracted" tile: the Data tab. */
+    /** Insights tab, then the "Values" stat: the Data tab. */
     fun openDataBrowser() {
         openTab(R.string.insights_title)
-        ui.click(ui.text(R.string.insights_tile_values_extracted), "Values extracted tile")
+        ui.click(statCell(R.string.insights_tile_values_extracted), "Values stat")
         ui.require(ui.text(R.string.data_title), "Extracted data screen")
     }
 
@@ -188,8 +197,8 @@ internal class NotificappRobot(
     fun deleteTestRules(): Int {
         var deleted = 0
         openTab(R.string.rules_title)
-        ui.require(By.clazz("android.widget.EditText"), "rules list with its search field")
-        while (true) {
+        var anyRulesLeft = awaitRulesList("rules list")
+        while (anyRulesLeft) {
             val rule = ui.scrollToOrNull(By.textStartsWith(RULE_NAME_PREFIX)) ?: break
             val name = rule.text
             rule.click()
@@ -199,12 +208,77 @@ internal class NotificappRobot(
             ui.require(ui.text(R.string.rule_details_delete_title), "the delete confirmation")
             ui.bottomMost(ui.text(R.string.rule_details_delete), "Delete in the confirmation dialog").click()
             ui.waitGone(ui.text(R.string.rule_details_delete_title), "the delete confirmation")
-            ui.require(By.clazz("android.widget.EditText"), "rules list after deleting")
-            ui.waitGone(By.text(name), "deleted rule '$name' in the rules list")
+            anyRulesLeft = awaitRulesList("rules list after deleting")
+            if (anyRulesLeft) ui.waitGone(By.text(name), "deleted rule '$name' in the rules list")
             deleted++
         }
         return deleted
     }
+
+    /**
+     * Deletes, through the Inbox and each notification's detail menu, every notification that carries a QA marker
+     * (see [MARKER_PATTERN]) and was posted by the QA fixture app. The app deletes a notification together with its
+     * rule executions and extracted values, so this removes the history that deleting a rule leaves behind
+     * (Insights, Data browser). Other notifications are never touched: an entry whose detail screen is not the
+     * fixture's is left alone and ends the sweep. Returns how many were deleted.
+     */
+    fun deleteTestNotifications(): Int {
+        var deleted = 0
+        openInbox()
+        clearInboxFilters()
+        awaitInboxLoaded()
+        while (deleted < MAX_NOTIFICATION_DELETIONS) {
+            val entry = ui.scrollToOrNull(By.text(MARKER_PATTERN)) ?: break
+            entry.click()
+            ui.waitForAny(
+                "the notification detail screen",
+                ui.text(R.string.notification_detail_matched_rules_title),
+                ui.text(R.string.notification_detail_empty_title),
+            )
+            if (!ui.has(By.text(QaFixture.FIXTURE_LABEL))) {
+                device.pressBack()
+                ui.require(ui.text(R.string.inbox_title), "Inbox screen")
+                return deleted
+            }
+            deleteOpenNotification()
+            deleted++
+        }
+        return deleted
+    }
+
+    /** Inbox opened from Insights starts with a "since" filter; drop every active filter chip so older entries show. */
+    private fun clearInboxFilters() {
+        val removeChip = By.descStartsWith(ui.str(R.string.rules_filter_chip_remove_cd, ""))
+        repeat(MAX_FILTER_CHIPS) {
+            ui.find(removeChip, FILTER_CHIP_TIMEOUT_MS) ?: return
+            ui.retryOnStale { ui.find(removeChip, FILTER_CHIP_TIMEOUT_MS)?.click() }
+            device.waitForIdle()
+        }
+    }
+
+    /** Waits for the Inbox to leave its loading state: a notification row or one of the (unlocalised) empty states. */
+    private fun awaitInboxLoaded() {
+        device.wait(Until.hasObject(By.text(MARKER_PATTERN)), FILTER_CHIP_TIMEOUT_MS)
+    }
+
+    private fun deleteOpenNotification() {
+        ui.click(By.desc(ui.str(R.string.notification_detail_more_options_cd)), "notification detail menu")
+        ui.click(ui.text(R.string.notification_detail_menu_delete), "Delete in the notification menu")
+        ui.require(ui.text(R.string.notification_detail_delete_title), "the delete confirmation")
+        ui.click(ui.text(R.string.notification_detail_delete_confirm), "Delete in the confirmation dialog")
+        ui.waitGone(ui.text(R.string.notification_detail_delete_title), "the delete confirmation")
+        ui.require(ui.text(R.string.inbox_title), "Inbox screen after deleting")
+    }
+
+    /**
+     * Waits for the Rules tab to settle and returns whether any rule exists: the search field only shows once there
+     * is at least one rule, otherwise the first-run empty state is shown instead.
+     */
+    private fun awaitRulesList(description: String): Boolean = ui.waitForAny(
+        "$description (search field or empty state)",
+        By.clazz("android.widget.EditText"),
+        ui.text(R.string.rules_empty_title),
+    ) == 0
 
     companion object {
         private const val ONBOARDING_TIMEOUT_MS = 60_000L
@@ -213,6 +287,12 @@ internal class NotificappRobot(
         private val FAB_WIDTH_RANGE_PX = 250..600
         private const val FAB_MAX_HEIGHT_PX = 250
         const val RULE_NAME_PREFIX = "QA E2E"
+
+        /** Markers from [QaFixture.newMarker] ("QA-" plus six hex digits), also in the fixture's control variant. */
+        private val MARKER_PATTERN: Pattern = Pattern.compile(".*\\bQA-[0-9A-F]{6}\\b.*")
+        private const val MAX_NOTIFICATION_DELETIONS = 500
+        private const val MAX_FILTER_CHIPS = 5
+        private const val FILTER_CHIP_TIMEOUT_MS = 3_000L
         private const val FIXTURE_SEARCH = "Notificapp QA"
     }
 }
