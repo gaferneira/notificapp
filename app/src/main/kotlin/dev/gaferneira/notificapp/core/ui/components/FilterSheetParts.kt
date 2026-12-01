@@ -34,7 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Building blocks shared by the "Filter" bottom sheets (Rules, Inbox): a heading-semantics section
@@ -156,7 +156,7 @@ private val previewOptions = listOf(
 @Preview(showBackground = true)
 @Composable
 private fun FilterSheetPartsPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FilterSectionTitle("Status")
             SegmentedChoiceGroup(options = previewOptions, selected = "all", onSelect = {})
@@ -168,7 +168,7 @@ private fun FilterSheetPartsPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun FilterSheetPartsLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FilterSectionTitle("Status")
             SegmentedChoiceGroup(options = previewOptions, selected = "processed", onSelect = {})

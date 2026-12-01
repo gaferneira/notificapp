@@ -16,8 +16,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.ExportedWebhook
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 
 /**
  * Confirmation shown before exporting rules whose file includes [webhooks]: URLs travel as-is (they can
@@ -77,7 +77,7 @@ private val previewWebhooks = listOf(
 @Preview(showBackground = true)
 @Composable
 private fun ExportWebhooksDialogPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         ExportWebhooksDialog(webhooks = previewWebhooks, onConfirm = {}, onDismiss = {})
     }
 }
@@ -85,7 +85,7 @@ private fun ExportWebhooksDialogPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ExportWebhooksDialogPreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         ExportWebhooksDialog(webhooks = previewWebhooks, onConfirm = {}, onDismiss = {})
     }
 }

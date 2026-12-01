@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -37,7 +36,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +70,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.common.Failure
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleFile
 import dev.gaferneira.notificapp.core.ui.Resource
 import dev.gaferneira.notificapp.core.ui.components.CheckboxRow
@@ -82,7 +81,6 @@ import dev.gaferneira.notificapp.core.ui.navigation.MainBottomNav
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.getCategoryIcon
 import dev.gaferneira.notificapp.core.ui.utils.shareRuleFile
 import dev.gaferneira.notificapp.domain.model.Rule
@@ -323,15 +321,6 @@ internal fun RulesScreenContent(
                 selectedDestination = AppDestinations.RULES,
                 navigateTo = navigateTo,
             )
-        },
-        floatingActionButton = {
-            if (!uiState.isSelecting) {
-                ExtendedFloatingActionButton(
-                    onClick = { navigateTo(Routes.ruleTemplates(), null) },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.rules_new_rule)) },
-                )
-            }
         },
     ) { innerPadding ->
         RulesBody(
@@ -802,10 +791,10 @@ private fun RulesSearchBar(
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-            focusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
-            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
         ),
     )
 }
@@ -970,7 +959,7 @@ private fun StatusHeader(
 @Preview(showBackground = true)
 @Composable
 private fun RulesScreenPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         RulesScreenContent(
             uiState = RulesUiState(
                 rules = Resource.Success(
@@ -1017,7 +1006,7 @@ private fun RulesScreenPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RulesScreenPreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         RulesScreenContent(
             uiState = RulesUiState(
                 rules = Resource.Success(
@@ -1096,7 +1085,7 @@ private fun RulesScreenErrorPreview() {
 @Preview(showBackground = true, name = "Empty - no rules yet")
 @Composable
 private fun RulesScreenEmptyPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         RulesScreenContent(
             uiState = RulesUiState(rules = Resource.Success(persistentListOf())),
             onEvent = {},
@@ -1109,7 +1098,7 @@ private fun RulesScreenEmptyPreview() {
 @Preview(showBackground = true, name = "Empty - no results (dark)", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RulesScreenNoResultsPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         RulesScreenContent(
             uiState = RulesUiState(
                 rules = Resource.Success(persistentListOf()),

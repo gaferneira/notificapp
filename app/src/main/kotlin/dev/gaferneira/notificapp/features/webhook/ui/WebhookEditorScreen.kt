@@ -53,8 +53,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.WebhookTestResult
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.AuthTypeUi
 import dev.gaferneira.notificapp.features.webhook.contract.WebhookEditorContract.HttpMethodUi

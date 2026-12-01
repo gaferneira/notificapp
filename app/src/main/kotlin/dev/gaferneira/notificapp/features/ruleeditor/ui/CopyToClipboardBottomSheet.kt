@@ -20,8 +20,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mapping.ui
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -133,7 +133,7 @@ private fun CopyToClipboardSheetContent(
 @Preview(showBackground = true, name = "Copy to clipboard sheet - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun CopyToClipboardBottomSheetPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         ActionConfigSheet(
             title = stringResource(R.string.action_type_copy_to_clipboard_label),
             confirmLabel = confirmLabelFor(isEdit = false),

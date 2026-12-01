@@ -89,10 +89,9 @@
     <string name="home_checklist_apps_action">Elegir</string>
     <string name="home_checklist_rule_title">Crea tu primera regla</string>
     <string name="home_checklist_current_step">Paso actual</string>
-    <string name="home_starter_rules_subtitle">Empieza con una plantilla o arma la tuya desde cero.</string>
+    <string name="home_starter_rules_subtitle">Empieza con una de estas plantillas sugeridas.</string>
     <string name="home_create_rule_from_this">Crear regla a partir de esto</string>
     <string name="home_create_rule_from_scratch">Crear regla desde cero</string>
-    <string name="home_see_more_templates">Ver más plantillas</string>
 
     <!-- Home - Recurring Notifications -->
     <string name="home_recurring_title">Notificaciones recurrentes</string>
@@ -233,7 +232,6 @@
     <string name="rules_import_from_file">Importar desde archivo</string>
     <string name="rules_import_from_clipboard">Importar desde el portapapeles</string>
     <string name="rules_import_from_templates">Importar desde plantillas</string>
-    <string name="rules_new_rule">Nueva regla</string>
     <string name="rules_search_placeholder">Buscar reglas…</string>
     <string name="rules_search_clear">Borrar búsqueda</string>
     <string name="rules_empty_title">Aún no hay reglas</string>
@@ -1527,4 +1525,16 @@
     <string name="backup_error_newer_version">Esta copia fue creada con una versión más nueva de Notificapp. Actualiza la app para restaurarla.</string>
     <string name="backup_error_corrupt">El contenido de la copia está dañado y no se puede restaurar. No se cambió nada.</string>
     <string name="backup_error_generic">Algo salió mal. No se cambió nada.</string>
+    <!-- App shell: center create button and create-rule sheet -->
+    <string name="nav_create_rule">Crear regla</string>
+    <string name="create_rule_sheet_title">Crear una regla</string>
+    <string name="create_rule_option_scratch_title">Empezar desde cero</string>
+    <string name="create_rule_option_scratch_body">Elige tú las apps, las condiciones y las acciones</string>
+    <string name="create_rule_option_template_title">Usar una plantilla</string>
+    <string name="create_rule_option_template_body">Parte de una regla ya hecha y ajústala</string>
+    <string name="create_rule_option_notification_title">Desde una notificación</string>
+    <string name="create_rule_option_notification_body">Elige una notificación de tu bandeja y crea una regla a partir de ella</string>
+    <!-- %1$s is replaced by a miniature of the bottom bar's create (+) button -->
+    <string name="home_create_hint" formatted="false">O toca %1$s cuando quieras para crear una regla a tu manera</string>
+    <string name="home_create_hint_a11y">O toca el botón Crear regla de la barra inferior cuando quieras para crear una regla a tu manera</string>
 </resources>

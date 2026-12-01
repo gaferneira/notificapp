@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Reusable "filter by apps" block: a summary of the selected apps as removable chips (app icon +
@@ -87,7 +87,7 @@ private val previewApps = listOf(
 @Preview(showBackground = true)
 @Composable
 private fun AppFilterSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppFilterSection(selectedApps = previewApps, emptyText = "Any app", onRemoveApp = {}, onChooseApps = {})
     }
 }
@@ -95,7 +95,7 @@ private fun AppFilterSectionPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun AppFilterSectionEmptyDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         AppFilterSection(selectedApps = emptyList(), emptyText = "Any app", onRemoveApp = {}, onChooseApps = {})
     }
 }

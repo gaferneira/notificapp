@@ -1,4 +1,4 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.designsystem.component
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * A small icon + label pill used for non-interactive status readouts (e.g. "Enabled in system
@@ -57,7 +57,7 @@ fun StatusPill(
 @Preview(showBackground = true)
 @Composable
 private fun StatusPillPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         StatusPill(icon = Icons.Default.Settings, text = "Enabled")
     }
 }
@@ -65,7 +65,7 @@ private fun StatusPillPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun StatusPillPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         StatusPill(icon = Icons.Default.Settings, text = "Enabled")
     }
 }

@@ -15,7 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Only the inner 72dp of an adaptive icon's 108dp layers is visible inside the launcher mask, so
@@ -58,7 +58,7 @@ fun AppLogo(
 @Preview(showBackground = true)
 @Composable
 private fun AppLogoPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppLogo(size = 64.dp)
     }
 }
@@ -66,7 +66,7 @@ private fun AppLogoPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun AppLogoPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppLogo(size = 64.dp)
     }
 }

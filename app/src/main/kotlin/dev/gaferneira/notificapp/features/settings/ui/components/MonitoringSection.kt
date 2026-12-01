@@ -29,7 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.settings.contract.SettingsContract.UiEvent
 import dev.gaferneira.notificapp.features.settings.contract.SettingsContract.UiState
 
@@ -142,7 +142,7 @@ private fun NotificationAccessStatus(
 @Preview(showBackground = true)
 @Composable
 private fun MonitoringSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         MonitoringSection(
             uiState = UiState(isNotificationListenerActive = false, isIgnoringBatteryOptimizations = false, isLoading = false),
             onEvent = {},
@@ -155,7 +155,7 @@ private fun MonitoringSectionPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun MonitoringSectionPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         MonitoringSection(
             uiState = UiState(isNotificationListenerActive = true, monitoringPaused = true, isLoading = false),
             onEvent = {},

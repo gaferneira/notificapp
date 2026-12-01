@@ -153,8 +153,10 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
     // reintroducing the ad-hoc `.copy(alpha = ...)` tonal-color hack. This check matches only
     // the alpha-copy pattern; hardcoded shapes/dimensions remain a convention enforced by review.
     val adHocAlphaRegex = Regex("""\.copy\(\s*alpha\s*=""")
-    val componentsDir = File(srcDir, "dev/gaferneira/notificapp/core/ui/components")
-    if (componentsDir.exists()) {
+    val componentDirs = listOf("core/ui/components", "core/designsystem/component")
+        .map { File(srcDir, "dev/gaferneira/notificapp/$it") }
+        .filter { it.exists() }
+    componentDirs.forEach { componentsDir ->
         ktFiles(componentsDir).forEach { f ->
             f.readLines().forEachIndexed { idx, line ->
                 if (adHocAlphaRegex.containsMatchIn(line)) {
@@ -230,6 +232,38 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
         }
     }
 
+    // Rule 12: design-system-isolation — core/designsystem holds tokens and domain-agnostic
+    // components (ADR 017). It sits below everything else in the UI stack, so it must not import
+    // domain models, features, app-aware UI (core/ui), data or extraction code.
+    val designSystemImportRegex =
+        Regex("""^import dev\.gaferneira\.notificapp\.(domain|features|core\.ui|core\.data|core\.extraction)\.""")
+    val designSystemDir = File(srcDir, "dev/gaferneira/notificapp/core/designsystem")
+    if (designSystemDir.exists()) {
+        ktFiles(designSystemDir).forEach { f ->
+            f.readLines().forEachIndexed { idx, line ->
+                if (designSystemImportRegex.containsMatchIn(line)) {
+                    violations += ArchViolation("design-system-isolation", relPath(f), idx + 1)
+                }
+            }
+        }
+    }
+
+    // Rule 13: hardcoded-visuals — screens migrated to the design system (ADR 017) take colors,
+    // spacing, radii and sizes from NotificappTheme tokens only. Raw `Color(0x...)` literals and
+    // numeric `.dp`/`.sp` literals are forbidden in their ui/ packages; `*Previews.kt` files are
+    // exempt. Extend `migratedScreenDirs` as each screen migrates.
+    val hardcodedVisualRegex = Regex("""Color\(0x|\b\d+(\.\d+)?\.(dp|sp)\b""")
+    val migratedScreenDirs = listOf("features/home/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
+    migratedScreenDirs.filter { it.exists() }.forEach { dir ->
+        ktFiles(dir).filter { !it.name.endsWith("Previews.kt") }.forEach { f ->
+            f.readLines().forEachIndexed { idx, line ->
+                if (hardcodedVisualRegex.containsMatchIn(line)) {
+                    violations += ArchViolation("hardcoded-visuals", relPath(f), idx + 1)
+                }
+            }
+        }
+    }
+
     return violations.distinct().sortedBy { it.toString() }
 }
 
@@ -239,7 +273,7 @@ val architectureCheck =
         description = "Fails on NEW violations of Notificapp architecture rules not covered by Detekt " +
             "(data-layer visibility, dispatcher injection, MVI effect collection, platform statics in " +
             "ViewModels/domain, domain/features dependency direction, unmapped repository exceptions, " +
-            "contract purity, design-system styling, hardcoded rule-editor/settings/app-selection/onboarding/notification-detail UI strings, core -> features imports, OnConflictStrategy.REPLACE in DAOs). Pre-existing violations are grandfathered in " +
+            "contract purity, design-system styling, hardcoded rule-editor/settings/app-selection/onboarding/notification-detail UI strings, core -> features imports, OnConflictStrategy.REPLACE in DAOs, design-system isolation, hardcoded visuals in migrated screens). Pre-existing violations are grandfathered in " +
             "config/architecture/baseline.txt."
 
         val srcDir = file("src/main/kotlin")

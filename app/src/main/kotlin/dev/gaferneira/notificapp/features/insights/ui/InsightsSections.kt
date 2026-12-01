@@ -52,13 +52,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
+import dev.gaferneira.notificapp.core.designsystem.component.StatTile
+import dev.gaferneira.notificapp.core.designsystem.component.StatTileTone
+import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
 import dev.gaferneira.notificapp.core.ui.components.AppIcon
 import dev.gaferneira.notificapp.core.ui.components.BarChart
-import dev.gaferneira.notificapp.core.ui.components.SectionHeader
-import dev.gaferneira.notificapp.core.ui.components.StatTile
-import dev.gaferneira.notificapp.core.ui.components.StatTileTone
-import dev.gaferneira.notificapp.core.ui.components.StatusPill
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.core.ui.text.currentLocale
 import dev.gaferneira.notificapp.core.ui.text.formatCount
@@ -268,7 +268,7 @@ internal fun ActivitySection(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(title = stringResource(R.string.insights_section_activity), subtitle = stringResource(texts.subtitle))
         MetricChips(selected = metric, onSelect = onMetricChange)
-        TonalCard {
+        NotificappCard {
             Text(
                 text = summaryLine,
                 style = MaterialTheme.typography.bodyMedium,
@@ -314,7 +314,7 @@ internal fun FieldTotalsSection(totals: ImmutableList<FieldTotal>, onClick: (Str
     val formats = remember(locale) { FieldSumFormats(locale) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(title = stringResource(R.string.insights_section_totals))
-        TonalCard {
+        NotificappCard {
             totals.forEachIndexed { index, total ->
                 if (index > 0) HorizontalDivider()
                 InsightsRow(
@@ -339,7 +339,7 @@ internal fun RulesSection(
     if (topRules.isEmpty() && quietRules.isEmpty()) return
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(title = stringResource(R.string.insights_section_rules))
-        TonalCard {
+        NotificappCard {
             topRules.forEachIndexed { index, rule ->
                 if (index > 0) HorizontalDivider()
                 InsightsRow(
@@ -377,7 +377,7 @@ internal fun ActionsSection(
     if (outcomes.isEmpty()) return
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(title = stringResource(R.string.insights_section_actions))
-        TonalCard {
+        NotificappCard {
             outcomes.entries.forEachIndexed { index, (type, counts) ->
                 if (index > 0) HorizontalDivider()
                 val typeUi = type.ui()
@@ -417,7 +417,7 @@ internal fun WebhooksSection(webhooks: ImmutableList<WebhookHealth>, onClick: ()
     if (webhooks.isEmpty()) return
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(title = stringResource(R.string.insights_section_webhooks))
-        TonalCard(modifier = Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        NotificappCard(modifier = Modifier.clickable(role = Role.Button, onClick = onClick)) {
             webhooks.forEachIndexed { index, webhook ->
                 if (index > 0) HorizontalDivider()
                 WebhookRow(webhook)
@@ -482,7 +482,7 @@ internal fun TopAppsSection(apps: ImmutableList<AppActivity>, onAppClick: (Strin
     val countFormat = rememberIntegerFormat()
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(title = stringResource(R.string.insights_section_top_apps))
-        TonalCard {
+        NotificappCard {
             apps.forEachIndexed { index, app ->
                 if (index > 0) HorizontalDivider()
                 InsightsRow(

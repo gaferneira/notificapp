@@ -8,9 +8,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.DismissibleChip
 import dev.gaferneira.notificapp.core.ui.components.DismissibleChipsRow
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilter
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilterChip
@@ -65,7 +65,7 @@ private val previewNames = mapOf("com.ica" to "ICA", "com.klarna" to "Klarna")
 @Preview(showBackground = true)
 @Composable
 private fun InboxActiveFilterChipsPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         InboxActiveFilterChips(filter = previewFilter, appNames = previewNames, onRemove = {})
     }
 }
@@ -73,7 +73,7 @@ private fun InboxActiveFilterChipsPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun InboxActiveFilterChipsDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         InboxActiveFilterChips(filter = previewFilter, appNames = previewNames, onRemove = {})
     }
 }

@@ -48,9 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.DataTopValue
 import dev.gaferneira.notificapp.domain.model.DataTotal
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -85,7 +85,7 @@ fun DataSummaryCard(
     modifier: Modifier = Modifier,
 ) {
     val hero = remember(totals, topValues, metrics) { summaryHero(totals, topValues, metrics) }
-    TonalCard(modifier = modifier.padding(bottom = 8.dp)) {
+    NotificappCard(modifier = modifier.padding(bottom = 8.dp)) {
         Column {
             if (hero == null) {
                 EmptySummaryHeader(onCustomize = onCustomize)
@@ -334,7 +334,7 @@ private val previewMetrics = DataSummarySettings.DEFAULT_METRICS + setOf(DataSum
 @Preview(showBackground = true)
 @Composable
 private fun DataSummaryCardCollapsedPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         DataSummaryCard(
             totals = previewTotals,
             topValues = previewTopValues,
@@ -349,7 +349,7 @@ private fun DataSummaryCardCollapsedPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DataSummaryCardExpandedDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         DataSummaryCard(
             totals = previewTotals,
             topValues = previewTopValues,
@@ -364,7 +364,7 @@ private fun DataSummaryCardExpandedDarkPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun DataSummaryCardExpandedLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         DataSummaryCard(
             totals = previewTotals,
             topValues = previewTopValues,
@@ -379,7 +379,7 @@ private fun DataSummaryCardExpandedLargeFontDarkPreview() {
 @Preview(showBackground = true)
 @Composable
 private fun DataSummaryCardEmptyPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         DataSummaryCard(
             totals = emptyList(),
             topValues = emptyList(),

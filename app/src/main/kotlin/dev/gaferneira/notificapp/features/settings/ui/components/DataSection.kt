@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.StorageStats
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.features.settings.contract.SettingsContract.UiEvent
@@ -247,7 +247,7 @@ private val previewStats = StorageStats(
 @Preview(showBackground = true)
 @Composable
 private fun DataSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         DataSection(
             uiState = UiState(storageStats = previewStats, isLoading = false),
             onEvent = {},
@@ -259,7 +259,7 @@ private fun DataSectionPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DataSectionPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         DataSection(uiState = UiState(isLoading = false), onEvent = {}, modifier = Modifier.padding(16.dp))
     }
 }

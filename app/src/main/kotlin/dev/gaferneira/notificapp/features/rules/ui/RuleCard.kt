@@ -38,8 +38,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.DryRunBadge
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.Rule
 import kotlinx.collections.immutable.persistentListOf
@@ -89,7 +89,7 @@ internal fun RuleCard(
             containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                MaterialTheme.colorScheme.surfaceContainer
             },
         ),
         border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
@@ -276,19 +276,19 @@ private fun RuleCardPreviewContent() {
 @Preview(showBackground = true, widthDp = 360)
 @Composable
 private fun RuleCardPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) { RuleCardPreviewContent() }
+    NotificappTheme(darkTheme = false) { RuleCardPreviewContent() }
 }
 
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RuleCardPreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) { RuleCardPreviewContent() }
+    NotificappTheme(darkTheme = true) { RuleCardPreviewContent() }
 }
 
 @Preview(showBackground = true, widthDp = 360, fontScale = 2f)
 @Composable
 private fun RuleCardPreviewLargeFont() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) { RuleCardPreviewContent() }
+    NotificappTheme(darkTheme = false) { RuleCardPreviewContent() }
 }
 
 // endregion

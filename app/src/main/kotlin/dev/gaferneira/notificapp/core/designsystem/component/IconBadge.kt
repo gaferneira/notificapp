@@ -1,4 +1,4 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.designsystem.component
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
@@ -20,8 +20,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * A circular tonal container around an icon, replacing the repeated
@@ -52,7 +52,7 @@ fun IconBadge(
 @Preview(showBackground = true)
 @Composable
 private fun IconBadgePreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         IconBadge(icon = Icons.Default.Notifications)
     }
 }
@@ -60,7 +60,7 @@ private fun IconBadgePreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun IconBadgePreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         IconBadge(icon = Icons.Default.Notifications)
     }
 }

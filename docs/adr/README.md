@@ -22,6 +22,7 @@ This folder contains the Architecture Decision Records (ADRs) for Notificapp. An
 | [014](014-internationalization-strategy.md) | Internationalization Strategy: String Resources + In-App Locale Switch | String resources, `AppCompatDelegate` locale switch, English plus Spanish |
 | [015](015-database-evolution-policy.md) | Database Evolution Policy | Version 1 baseline, additive changes after release, no REPLACE, tolerant decoding |
 | [016](016-user-regex-engine-re2.md) | User-Written Regex Runs on RE2/J | User patterns run on RE2/J so they cannot hang the listener |
+| [017](017-design-system-package.md) | Design System Package and Icon-Derived Brand Theme | `core/designsystem` holds tokens and domain-free components; palette from the app icon, no dynamic color |
 
 ## Statuses
 

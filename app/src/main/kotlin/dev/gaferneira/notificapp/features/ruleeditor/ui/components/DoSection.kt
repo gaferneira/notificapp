@@ -38,9 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.BetaBadge
 import dev.gaferneira.notificapp.core.ui.mapping.ui
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.SnoozeMode
@@ -248,7 +248,7 @@ private fun ActionCardControls(
 @Preview(showBackground = true, name = "DoSection Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DoSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         DoSection(
             actions = persistentListOf(
                 RuleAction(

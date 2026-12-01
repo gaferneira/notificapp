@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
 import dev.gaferneira.notificapp.domain.model.preferences.ThemePreference
 import dev.gaferneira.notificapp.features.settings.contract.SettingsContract.UiEvent
@@ -99,7 +99,7 @@ private fun ThemePreference.label(): String = stringResource(
 @Preview(showBackground = true)
 @Composable
 private fun AppearanceSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppearanceSection(uiState = UiState(isLoading = false), onEvent = {}, modifier = Modifier.padding(16.dp))
     }
 }
@@ -107,7 +107,7 @@ private fun AppearanceSectionPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun AppearanceSectionPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppearanceSection(
             uiState = UiState(themePreference = ThemePreference.DARK, isLoading = false),
             onEvent = {},

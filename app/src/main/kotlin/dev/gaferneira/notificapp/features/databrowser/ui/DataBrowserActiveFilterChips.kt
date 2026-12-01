@@ -8,9 +8,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.DismissibleChip
 import dev.gaferneira.notificapp.core.ui.components.DismissibleChipsRow
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.features.databrowser.contract.DataFilterChip
@@ -107,7 +107,7 @@ private val previewApps = listOf(FilterOption("com.ica", "ICA"))
 @Preview(showBackground = true)
 @Composable
 private fun DataBrowserActiveFilterChipsPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         DataBrowserActiveFilterChips(previewFilter, previewRules, previewApps, onRemove = {})
     }
 }
@@ -115,7 +115,7 @@ private fun DataBrowserActiveFilterChipsPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun DataBrowserActiveFilterChipsDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         DataBrowserActiveFilterChips(previewFilter, previewRules, previewApps, onRemove = {})
     }
 }

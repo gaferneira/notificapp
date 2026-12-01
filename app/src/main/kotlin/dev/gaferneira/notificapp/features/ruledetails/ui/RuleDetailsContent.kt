@@ -33,11 +33,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
 import dev.gaferneira.notificapp.core.ui.components.DryRunBadge
 import dev.gaferneira.notificapp.core.ui.components.ExpandableHeader
 import dev.gaferneira.notificapp.core.ui.components.RuleSummaryText
-import dev.gaferneira.notificapp.core.ui.components.StatusPill
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.core.ui.text.displayText
 import dev.gaferneira.notificapp.core.ui.utils.getCategoryIcon
@@ -93,7 +93,7 @@ private fun RuleHeaderCard(
     rule: Rule,
     onToggleActive: () -> Unit,
 ) {
-    TonalCard {
+    NotificappCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = rule.name,
@@ -154,7 +154,7 @@ internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun RuleSummaryCard(rule: Rule) {
     val summary = remember(rule) { rule.toSummary(includeDisabledActions = true) }
-    TonalCard {
+    NotificappCard {
         SectionTitle(stringResource(R.string.rule_details_section_summary))
         RuleSummaryText(summary = summary)
         RuleScopeChips(scope = summary.scope, modifier = Modifier.padding(top = 12.dp))
@@ -170,7 +170,7 @@ private fun CollapsibleDetailSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable(title, defaultCollapsed) { mutableStateOf(!defaultCollapsed) }
-    TonalCard {
+    NotificappCard {
         ExpandableHeader(
             title = title,
             summary = count,
@@ -311,7 +311,7 @@ private fun RuleMetadataCard(rule: Rule) {
     // Follow the app's locale (in-app language picker), not just the JVM default.
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale) }
-    TonalCard {
+    NotificappCard {
         SectionTitle(stringResource(R.string.rule_details_section_info))
         MetadataRow(
             label = stringResource(R.string.rule_details_created),

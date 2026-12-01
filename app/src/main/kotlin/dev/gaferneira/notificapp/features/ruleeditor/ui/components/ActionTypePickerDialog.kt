@@ -33,11 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.BetaBadge
 import dev.gaferneira.notificapp.core.ui.mapping.ActionTypeUi
 import dev.gaferneira.notificapp.core.ui.mapping.availableActionTypes
 import dev.gaferneira.notificapp.core.ui.mapping.ui
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.isBeta
 
@@ -133,7 +133,7 @@ private fun ActionTypeRow(
 @Preview(showBackground = true, name = "ActionTypePickerDialog Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ActionTypePickerDialogPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         // Preview the row list directly (AlertDialog can't render standalone in previews cleanly)
         Column(
             modifier = Modifier
@@ -151,7 +151,7 @@ private fun ActionTypePickerDialogPreview() {
 @Preview(showBackground = true, name = "ActionTypePickerDialog Font 2x", fontScale = 2f, heightDp = 480)
 @Composable
 private fun ActionTypePickerDialogLargeFontPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         Column(
             modifier = Modifier
                 .background(MaterialTheme.colorScheme.surface)

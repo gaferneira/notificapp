@@ -36,7 +36,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.DataRecord
 import dev.gaferneira.notificapp.domain.model.DataRecordField
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -195,11 +195,11 @@ private fun PreviewTable() {
 @Preview(showBackground = true, heightDp = 320)
 @Composable
 private fun DataRecordTablePreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) { PreviewTable() }
+    NotificappTheme(darkTheme = false) { PreviewTable() }
 }
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 1.5f, heightDp = 320)
 @Composable
 private fun DataRecordTablePreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) { PreviewTable() }
+    NotificappTheme(darkTheme = true) { PreviewTable() }
 }

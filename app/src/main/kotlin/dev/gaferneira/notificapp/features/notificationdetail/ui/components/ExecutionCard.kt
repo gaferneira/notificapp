@@ -28,9 +28,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
 import dev.gaferneira.notificapp.core.ui.components.DryRunBadge
-import dev.gaferneira.notificapp.core.ui.components.StatusPill
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.ExecutionWithDetails
@@ -54,7 +54,7 @@ internal fun ExecutionCard(
     } else {
         stringResource(R.string.notification_detail_open_rule_label, details.ruleName)
     }
-    TonalCard(
+    NotificappCard(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
             .then(

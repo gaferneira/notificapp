@@ -5,7 +5,7 @@ package dev.gaferneira.notificapp.features.ruledetails.ui
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ConditionCombinator
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
@@ -52,7 +52,7 @@ private fun longRule() = shortRule().copy(
 
 @Composable
 private fun PreviewHost(rule: Rule, stats: RuleStats? = null) {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleDetailsScreenContent(uiState = content(rule, stats), onEvent = {})
     }
 }

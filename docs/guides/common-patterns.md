@@ -42,7 +42,7 @@ Step-by-step checklists for recurring implementation tasks. Referenced from `CLA
 
 Shared, reusable visual primitives (cards, badges, pills, indicators — anything used by 2+ screens) belong in `core/ui/components/`, styled with the Compose Styles API (`docs/adr/`… see `OnboardingScreen.kt`'s `HighlightCard`/`PermissionToggleCard` for the reference example). Screen-specific one-offs stay inline in the screen file.
 
-1. Add a `Style` default in `core/ui/theme/ComponentStyles.kt` (`NotificappStyles`), built from `NotificappTokens` (colors/spacing/shapes) — never a literal `Color(...).copy(alpha = ...)` or a raw `RoundedCornerShape(N.dp)`.
+1. Add a `Style` default in `core/designsystem/theme/Styles.kt` (`NotificappStyles`), built from `NotificappTokens` (colors/spacing/shapes) — never a literal `Color(...).copy(alpha = ...)` or a raw `RoundedCornerShape(N.dp)`.
 2. Create the composable in `core/ui/components/`, taking `style: Style = Style` and applying it via `Modifier.styleable(styleState, NotificappStyles.xStyle then style)` (or the component's built-in `style` param if one exists).
 3. Only fall back to a plain `Modifier`/`Surface` color/shape param for actual Material components (`Button`, `Card`, `TextField`) — Material doesn't support `Style` yet, so leave those as-is.
 4. `./gradlew architectureCheck` enforces this: a `.copy(alpha = ...)` inside `core/ui/components/*` fails the build (rule `design-system-styling`, `config/architecture/baseline.txt`).

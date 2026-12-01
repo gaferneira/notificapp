@@ -47,10 +47,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import dagger.hilt.android.AndroidEntryPoint
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmRequest
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmService
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmStateHolder
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.toBrush
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundPreset
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundType

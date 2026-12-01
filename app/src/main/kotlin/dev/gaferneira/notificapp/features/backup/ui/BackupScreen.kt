@@ -50,10 +50,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.backup.BackupFile
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.UiText
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.BackupHistoryEstimate
 import dev.gaferneira.notificapp.domain.model.BackupManifest
 import dev.gaferneira.notificapp.domain.model.BackupSection
@@ -152,7 +152,7 @@ private fun CreateSection(
     modifier: Modifier = Modifier,
 ) {
     val creating = uiState.operation == Operation.CREATING
-    TonalCard(modifier = modifier.fillMaxWidth()) {
+    NotificappCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -204,7 +204,7 @@ private fun RestoreSection(
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TonalCard(modifier = modifier.fillMaxWidth()) {
+    NotificappCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -438,7 +438,7 @@ private val PreviewManifest = BackupManifest(
 @Preview(showBackground = true)
 @Composable
 private fun BackupScreenCreatePreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         BackupScreenContent(
             uiState = UiState(
                 includeHistory = true,
@@ -454,7 +454,7 @@ private fun BackupScreenCreatePreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun BackupScreenCreatePreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         BackupScreenContent(
             uiState = UiState(historyEstimate = BackupHistoryEstimate(0, 0, 0, 0), operation = Operation.CREATING, progress = 0.4f),
             onEvent = {},
@@ -465,7 +465,7 @@ private fun BackupScreenCreatePreviewDark() {
 @Preview(showBackground = true)
 @Composable
 private fun BackupScreenRestorePreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         BackupScreenContent(
             uiState = UiState(restoreFileUri = "content://x", preview = PreviewManifest, restoreHistory = true),
             onEvent = {},
@@ -476,7 +476,7 @@ private fun BackupScreenRestorePreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun BackupScreenRestorePreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         BackupScreenContent(
             uiState = UiState(
                 restoreFileUri = "content://x",

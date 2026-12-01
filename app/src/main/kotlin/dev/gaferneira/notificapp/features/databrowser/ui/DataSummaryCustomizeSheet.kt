@@ -25,9 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.CheckboxRow
 import dev.gaferneira.notificapp.core.ui.components.FilterSectionTitle
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
@@ -140,7 +140,7 @@ private val previewFieldOptions = listOf(
 @Preview(showBackground = true)
 @Composable
 private fun DataSummaryCustomizeContentPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         DataSummaryCustomizeContent(
             metrics = DataSummarySettings.DEFAULT_METRICS,
             fieldOptions = previewFieldOptions,
@@ -154,7 +154,7 @@ private fun DataSummaryCustomizeContentPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun DataSummaryCustomizeContentLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         DataSummaryCustomizeContent(
             metrics = setOf(DataSummaryMetric.SUM),
             fieldOptions = emptyList(),

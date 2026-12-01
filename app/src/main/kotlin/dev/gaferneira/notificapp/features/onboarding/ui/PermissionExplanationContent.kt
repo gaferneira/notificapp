@@ -40,12 +40,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.IconBadge
-import dev.gaferneira.notificapp.core.ui.components.StatusPill
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.LocalAppTokens
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
+import dev.gaferneira.notificapp.core.designsystem.theme.LocalNotificappTokens
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract.UiEvent
 
@@ -93,7 +93,7 @@ internal fun PermissionExplanationContent(
                 Text(
                     text = stringResource(R.string.onboarding_permission_data_disclosure),
                     style = MaterialTheme.typography.bodySmall,
-                    color = LocalAppTokens.current.mutedOnBackground,
+                    color = LocalNotificappTokens.current.mutedOnBackground,
                 )
             }
 
@@ -240,7 +240,7 @@ private fun PermissionDetails() {
  */
 @Composable
 private fun PermissionToggleCard() {
-    TonalCard {
+    NotificappCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,7 +327,7 @@ private fun PermissionDetailItem(
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
-                color = LocalAppTokens.current.mutedOnBackground,
+                color = LocalNotificappTokens.current.mutedOnBackground,
                 lineHeight = MaterialTheme.typography.bodyMedium.fontSize * 1.4,
             )
         }
@@ -337,7 +337,7 @@ private fun PermissionDetailItem(
 @Preview(showBackground = true, device = "id:pixel_5")
 @Composable
 private fun PermissionExplanationContentPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         PermissionExplanationContent(showPermissionDeniedHint = false, onEvent = {})
     }
 }
@@ -345,7 +345,7 @@ private fun PermissionExplanationContentPreview() {
 @Preview(showBackground = true, device = "id:pixel_5", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun PermissionExplanationContentPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         PermissionExplanationContent(showPermissionDeniedHint = false, onEvent = {})
     }
 }
@@ -353,7 +353,7 @@ private fun PermissionExplanationContentPreviewDark() {
 @Preview(showBackground = true, device = "id:pixel_5")
 @Composable
 private fun PermissionExplanationContentDeniedHintPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         PermissionExplanationContent(showPermissionDeniedHint = true, onEvent = {})
     }
 }
@@ -361,7 +361,7 @@ private fun PermissionExplanationContentDeniedHintPreview() {
 @Preview(showBackground = true, device = "id:pixel_5", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun PermissionExplanationContentDeniedHintPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         PermissionExplanationContent(showPermissionDeniedHint = true, onEvent = {})
     }
 }

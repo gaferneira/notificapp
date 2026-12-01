@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Searchable multi-select app list shown as a modal bottom sheet (open it from
@@ -238,7 +238,7 @@ private val previewGroups = listOf(
 @Preview(showBackground = true)
 @Composable
 private fun AppPickerPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppPickerContent(
             groups = previewGroups,
             selectedPackages = setOf("com.example.bank"),
@@ -253,7 +253,7 @@ private fun AppPickerPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun AppPickerLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         AppPickerContent(
             groups = previewGroups,
             selectedPackages = setOf("com.example.chat"),
@@ -268,7 +268,7 @@ private fun AppPickerLargeFontDarkPreview() {
 @Preview(showBackground = true, name = "Many apps")
 @Composable
 private fun AppPickerManyAppsPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppPickerContent(
             groups = listOf(
                 AppPickerGroup(
@@ -288,7 +288,7 @@ private fun AppPickerManyAppsPreview() {
 @Preview(showBackground = true, name = "No results")
 @Composable
 private fun AppPickerEmptyPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AppPickerContent(
             groups = emptyList(),
             selectedPackages = emptySet(),

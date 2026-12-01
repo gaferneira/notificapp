@@ -19,9 +19,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.StatTile
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.StatTile
+import dev.gaferneira.notificapp.core.designsystem.component.StatTileVariant
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import java.text.DateFormat
 import java.util.Date
@@ -37,7 +38,7 @@ internal fun RuleStatsCard(
     isDryRun: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    TonalCard(modifier = modifier) {
+    NotificappCard(modifier = modifier) {
         SectionTitle(stringResource(R.string.rule_details_section_stats))
         if (stats.totalMatches == 0) {
             Text(
@@ -56,19 +57,19 @@ private fun StatsContent(stats: RuleStats, isDryRun: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
-                inset = true,
+                variant = StatTileVariant.Inset,
                 label = stringResource(R.string.rule_details_stats_last_7_days),
                 value = stats.matchesLast7Days.toString(),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                inset = true,
+                variant = StatTileVariant.Inset,
                 label = stringResource(R.string.rule_details_stats_last_30_days),
                 value = stats.matchesLast30Days.toString(),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                inset = true,
+                variant = StatTileVariant.Inset,
                 label = stringResource(R.string.rule_details_stats_total),
                 value = stats.totalMatches.toString(),
                 modifier = Modifier.weight(1f),
@@ -129,7 +130,7 @@ private val previewStats = RuleStats(
 @Preview(showBackground = true)
 @Composable
 private fun RuleStatsCardPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleStatsCard(stats = previewStats, isDryRun = false, modifier = Modifier.padding(16.dp))
     }
 }
@@ -137,7 +138,7 @@ private fun RuleStatsCardPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RuleStatsCardPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleStatsCard(stats = previewStats, isDryRun = false, modifier = Modifier.padding(16.dp))
     }
 }
@@ -145,7 +146,7 @@ private fun RuleStatsCardPreviewDark() {
 @Preview(showBackground = true)
 @Composable
 private fun RuleStatsCardDryRunPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleStatsCard(stats = previewStats, isDryRun = true, modifier = Modifier.padding(16.dp))
     }
 }
@@ -153,7 +154,7 @@ private fun RuleStatsCardDryRunPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RuleStatsCardDryRunPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleStatsCard(stats = previewStats, isDryRun = true, modifier = Modifier.padding(16.dp))
     }
 }
@@ -161,7 +162,7 @@ private fun RuleStatsCardDryRunPreviewDark() {
 @Preview(showBackground = true)
 @Composable
 private fun RuleStatsCardEmptyPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleStatsCard(stats = RuleStats(), isDryRun = false, modifier = Modifier.padding(16.dp))
     }
 }
@@ -169,7 +170,7 @@ private fun RuleStatsCardEmptyPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RuleStatsCardEmptyPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleStatsCard(stats = RuleStats(), isDryRun = false, modifier = Modifier.padding(16.dp))
     }
 }

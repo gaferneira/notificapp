@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * A 48dp-minimum checkbox row. The whole row toggles (one accessibility node with `Role.Checkbox`), so
@@ -61,11 +61,11 @@ private fun CheckboxRowSamples() {
 @Preview(showBackground = true)
 @Composable
 private fun CheckboxRowPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) { CheckboxRowSamples() }
+    NotificappTheme(darkTheme = false) { CheckboxRowSamples() }
 }
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun CheckboxRowLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) { CheckboxRowSamples() }
+    NotificappTheme(darkTheme = true) { CheckboxRowSamples() }
 }

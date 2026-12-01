@@ -1,48 +1,23 @@
 package dev.gaferneira.notificapp.features.home.ui
 
-import android.content.res.Configuration
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.style.Style
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.BatteryAlert
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,63 +25,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
+import dev.gaferneira.notificapp.core.designsystem.component.StatTileVariant
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplateInfo
-import dev.gaferneira.notificapp.core.rulesharing.RuleTemplates
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
 import dev.gaferneira.notificapp.core.ui.components.AppLogo
-import dev.gaferneira.notificapp.core.ui.components.IconBadge
-import dev.gaferneira.notificapp.core.ui.components.RuleTemplateCard
-import dev.gaferneira.notificapp.core.ui.components.SectionHeader
-import dev.gaferneira.notificapp.core.ui.components.StatTile
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.navigation.AppDestinations
 import dev.gaferneira.notificapp.core.ui.navigation.MainBottomNav
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
-import dev.gaferneira.notificapp.core.ui.text.formatCount
-import dev.gaferneira.notificapp.core.ui.text.rememberIntegerFormat
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.OnResumeEffect
-import dev.gaferneira.notificapp.domain.model.RuleCoverage
 import dev.gaferneira.notificapp.features.home.contract.HomeEffect
 import dev.gaferneira.notificapp.features.home.contract.HomeEvent
 import dev.gaferneira.notificapp.features.home.contract.HomeSection
 import dev.gaferneira.notificapp.features.home.contract.HomeUiState
-import dev.gaferneira.notificapp.features.home.contract.MonitoringStatus
-import dev.gaferneira.notificapp.features.home.contract.RecentActivityUi
-import dev.gaferneira.notificapp.features.home.contract.RecurringSuggestionUi
 import dev.gaferneira.notificapp.features.home.contract.WeekStats
 import dev.gaferneira.notificapp.features.home.viewmodel.HomeViewModel
 import dev.gaferneira.notificapp.util.isIgnoringBatteryOptimizations
 import dev.gaferneira.notificapp.util.openBatteryOptimizationSettings
 import dev.gaferneira.notificapp.util.openNotificationListenerSettings
-import dev.gaferneira.notificapp.util.timeAgo
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
-import java.util.Date
 
 @Composable
 fun HomeScreen(
@@ -145,17 +91,24 @@ fun HomeScreen(
         onEvent = viewModel::onEvent,
         navigateTo = navigateTo,
         snackbarHostState = snackbarHostState,
-        onBrowseTemplates = { navigateTo(Routes.ruleTemplates(), null) },
         onEnableAccess = { openNotificationListenerSettings(context) },
         isBatteryOptimized = isBatteryOptimized,
         onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
         onCreateFromTemplate = { template ->
             navigateTo(Routes.ruleEditor(templateAssetFileName = template.assetFileName), null)
         },
-        // Navigation comes back through HomeEffect.NavigateToRuleEditor; navigating here too would stack two editors.
-        onCreateFromScratch = { viewModel.onEvent(HomeEvent.OnCreateRuleFromScratch) },
     )
 }
+
+/** Which top-level body Home shows; content never renders before the first emission. */
+private enum class HomePhase { Loading, Error, Content }
+
+private val HomeUiState.phase: HomePhase
+    get() = when {
+        isLoading -> HomePhase.Loading
+        hasError -> HomePhase.Error
+        else -> HomePhase.Content
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,932 +116,186 @@ internal fun HomeScreenContent(
     uiState: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
     navigateTo: (Screen, NavOptions?) -> Unit,
-    onBrowseTemplates: () -> Unit,
     onCreateFromTemplate: (RuleTemplateInfo) -> Unit = {},
-    onCreateFromScratch: () -> Unit = {},
     onEnableAccess: () -> Unit = {},
     isBatteryOptimized: Boolean = false,
     onOpenBatterySettings: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    val tokens = NotificappTheme.tokens
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = { HomeTopBar() },
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = tokens.colors.canvas,
+        topBar = { HomeTopBar(scrollBehavior) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = { MainBottomNav(selectedDestination = AppDestinations.HOME, navigateTo = navigateTo) },
     ) { innerPadding ->
-        // No content until the first emission, or the initial state flashes a misleading access-off banner.
-        if (uiState.isLoading) {
-            HomeLoadingState(modifier = Modifier.fillMaxSize().padding(innerPadding))
-            return@Scaffold
-        }
-        if (uiState.hasError) {
-            HomeErrorState(
-                onRetry = { onEvent(HomeEvent.OnRetry) },
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
-            )
-            return@Scaffold
-        }
-
-        // First run: the checklist is the whole story, so hide the empty stats and activity below it.
-        val isFirstRun = uiState.isFirstRun()
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            statusItems(
-                uiState = uiState,
-                showBatteryHint = isBatteryOptimized && !isFirstRun,
-                navigateTo = navigateTo,
-                actions = StatusActions(
-                    onEnableAccess = onEnableAccess,
-                    onOpenBatterySettings = onOpenBatterySettings,
-                    onResumeMonitoring = { onEvent(HomeEvent.OnResumeMonitoring) },
-                ),
-            )
-
-            item {
-                HomeSectionContent(
+        Crossfade(targetState = uiState.phase, label = "homePhase") { phase ->
+            val bodyModifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = tokens.spacing.gutter)
+            when (phase) {
+                HomePhase.Loading -> HomeLoadingState(modifier = bodyModifier)
+                HomePhase.Error -> HomeErrorState(onRetry = { onEvent(HomeEvent.OnRetry) }, modifier = bodyModifier)
+                HomePhase.Content -> HomeContentList(
                     uiState = uiState,
-                    onEvent = onEvent,
-                    navigateTo = navigateTo,
-                    onBrowseTemplates = onBrowseTemplates,
-                    onCreateFromTemplate = onCreateFromTemplate,
-                    onCreateFromScratch = onCreateFromScratch,
-                    onEnableAccess = onEnableAccess,
+                    contentPadding = innerPadding,
+                    callbacks = HomeContentCallbacks(
+                        onEvent = onEvent,
+                        navigateTo = navigateTo,
+                        onCreateFromTemplate = onCreateFromTemplate,
+                        onEnableAccess = onEnableAccess,
+                        onOpenBatterySettings = onOpenBatterySettings,
+                    ),
+                    isBatteryOptimized = isBatteryOptimized,
                 )
             }
-
-            if (!isFirstRun) activityItems(uiState, onEvent)
         }
     }
 }
 
-private fun LazyListScope.activityItems(uiState: HomeUiState, onEvent: (HomeEvent) -> Unit) {
-    item {
-        WeekStatsRow(
-            weekStats = uiState.weekStats,
-            actions = StatTileActions(
-                onCapturedClick = { onEvent(HomeEvent.OnCapturedClick) },
-                onHandledClick = { onEvent(HomeEvent.OnHandledClick) },
-            ),
-        )
-    }
-    item {
-        RecentActivitySection(
-            recentActivity = uiState.recentActivity,
-            onRowClick = { onEvent(HomeEvent.OnRecentActivityClick(it)) },
-            onSeeAll = { onEvent(HomeEvent.OnSeeAllActivity) },
-        )
-    }
-}
-
-private class StatusActions(
+/** Everything the content list can trigger, grouped to keep signatures short. */
+private class HomeContentCallbacks(
+    val onEvent: (HomeEvent) -> Unit,
+    val navigateTo: (Screen, NavOptions?) -> Unit,
+    val onCreateFromTemplate: (RuleTemplateInfo) -> Unit,
     val onEnableAccess: () -> Unit,
     val onOpenBatterySettings: () -> Unit,
-    val onResumeMonitoring: () -> Unit,
-)
-
-/** Monitoring banner and battery hint; the first-run checklist already reports access/apps status itself. */
-private fun LazyListScope.statusItems(
-    uiState: HomeUiState,
-    showBatteryHint: Boolean,
-    navigateTo: (Screen, NavOptions?) -> Unit,
-    actions: StatusActions,
 ) {
-    if (uiState.section !is HomeSection.StarterRules) {
-        item {
-            MonitoringStatusBanner(
-                monitoring = uiState.monitoring,
-                onResumeMonitoring = actions.onResumeMonitoring,
-                onManageApps = { navigateTo(Routes.appSelection(), null) },
-                onEnableAccess = actions.onEnableAccess,
-            )
-        }
-    }
-    if (showBatteryHint && uiState.monitoring.isListenerEnabled) {
-        item { BatteryHintCard(onOpenSettings = actions.onOpenBatterySettings) }
-    }
+    val heroActions = HomeHeroActions(
+        onResumeMonitoring = { onEvent(HomeEvent.OnResumeMonitoring) },
+        onManageApps = { navigateTo(Routes.appSelection(), null) },
+        onEnableAccess = onEnableAccess,
+        onCapturedClick = { onEvent(HomeEvent.OnCapturedClick) },
+        onHandledClick = { onEvent(HomeEvent.OnHandledClick) },
+    )
 }
 
 @Composable
-private fun HomeLoadingState(modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.home_loading_description)
-    Box(
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        contentAlignment = Alignment.Center,
+private fun HomeContentList(
+    uiState: HomeUiState,
+    contentPadding: PaddingValues,
+    callbacks: HomeContentCallbacks,
+    isBatteryOptimized: Boolean,
+) {
+    val tokens = NotificappTheme.tokens
+    // First run: the checklist is the whole story, so hide the empty stats and activity below it.
+    val isFirstRun = uiState.isFirstRun()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
+        contentPadding = PaddingValues(
+            start = tokens.spacing.gutter,
+            end = tokens.spacing.gutter,
+            top = tokens.spacing.sm,
+            bottom = tokens.spacing.xl,
+        ),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.sectionGap),
     ) {
-        CircularProgressIndicator()
-    }
-}
-
-@Composable
-private fun HomeErrorState(onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Warning,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(40.dp),
-        )
-        Text(
-            text = stringResource(R.string.home_error_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.home_error_message),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.home_error_retry))
-        }
-    }
-}
-
-@Composable
-private fun BatteryHintCard(onOpenSettings: () -> Unit) {
-    TonalCard(style = NotificappStyles.warningCardStyle) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.BatteryAlert,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+        // The checklist reports access/apps status itself, so the hero stands aside while it shows.
+        if (uiState.section !is HomeSection.StarterRules) {
+            item(key = "hero") {
+                HomeHero(
+                    monitoring = uiState.monitoring,
+                    weekStats = uiState.weekStats,
+                    showStats = !isFirstRun,
+                    actions = callbacks.heroActions,
+                    modifier = Modifier.animateItem(),
                 )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.home_battery_hint_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                    Text(
-                        text = stringResource(R.string.home_battery_hint_message),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
-            }
-            OutlinedButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(R.string.home_battery_hint_button))
             }
         }
+        if (isBatteryOptimized && !isFirstRun && uiState.monitoring.isListenerEnabled) {
+            item(key = "battery") {
+                BatteryHintCard(onOpenSettings = callbacks.onOpenBatterySettings, modifier = Modifier.animateItem())
+            }
+        }
+        sectionItem(uiState, callbacks)
+        if (!isFirstRun) activityItems(uiState, callbacks)
     }
 }
 
 private fun HomeUiState.isFirstRun(): Boolean = section is HomeSection.StarterRules && weekStats == WeekStats() && recentActivity.isEmpty()
 
 /** The state-dependent section: first-run checklist, recurring suggestions, or nothing. */
-@Composable
-private fun HomeSectionContent(
-    uiState: HomeUiState,
-    onEvent: (HomeEvent) -> Unit,
-    navigateTo: (Screen, NavOptions?) -> Unit,
-    onBrowseTemplates: () -> Unit,
-    onCreateFromTemplate: (RuleTemplateInfo) -> Unit,
-    onCreateFromScratch: () -> Unit,
-    onEnableAccess: () -> Unit,
-) {
+private fun LazyListScope.sectionItem(uiState: HomeUiState, callbacks: HomeContentCallbacks) {
     when (val section = uiState.section) {
-        is HomeSection.StarterRules -> GetStartedSection(
-            monitoring = uiState.monitoring,
-            templates = section.templates,
-            onEnableAccess = onEnableAccess,
-            onManageApps = { navigateTo(Routes.appSelection(), null) },
-            onCreateFromTemplate = onCreateFromTemplate,
-            onCreateFromScratch = onCreateFromScratch,
-            onSeeMoreTemplates = onBrowseTemplates,
-        )
+        is HomeSection.StarterRules -> item(key = "checklist") {
+            GetStartedSection(
+                monitoring = uiState.monitoring,
+                templates = section.templates,
+                onEnableAccess = callbacks.onEnableAccess,
+                onManageApps = { callbacks.navigateTo(Routes.appSelection(), null) },
+                onCreateFromTemplate = callbacks.onCreateFromTemplate,
+                modifier = Modifier.animateItem(),
+            )
+        }
 
-        is HomeSection.Recurring -> RecurringSuggestionsSection(
-            suggestions = section.suggestions,
-            onCreateFromSuggestion = { onEvent(HomeEvent.OnCreateRuleFromSuggestion(it)) },
-            onSkipSimilar = { onEvent(HomeEvent.OnSkipSimilar(it)) },
-        )
+        is HomeSection.Recurring -> item(key = "suggestions") {
+            Column(modifier = Modifier.animateItem()) {
+                RecurringSuggestionsSection(
+                    suggestions = section.suggestions,
+                    onCreateFromSuggestion = { callbacks.onEvent(HomeEvent.OnCreateRuleFromSuggestion(it)) },
+                    onSkipSimilar = { callbacks.onEvent(HomeEvent.OnSkipSimilar(it)) },
+                )
+            }
+        }
 
         HomeSection.None -> Unit
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HomeTopBar() {
-    TopAppBar(
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppLogo(size = 28.dp)
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors().copy(
-            containerColor = Color.Transparent,
-        ),
-    )
-}
-
-@Composable
-private fun MonitoringStatusBanner(
-    monitoring: MonitoringStatus,
-    onResumeMonitoring: () -> Unit,
-    onManageApps: () -> Unit,
-    onEnableAccess: () -> Unit,
-) {
-    when {
-        monitoring.isPaused -> PausedBanner(onResume = onResumeMonitoring)
-        !monitoring.isListenerEnabled -> AccessOffBanner(onEnableAccess = onEnableAccess)
-        monitoring.monitoredAppCount == 0 -> NoAppsBanner(onManageApps = onManageApps)
-        else -> MonitoringHeroCard(monitoring = monitoring, onManageApps = onManageApps)
-    }
-}
-
-@Composable
-private fun AccessOffBanner(onEnableAccess: () -> Unit) {
-    WarningBanner(
-        message = stringResource(R.string.home_banner_access_off_message),
-        description = stringResource(R.string.home_banner_access_off_description),
-        buttonText = stringResource(R.string.home_banner_enable_access_button),
-        onClick = onEnableAccess,
-    )
-}
-
-/** Monitoring is globally paused: nothing is captured until the user resumes. */
-@Composable
-private fun PausedBanner(onResume: () -> Unit) {
-    val message = stringResource(R.string.home_banner_monitoring_paused)
-    WarningBanner(
-        message = message,
-        description = message,
-        buttonText = stringResource(R.string.home_banner_monitoring_paused_resume),
-        onClick = onResume,
-    )
-}
-
-/** Access is on but no app is selected, so nothing would ever be captured. */
-@Composable
-private fun NoAppsBanner(onManageApps: () -> Unit) {
-    WarningBanner(
-        message = stringResource(R.string.home_banner_no_apps_message),
-        description = stringResource(R.string.home_banner_no_apps_description),
-        buttonText = stringResource(R.string.home_banner_no_apps_button),
-        onClick = onManageApps,
-    )
-}
-
-@Composable
-private fun WarningBanner(message: String, description: String, buttonText: String, onClick: () -> Unit) {
-    TonalCard(style = NotificappStyles.warningCardStyle) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                )
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Button(
-                onClick = onClick,
-                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) {
-                Text(buttonText)
-            }
+private fun LazyListScope.activityItems(uiState: HomeUiState, callbacks: HomeContentCallbacks) {
+    // Outside the hero (checklist still showing but the user already has activity), the stats get their own row.
+    if (uiState.section is HomeSection.StarterRules) {
+        item(key = "stats") {
+            StandaloneWeekStats(weekStats = uiState.weekStats, actions = callbacks.heroActions, modifier = Modifier.animateItem())
         }
     }
-}
-
-/** Hero status card: the healthy, monitoring state as the screen's headline. */
-@Composable
-private fun MonitoringHeroCard(monitoring: MonitoringStatus, onManageApps: () -> Unit) {
-    TonalCard(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.large)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.home_banner_manage_apps),
-                onClick = onManageApps,
-            ),
-        style = NotificappStyles.heroCardStyle,
-    ) {
-        // The row is clickable as a whole and merged into one TalkBack sentence ("Monitoring active, 3 apps ...").
-        Row(
-            modifier = Modifier.heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            IconBadge(
-                icon = Icons.Filled.CheckCircle,
-                modifier = Modifier.size(56.dp),
-                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                iconSize = 32.dp,
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.home_banner_monitoring_active),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = monitoringSummary(monitoring),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-    }
-}
-
-/** "3 apps monitored · 2 rules"; the rules part is omitted until a rule exists (the starter section covers that). */
-@Composable
-private fun monitoringSummary(monitoring: MonitoringStatus): String {
-    val apps = pluralStringResource(R.plurals.home_banner_apps_monitored, monitoring.monitoredAppCount, monitoring.monitoredAppCount)
-    if (monitoring.ruleCount == 0) return apps
-    val rules = pluralStringResource(R.plurals.home_banner_rules, monitoring.ruleCount, monitoring.ruleCount)
-    return "$apps · $rules"
-}
-
-@Composable
-internal fun StarterTemplates(
-    templates: ImmutableList<RuleTemplateInfo>,
-    onCreateFromTemplate: (RuleTemplateInfo) -> Unit,
-    onCreateFromScratch: () -> Unit,
-    onSeeMoreTemplates: () -> Unit,
-    cardStyle: Style = Style,
-    cardShape: Shape = MaterialTheme.shapes.large,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        templates.forEach { template ->
-            RuleTemplateCard(
-                category = stringResource(template.categoryRes),
-                name = stringResource(template.nameRes),
-                description = stringResource(template.descriptionRes),
-                onClick = { onCreateFromTemplate(template) },
-                style = cardStyle,
-                shape = cardShape,
-                descriptionMaxLines = 2,
-            )
-        }
-        // Templates are the recommended path for newcomers: "see more" stays a quiet link right
-        // under them, and building from scratch is the visually secondary, advanced action.
-        TextButton(
-            onClick = onSeeMoreTemplates,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
-        ) {
-            Icon(imageVector = Icons.Outlined.Explore, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(
-                text = stringResource(R.string.home_see_more_templates),
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        OutlinedButton(onClick = onCreateFromScratch, modifier = Modifier.fillMaxWidth()) {
-            Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(
-                text = stringResource(R.string.home_create_rule_from_scratch),
-                modifier = Modifier.padding(start = 8.dp),
+    item(key = "activity") {
+        Column(modifier = Modifier.animateItem()) {
+            RecentActivitySection(
+                recentActivity = uiState.recentActivity,
+                onRowClick = { callbacks.onEvent(HomeEvent.OnRecentActivityClick(it)) },
+                onSeeAll = { callbacks.onEvent(HomeEvent.OnSeeAllActivity) },
             )
         }
     }
 }
 
 @Composable
-private fun RecurringSuggestionsSection(
-    suggestions: ImmutableList<RecurringSuggestionUi>,
-    onCreateFromSuggestion: (RecurringSuggestionUi) -> Unit,
-    onSkipSimilar: (RecurringSuggestionUi) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionHeader(title = stringResource(R.string.home_recurring_title))
-            Text(
-                text = stringResource(R.string.home_recurring_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        suggestions.forEach { suggestion ->
-            SuggestionCard(
-                suggestion = suggestion,
-                onCreate = { onCreateFromSuggestion(suggestion) },
-                onSkip = { onSkipSimilar(suggestion) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SuggestionCard(suggestion: RecurringSuggestionUi, onCreate: () -> Unit, onSkip: () -> Unit) {
-    TonalCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppIcon(packageName = suggestion.packageName, appName = suggestion.appName)
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = suggestion.appName.uppercase(Locale.current.platformLocale),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = suggestion.sampleTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    suggestion.sampleContent?.takeIf { it.isNotBlank() }?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(
-                        text = pluralStringResource(R.plurals.home_suggestion_seen_times, suggestion.occurrences, suggestion.occurrences),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onSkip) { Text(stringResource(R.string.home_skip_similar)) }
-                FilledTonalButton(onClick = onCreate) { Text(stringResource(R.string.home_create_rule_from_this)) }
-            }
-        }
-    }
-}
-
-private class StatTileActions(
-    val onCapturedClick: () -> Unit,
-    val onHandledClick: () -> Unit,
-)
-
-@Composable
-private fun WeekStatsRow(weekStats: WeekStats, actions: StatTileActions) {
-    val countFormat = rememberIntegerFormat()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun StandaloneWeekStats(weekStats: WeekStats, actions: HomeHeroActions, modifier: Modifier = Modifier) {
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(tokens.spacing.headerGap)) {
         SectionHeader(title = stringResource(R.string.home_last_7_days_title))
         if (weekStats.handled > 0) {
             Text(
                 text = pluralStringResource(R.plurals.home_week_summary, weekStats.handled, weekStats.handled),
                 style = MaterialTheme.typography.bodyMedium,
+                color = tokens.colors.textSecondary,
             )
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val tileModifier = Modifier.weight(1f).fillMaxHeight()
-            StatTile(
-                icon = Icons.Outlined.Inbox,
-                label = stringResource(R.string.home_stat_captured),
-                value = formatCount(weekStats.captured, countFormat),
-                onClickLabel = stringResource(R.string.home_stat_captured_open),
-                onClick = actions.onCapturedClick,
-                modifier = tileModifier,
-            )
-            StatTile(
-                icon = Icons.Outlined.Bolt,
-                label = stringResource(R.string.home_stat_handled),
-                value = formatCount(weekStats.handled, countFormat),
-                onClickLabel = stringResource(R.string.home_stat_handled_open),
-                onClick = actions.onHandledClick,
-                modifier = tileModifier,
-            )
-        }
+        WeekStatTiles(weekStats = weekStats, variant = StatTileVariant.Card, actions = actions)
     }
 }
 
+/** Canvas-colored app bar that lifts to the card color once content scrolls under it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RecentActivitySection(
-    recentActivity: ImmutableList<RecentActivityUi>,
-    onRowClick: (String) -> Unit,
-    onSeeAll: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(
-            title = stringResource(R.string.home_recent_activity_title),
-            actionLabel = stringResource(R.string.home_see_all),
-            onActionClick = onSeeAll,
-        )
-        if (recentActivity.isEmpty()) {
-            RecentActivityEmptyState()
-        } else {
-            TonalCard {
-                recentActivity.forEachIndexed { index, activity ->
-                    RecentActivityRow(
-                        activity = activity,
-                        // Retention removed the notification: nothing to open, the row is informational.
-                        onClick = activity.notificationId?.let { id -> { onRowClick(id) } },
-                    )
-                    if (index != recentActivity.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                }
+private fun HomeTopBar(scrollBehavior: TopAppBarScrollBehavior) {
+    val tokens = NotificappTheme.tokens
+    TopAppBar(
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
+                AppLogo(size = tokens.sizes.icon + tokens.spacing.xs)
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = tokens.colors.textPrimary,
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun RecentActivityEmptyState() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.History,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(28.dp),
-        )
-        Column {
-            Text(
-                text = stringResource(R.string.home_recent_activity_empty),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.home_recent_activity_empty_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** Makes a Recent Activity row tappable; a row without a target (its notification was removed) stays inert. */
-@Composable
-private fun Modifier.openOnClick(onClick: (() -> Unit)?): Modifier = if (onClick != null) {
-    clickable(
-        role = Role.Button,
-        onClickLabel = stringResource(R.string.home_recent_activity_open),
-        onClick = onClick,
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = tokens.colors.canvas,
+            scrolledContainerColor = tokens.colors.card,
+        ),
+        scrollBehavior = scrollBehavior,
     )
-} else {
-    this
-}
-
-@Composable
-private fun RecentActivityRow(activity: RecentActivityUi, onClick: (() -> Unit)?) {
-    val locale = Locale.current.platformLocale
-    val relativeTime = remember(activity.executedAt, locale) { Date(activity.executedAt).timeAgo(locale = locale) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .openOnClick(onClick)
-            .heightIn(min = 48.dp)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppIcon(packageName = activity.packageName, appName = activity.appName)
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = activity.ruleName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Text(
-                    text = relativeTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            val detail = listOfNotNull(activity.subtitle, activity.appName).joinToString(" · ")
-            if (detail.isNotBlank()) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (onClick != null) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-private val previewMonitoring = MonitoringStatus(isListenerEnabled = true, monitoredAppCount = 3, ruleCount = 0)
-
-private val previewActivity = persistentListOf(
-    RecentActivityUi(
-        notificationId = "1",
-        ruleName = "Dismiss spam",
-        title = "You have a new message",
-        subtitle = null,
-        packageName = "com.example.messaging",
-        appName = "Messaging App",
-        executedAt = System.currentTimeMillis() - PREVIEW_ACTIVITY_AGE_MILLIS,
-    ),
-)
-
-private const val PREVIEW_ACTIVITY_AGE_MILLIS = 5 * 60 * 1000L
-
-@Preview(name = "First run", showBackground = true)
-@Preview(name = "First run (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenFirstRunPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = previewMonitoring,
-                section = HomeSection.StarterRules(RuleTemplates.all.take(2).toImmutableList()),
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "First run, access off", showBackground = true)
-@Composable
-private fun HomeScreenFirstRunAccessOffPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = MonitoringStatus(isListenerEnabled = false, monitoredAppCount = 0, ruleCount = 0),
-                section = HomeSection.StarterRules(RuleTemplates.all.take(2).toImmutableList()),
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "Active", showBackground = true)
-@Preview(name = "Active (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenActivePreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = previewMonitoring.copy(ruleCount = 5),
-                weekStats = WeekStats(captured = 42, handled = 12),
-                recentActivity = previewActivity,
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-private val previewSuggestions = persistentListOf(
-    RecurringSuggestionUi(
-        packageName = "com.example.bank",
-        appName = "Bank App",
-        normalizedTitleKey = "card purchase",
-        sampleTitle = "Card purchase approved",
-        sampleContent = "You spent 12.50 at Coffee Corner. Remaining balance and a very long trailing description follow here.",
-        sampleNotificationId = "n1",
-        occurrences = 7,
-        coverage = RuleCoverage.UNCOVERED,
-    ),
-)
-
-@Preview(name = "Access off", showBackground = true)
-@Preview(name = "Access off (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenAccessOffPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = MonitoringStatus(isListenerEnabled = false, monitoredAppCount = 3, ruleCount = 2),
-                weekStats = WeekStats(captured = 42, handled = 12),
-                recentActivity = previewActivity,
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "Active with suggestions", showBackground = true)
-@Preview(name = "Active with suggestions (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenSuggestionsPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = previewMonitoring.copy(ruleCount = 2),
-                section = HomeSection.Recurring(previewSuggestions),
-                weekStats = WeekStats(captured = 42, handled = 1),
-                recentActivity = previewActivity,
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "Active, empty activity", showBackground = true)
-@Preview(name = "Active, empty activity (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenEmptyActivityPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = previewMonitoring.copy(ruleCount = 2),
-                weekStats = WeekStats(captured = 5),
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "Loading", showBackground = true)
-@Preview(name = "Loading (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenLoadingPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(uiState = HomeUiState(), onEvent = {}, navigateTo = { _, _ -> }, onBrowseTemplates = {})
-    }
-}
-
-@Preview(name = "Error", showBackground = true)
-@Preview(name = "Error (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenErrorPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(isLoading = false, hasError = true),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "No apps monitored", showBackground = true)
-@Preview(name = "No apps monitored (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenNoAppsPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = previewMonitoring.copy(monitoredAppCount = 0, ruleCount = 2),
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "Battery hint", showBackground = true)
-@Preview(name = "Battery hint (dark)", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun HomeScreenBatteryHintPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = previewMonitoring.copy(ruleCount = 5),
-                weekStats = WeekStats(captured = 42, handled = 12),
-                recentActivity = previewActivity,
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-            isBatteryOptimized = true,
-        )
-    }
-}
-
-private val previewLongActivity = RecentActivityUi(
-    notificationId = "long",
-    ruleName = "Descartar notificaciones promocionales repetidas de la aplicación bancaria",
-    title = "Compra con tarjeta aprobada",
-    subtitle = "Pagaste 12,50 en Coffee Corner. El saldo restante y una descripción final muy larga continúan aquí",
-    packageName = "com.example.bank",
-    appName = "Aplicación bancaria de ejemplo",
-    executedAt = System.currentTimeMillis() - PREVIEW_ACTIVITY_AGE_MILLIS,
-)
-
-@Preview(name = "Large font", showBackground = true, fontScale = 2f)
-@Composable
-private fun HomeScreenLargeFontPreview() {
-    NotificappTheme(dynamicColor = false) {
-        HomeScreenContent(
-            uiState = HomeUiState(
-                monitoring = previewMonitoring.copy(ruleCount = 5),
-                weekStats = WeekStats(captured = 42, handled = 12),
-                recentActivity = previewActivity,
-                isLoading = false,
-            ),
-            onEvent = {},
-            navigateTo = { _, _ -> },
-            onBrowseTemplates = {},
-        )
-    }
-}
-
-@Preview(name = "Long text", showBackground = true)
-@Composable
-private fun LongTextRowsPreview() {
-    NotificappTheme(dynamicColor = false) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TonalCard { RecentActivityRow(activity = previewLongActivity, onClick = {}) }
-            SuggestionCard(
-                suggestion = RecurringSuggestionUi(
-                    packageName = "com.example.bank",
-                    appName = "Aplicación bancaria de ejemplo con nombre largo",
-                    normalizedTitleKey = "compra",
-                    sampleTitle = "Compra con tarjeta aprobada en un comercio con un nombre extremadamente largo",
-                    sampleContent = previewLongActivity.subtitle,
-                    sampleNotificationId = "n2",
-                    occurrences = 7,
-                    coverage = RuleCoverage.UNCOVERED,
-                ),
-                onCreate = {},
-                onSkip = {},
-            )
-        }
-    }
 }

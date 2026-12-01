@@ -11,8 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /** A single pager-page indicator dot, replacing the inline `Box`/`clip`/`background` pattern. */
 @Composable
@@ -32,7 +32,7 @@ fun PagerDot(
 @Preview(showBackground = true)
 @Composable
 private fun PagerDotPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         Row {
             PagerDot(selected = true)
             PagerDot(selected = false)
@@ -43,7 +43,7 @@ private fun PagerDotPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun PagerDotPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         Row {
             PagerDot(selected = true)
             PagerDot(selected = false)

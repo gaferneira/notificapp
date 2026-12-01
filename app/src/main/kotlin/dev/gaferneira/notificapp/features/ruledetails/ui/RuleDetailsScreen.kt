@@ -40,11 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleFile
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.components.ExportWebhooksDialog
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.shareRuleFile
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEffect
@@ -287,7 +287,7 @@ private fun DeleteRuleDialog(
 @Preview(showBackground = true)
 @Composable
 private fun RuleDetailsScreenPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleDetailsScreenContent(
             uiState = UiState(rule = previewRule(), isLoading = false, stats = RuleStats(totalMatches = 5, matchesLast7Days = 2, matchesLast30Days = 5, testModeMatches = 5, lastTriggeredAt = System.currentTimeMillis())),
             onEvent = {},
@@ -298,7 +298,7 @@ private fun RuleDetailsScreenPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RuleDetailsScreenPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleDetailsScreenContent(
             uiState = UiState(rule = previewRule(), isLoading = false, stats = RuleStats(totalMatches = 5, matchesLast7Days = 2, matchesLast30Days = 5, testModeMatches = 5, lastTriggeredAt = System.currentTimeMillis())),
             onEvent = {},
@@ -309,7 +309,7 @@ private fun RuleDetailsScreenPreviewDark() {
 @Preview(showBackground = true)
 @Composable
 private fun RuleDetailsScreenErrorPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleDetailsScreenContent(
             uiState = UiState(isLoading = false, error = UiText.DynamicString("Failed to load rule")),
             onEvent = {},

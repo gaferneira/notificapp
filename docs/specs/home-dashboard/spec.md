@@ -20,12 +20,12 @@ Defines the Home launch screen, the first bottom-nav destination: it surfaces mo
 - THEN Inbox renders its full list, search and filters
 
 ### Requirement: Loading and error states
-Home SHALL show a centered progress indicator (with an accessibility description) until its first data emission, and SHALL render no banner, stats, or activity while loading. IF observing the underlying data fails, Home SHALL show an error message with a "Retry" action instead of content; "Retry" SHALL return Home to the loading state and re-observe the data.
+Home SHALL show a layout-matched loading skeleton until its first data emission: a hero-shaped card (status lines and two stat-tile placeholders), a section-header line and a card of three activity-row placeholders (icon circle and two text lines), lit by a single horizontal shimmer sweep, and SHALL render no banner, stats, or activity while loading. The skeleton's accessibility description ("Loading") SHALL be present from the first frame; its blocks SHALL appear only after about 150 ms so fast loads don't flash, and SHALL sweep only when system animations are enabled (static otherwise). Loading, error and content SHALL cross-fade. IF observing the underlying data fails, Home SHALL show an error card in the hero's place (same shape) with a title, message and "Retry" action instead of content, and no placeholder blocks below it; "Retry" SHALL return Home to the loading state and re-observe the data.
 
 #### Scenario: Loading hides content
 - GIVEN Home has not yet received its first data emission
 - WHEN Home renders
-- THEN only the progress indicator is shown, with no access-off banner, stats, or activity
+- THEN only the loading skeleton is shown, with no access-off banner, stats, or activity
 
 #### Scenario: Observation failure shows error with retry
 - GIVEN observing Home data fails
@@ -35,10 +35,10 @@ Home SHALL show a centered progress indicator (with an accessibility description
 #### Scenario: Retry recovers
 - GIVEN Home shows the error state
 - WHEN the user taps "Retry" and the data emits successfully
-- THEN Home shows a loading indicator and then its normal content with no error
+- THEN Home shows the loading skeleton and then its normal content with no error
 
 ### Requirement: Monitoring status banner
-Outside the first-run checklist, Home SHALL display a monitoring banner whose state is derived from the notification listener status, the enabled monitored apps (`SelectedAppRepository`), and the rule count (`RuleRepository`). The listener status SHALL be refreshed each time Home resumes, and a failure to read it (e.g. `SecurityException`) SHALL be treated as "access off" without crashing.
+Outside the first-run checklist, Home SHALL display a monitoring banner as the head of the hero card (the app icon's indigo gradient, the screen's single headline element). A problem state (paused, access off, no apps) SHALL replace the healthy status inside the hero with its message and a coral action button rather than stacking a separate warning card. The banner's state is derived from the notification listener status, the enabled monitored apps (`SelectedAppRepository`), and the rule count (`RuleRepository`). The listener status SHALL be refreshed each time Home resumes, and a failure to read it (e.g. `SecurityException`) SHALL be treated as "access off" without crashing.
 
 #### Scenario: Paused monitoring shows a paused banner with a resume action
 - GIVEN global monitoring is paused (`monitoringPaused` is true)
@@ -66,7 +66,7 @@ Outside the first-run checklist, Home SHALL display a monitoring banner whose st
 - THEN only the monitored-app count is shown
 
 ### Requirement: Battery-optimization hint
-Home SHALL show a battery-optimization hint card when notification access is on, the app is NOT exempt from battery optimizations, and Home is past first run. The exemption state SHALL be read in the UI layer and refreshed on each resume. The hint's action SHALL open the system battery-optimization settings list.
+Home SHALL show a compact, advisory battery-optimization hint card directly below the hero when notification access is on, the app is NOT exempt from battery optimizations, and Home is past first run. The exemption state SHALL be read in the UI layer and refreshed on each resume. The hint's action SHALL open the system battery-optimization settings list.
 
 #### Scenario: Hint shown when optimized
 - GIVEN access is on, the app is subject to battery optimization, and the user is past first run
@@ -79,7 +79,7 @@ Home SHALL show a battery-optimization hint card when notification access is on,
 - THEN the hint card is not shown
 
 ### Requirement: First-run checklist stands in for the banner and offers templates
-WHEN the user has zero rules, Home SHALL show a "Get started" checklist INSTEAD of the monitoring banner, with three steps: notification access, monitored apps, and first rule. Steps 1 and 2 SHALL be derived from the current monitoring status (no persisted state), show completion, and offer an action (enable access / choose apps) while incomplete. Step 3 SHALL be the current step, SHALL NOT be gated on steps 1-2, and SHALL host curated starter templates from `core/rulesharing/RuleTemplates` (first three), a "See more templates" action, and a "Create from scratch" action. A progress indicator SHALL show completed steps out of 3. First run is defined as zero rules, zero last-7-days stats, and no recent activity; in first run the stats row and recent activity SHALL be hidden.
+WHEN the user has zero rules, Home SHALL show a "Get started" checklist INSTEAD of the monitoring banner, with three steps: notification access, monitored apps, and first rule. Steps 1 and 2 SHALL be derived from the current monitoring status (no persisted state), show completion, and offer an action (enable access / choose apps) while incomplete. Step 3 SHALL be the current step, SHALL NOT be gated on steps 1-2, and SHALL host curated starter templates from `core/rulesharing/RuleTemplates` (first three) followed by a hint that teaches the bottom bar's create button ("Or tap (+) anytime to create a rule your way", with a miniature of the coral button inline, announced as "…tap the Create rule button in the bottom bar…"). The checklist SHALL NOT duplicate the create sheet's actions (no "See more templates" or "Create from scratch" buttons). A progress indicator SHALL show completed steps out of 3. First run is defined as zero rules, zero last-7-days stats, and no recent activity; in first run the stats row and recent activity SHALL be hidden.
 
 #### Scenario: Zero-rule user sees the checklist
 - GIVEN the user has no rules
@@ -96,33 +96,28 @@ WHEN the user has zero rules, Home SHALL show a "Get started" checklist INSTEAD 
 - WHEN the user taps a template card
 - THEN the rule editor opens pre-filled from that template's asset
 
-#### Scenario: "See more templates" opens the templates screen
+#### Scenario: The first-rule step points to the create button
 - GIVEN the checklist is visible
-- WHEN the user taps "See more templates"
-- THEN the templates screen (`Routes.ruleTemplates()`) opens as a stacked screen
-
-#### Scenario: Create from scratch opens an empty editor
-- GIVEN the checklist is visible
-- WHEN the user taps "Create from scratch"
-- THEN the rule editor opens with no rule id and no source notification, via a single `NavigateToRuleEditor` effect
+- WHEN Home renders step 3
+- THEN the starter templates are followed by the create-button hint, and no "See more templates" or "Create from scratch" button is shown
 
 #### Scenario: Checklist is absent once a rule exists
 - GIVEN the user has at least one rule
 - WHEN Home renders
 - THEN the checklist is not shown and the monitoring banner is shown instead
 
-### Requirement: "New rule" button
-Home SHALL show a persistent "New rule" floating button that opens the templates screen (`Routes.ruleTemplates()`, where "start from scratch" is also available). The button SHALL be hidden while loading, in the error state, and while the first-run checklist (StarterRules section) is shown, since the checklist already hosts the create actions.
+### Requirement: Center create button in the bottom bar
+The bottom bar on every main tab screen (Home, Insights, Rules, Settings) and on Inbox SHALL show a coral create button between the second and third tabs (Home · Insights · (+) · Rules · Settings), announced as "Create rule". Tapping it SHALL open a "Create a rule" sheet with three options: "Start from scratch" opens a blank rule editor (`Routes.ruleEditor()`), "Use a template" opens the templates screen (`Routes.ruleTemplates()`), and "From a notification" opens Inbox (`Routes.inbox()`, saved filters apply) so the user picks a notification and uses its "Create rule" action. Choosing an option SHALL close the sheet; dismissing the sheet SHALL navigate nowhere. The create button is the only floating create entry point on these screens; the Rules screen has no separate "New rule" button.
 
-#### Scenario: Button visible for users with rules
-- GIVEN Home has loaded without error and the user has at least one rule
-- WHEN Home renders
-- THEN the "New rule" button is shown and opens the templates screen when tapped
+#### Scenario: Create button opens the sheet
+- GIVEN any main tab screen is shown
+- WHEN the user taps the create button
+- THEN the "Create a rule" sheet opens with the three options
 
-#### Scenario: Button hidden while loading, on error, or during first run
-- GIVEN Home is loading, OR in the error state, OR showing the first-run checklist
-- WHEN Home renders
-- THEN the "New rule" button is not shown
+#### Scenario: Each option navigates to its destination
+- GIVEN the "Create a rule" sheet is open
+- WHEN the user picks "Start from scratch", "Use a template" or "From a notification"
+- THEN the sheet closes and the blank rule editor, the templates screen or Inbox opens respectively
 
 ### Requirement: Templates screen ranks by local relevance
 The templates screen (`Routes.ruleTemplates()`) SHALL order the bundled templates by relevance computed entirely on-device, with no new permissions. Each template's rule SHALL be dry-run against the most recent captured notifications (at most 300, none older than 30 days), each evaluated at the moment it was captured so day-of-week and time-range conditions are honest. The result per template is a distinct-notification match count (the evidence) and an "added" flag. A template without conditions SHALL get no evidence, since it would match everything.
@@ -150,7 +145,7 @@ Order: templates not yet added with evidence (match count greater than zero) fir
 - THEN templates appear in curated order and nothing crashes
 
 ### Requirement: "Last 7 days" stats row
-Outside first run, Home SHALL show a "Last 7 days" stats row with two tappable tiles, each computed over a rolling window starting exactly 7 days before the moment the window was computed (not a calendar week, so the tiles never reset to zero on Monday):
+Outside first run, Home SHALL show a "Last 7 days" stats row with two tappable tiles, placed inside the hero card under the monitoring banner (or, while the first-run checklist is still shown, as their own row below it); the tiles SHALL stack vertically at font scales of 1.5 or more. Each tile is computed over a rolling window starting exactly 7 days before the moment the window was computed (not a calendar week, so the tiles never reset to zero on Monday):
 - "Captured": the number of captured notifications with a timestamp at or after the window start.
 - "Handled by rules": the number of those notifications marked processed (`is_processed = 1`). This counts notifications, not rule executions, so a notification matched by several rules counts once.
 

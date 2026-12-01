@@ -18,7 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
 import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorStep
@@ -101,7 +101,7 @@ private fun SinglePageHints(uiState: UiState, onEvent: (UiEvent) -> Unit) {
 
 @Composable
 private fun TemplateHintCard(modifier: Modifier = Modifier) {
-    TonalCard(modifier = modifier) {
+    NotificappCard(modifier = modifier) {
         Text(
             text = stringResource(R.string.rule_editor_template_hint),
             style = MaterialTheme.typography.bodyMedium,

@@ -134,7 +134,7 @@ private fun SnoozeOutcomeCard(
                 color = if (isSelected) {
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 },
             )
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)

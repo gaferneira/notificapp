@@ -82,14 +82,14 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.LocalNotificappTokens
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.EmptyStateMessage
 import dev.gaferneira.notificapp.core.ui.components.FilterEmptyState
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
 import dev.gaferneira.notificapp.core.ui.navigation.navOptions
-import dev.gaferneira.notificapp.core.ui.theme.LocalAppTokens
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.LocalIoDispatcher
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.DataRecord
@@ -496,7 +496,7 @@ private fun DataSort.labelRes(): Int = when (this) {
 
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    val container = LocalAppTokens.current.cardContainer
+    val container = LocalNotificappTokens.current.cardContainer
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -525,8 +525,8 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = container,
             unfocusedContainerColor = container,
-            focusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
-            unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+            focusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
         ),
     )
 }
@@ -787,7 +787,7 @@ private fun BulkDeleteConfirmDialog(
 @Preview(showBackground = true)
 @Composable
 private fun DataBrowserScreenPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         val lazyPagingItems = flowOf(PagingData.from(listOf(previewRecord()))).collectAsLazyPagingItems()
 
         DataBrowserScreenContent(
@@ -803,7 +803,7 @@ private fun DataBrowserScreenPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DataBrowserScreenPreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         val lazyPagingItems = flowOf(PagingData.from(listOf(previewRecord()))).collectAsLazyPagingItems()
 
         DataBrowserScreenContent(
@@ -819,7 +819,7 @@ private fun DataBrowserScreenPreviewDark() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 1.3f)
 @Composable
 private fun DataBrowserScreenTablePreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         val lazyPagingItems = flowOf(PagingData.from(listOf(previewRecord()))).collectAsLazyPagingItems()
 
         DataBrowserScreenContent(
@@ -843,7 +843,7 @@ private fun DataBrowserScreenTablePreviewDark() {
 @Preview(showBackground = true)
 @Composable
 private fun BulkDeleteConfirmDialogPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         BulkDeleteConfirmDialog(
             count = 12,
             isFiltered = false,
@@ -857,7 +857,7 @@ private fun BulkDeleteConfirmDialogPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun BulkDeleteConfirmDialogValueFilterPreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         BulkDeleteConfirmDialog(
             count = 12,
             isFiltered = true,

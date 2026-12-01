@@ -22,8 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.DataRecord
 import dev.gaferneira.notificapp.domain.model.DataRecordField
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -46,7 +46,7 @@ fun DataRecordCard(record: DataRecord, onClick: () -> Unit, modifier: Modifier =
     val meta = stringResource(R.string.data_row_meta, record.ruleName, record.appName, time)
     val prominent = record.prominentField()
 
-    TonalCard(modifier = modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClick)) {
+    NotificappCard(modifier = modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClick)) {
         Text(
             text = meta,
             style = MaterialTheme.typography.bodySmall,
@@ -119,7 +119,7 @@ internal fun previewRecord() = DataRecord(
 @Preview(showBackground = true)
 @Composable
 private fun DataRecordCardPreview() {
-    NotificappTheme(darkTheme = false, dynamicColor = false) {
+    NotificappTheme(darkTheme = false) {
         DataRecordCard(record = previewRecord(), onClick = {})
     }
 }
@@ -127,7 +127,7 @@ private fun DataRecordCardPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 1.5f)
 @Composable
 private fun DataRecordCardPreviewDark() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         DataRecordCard(record = previewRecord(), onClick = {})
     }
 }

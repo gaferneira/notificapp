@@ -25,8 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mapping.ui
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import kotlinx.collections.immutable.persistentListOf
@@ -154,13 +154,13 @@ internal fun GoLiveDialogContent(
 @Preview(showBackground = true)
 @Composable
 private fun GoLiveBannerPreview() {
-    NotificappTheme(dynamicColor = false) { GoLiveBanner(onGoLive = {}, modifier = Modifier.padding(16.dp)) }
+    NotificappTheme { GoLiveBanner(onGoLive = {}, modifier = Modifier.padding(16.dp)) }
 }
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun GoLiveBannerPreviewDark() {
-    NotificappTheme(dynamicColor = false) { GoLiveBanner(onGoLive = {}, modifier = Modifier.padding(16.dp)) }
+    NotificappTheme { GoLiveBanner(onGoLive = {}, modifier = Modifier.padding(16.dp)) }
 }
 
 private fun previewDialogRule(): Rule = previewRule().copy(
@@ -174,7 +174,7 @@ private fun previewDialogRule(): Rule = previewRule().copy(
 @Preview(showBackground = true)
 @Composable
 private fun GoLiveDialogContentPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         GoLiveDialogContent(rule = previewDialogRule(), modifier = Modifier.padding(16.dp))
     }
 }
@@ -182,7 +182,7 @@ private fun GoLiveDialogContentPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun GoLiveDialogContentPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         GoLiveDialogContent(rule = previewDialogRule(), modifier = Modifier.padding(16.dp))
     }
 }

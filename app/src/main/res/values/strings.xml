@@ -390,10 +390,9 @@
     <string name="home_checklist_apps_action">Choose</string>
     <string name="home_checklist_rule_title">Create your first rule</string>
     <string name="home_checklist_current_step">Current step</string>
-    <string name="home_starter_rules_subtitle">Start with a template or build your own from scratch.</string>
+    <string name="home_starter_rules_subtitle">Start with one of these suggested templates.</string>
     <string name="home_create_rule_from_this">Create rule from this</string>
     <string name="home_create_rule_from_scratch">Create rule from scratch</string>
-    <string name="home_see_more_templates">See more templates</string>
 
     <!-- Home - Recurring Notifications -->
     <string name="home_recurring_title">Recurring Notifications</string>
@@ -527,7 +526,6 @@
     <string name="rules_import_from_file">Import from file</string>
     <string name="rules_import_from_clipboard">Import from clipboard</string>
     <string name="rules_import_from_templates">Import from templates</string>
-    <string name="rules_new_rule">New rule</string>
     <string name="rules_search_placeholder">Search rules…</string>
     <string name="rules_search_clear">Clear search</string>
     <string name="rules_empty_title">No rules yet</string>
@@ -1514,4 +1512,16 @@
     <string name="backup_error_newer_version">This backup was made by a newer version of Notificapp. Update the app to restore it.</string>
     <string name="backup_error_corrupt">The backup content is damaged and can\'t be restored. Nothing was changed.</string>
     <string name="backup_error_generic">Something went wrong. Nothing was changed.</string>
+    <!-- App shell: center create button and create-rule sheet -->
+    <string name="nav_create_rule">Create rule</string>
+    <string name="create_rule_sheet_title">Create a rule</string>
+    <string name="create_rule_option_scratch_title">Start from scratch</string>
+    <string name="create_rule_option_scratch_body">Choose the apps, conditions and actions yourself</string>
+    <string name="create_rule_option_template_title">Use a template</string>
+    <string name="create_rule_option_template_body">Start from a ready-made rule and adjust it</string>
+    <string name="create_rule_option_notification_title">From a notification</string>
+    <string name="create_rule_option_notification_body">Pick a notification in your inbox and build a rule from it</string>
+    <!-- %1$s is replaced by a miniature of the bottom bar's create (+) button -->
+    <string name="home_create_hint" formatted="false">Or tap %1$s anytime to create a rule your way</string>
+    <string name="home_create_hint_a11y">Or tap the Create rule button in the bottom bar anytime to create a rule your way</string>
 </resources>

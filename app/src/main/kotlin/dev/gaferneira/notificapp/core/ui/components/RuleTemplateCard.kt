@@ -22,7 +22,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.getCategoryIcon
 
 /**
@@ -46,7 +48,7 @@ fun RuleTemplateCard(
     descriptionMaxLines: Int = Int.MAX_VALUE,
     statusText: String? = null,
 ) {
-    TonalCard(
+    NotificappCard(
         modifier = modifier
             .clip(shape)
             .clickable(
@@ -99,7 +101,7 @@ fun RuleTemplateCard(
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun RuleTemplateCardPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         RuleTemplateCard(
             category = "Finance",
             name = "Bank payment tracker",

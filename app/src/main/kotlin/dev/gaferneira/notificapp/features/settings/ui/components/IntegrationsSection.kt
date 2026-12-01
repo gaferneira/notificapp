@@ -10,7 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /** Integrations section: entry point to webhook management. */
 @Composable
@@ -34,7 +34,7 @@ internal fun IntegrationsSection(
 @Preview(showBackground = true)
 @Composable
 private fun IntegrationsSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         IntegrationsSection(onWebhooksClick = {}, modifier = Modifier.padding(16.dp))
     }
 }
@@ -42,7 +42,7 @@ private fun IntegrationsSectionPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun IntegrationsSectionPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         IntegrationsSection(onWebhooksClick = {}, modifier = Modifier.padding(16.dp))
     }
 }

@@ -33,8 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.ui.coil.AppIconData
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.RuleRef
 import dev.gaferneira.notificapp.util.timeAgo
@@ -54,7 +54,7 @@ internal fun NotificationCard(
     redactedByRule: RuleRef?,
     modifier: Modifier = Modifier,
 ) {
-    TonalCard(modifier = modifier) {
+    NotificappCard(modifier = modifier) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,

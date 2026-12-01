@@ -40,13 +40,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.LocalNotificappTokens
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.AppLogo
-import dev.gaferneira.notificapp.core.ui.components.IconBadge
 import dev.gaferneira.notificapp.core.ui.components.PagerDot
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.LocalAppTokens
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract.UiEvent
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingHighlight
@@ -125,7 +125,7 @@ private fun FirstStepTopBar() {
         // Privacy First badge
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = LocalAppTokens.current.badgeContainer,
+            color = LocalNotificappTokens.current.badgeContainer,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -170,7 +170,7 @@ private fun FirstStepHero() {
         Text(
             text = stringResource(R.string.onboarding_description),
             style = MaterialTheme.typography.bodyMedium,
-            color = LocalAppTokens.current.mutedOnBackground,
+            color = LocalNotificappTokens.current.mutedOnBackground,
             textAlign = TextAlign.Center,
             lineHeight = MaterialTheme.typography.bodyMedium.fontSize * 1.4,
         )
@@ -274,7 +274,7 @@ private fun HighlightCard(
     highlight: OnboardingHighlight,
     modifier: Modifier = Modifier,
 ) {
-    TonalCard(modifier = modifier) {
+    NotificappCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             IconBadge(icon = highlight.icon)
 
@@ -334,7 +334,7 @@ private fun HighlightInfoRow(label: String, value: String) {
 @Preview(showBackground = true, device = "id:pixel_5")
 @Composable
 private fun FirstStepContentPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         FirstStepContent(onEvent = {})
     }
 }
@@ -342,7 +342,7 @@ private fun FirstStepContentPreview() {
 @Preview(showBackground = true, device = "id:pixel_5", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FirstStepContentPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         FirstStepContent(onEvent = {})
     }
 }

@@ -28,8 +28,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.EditorMode
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
 import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorIssue
@@ -94,7 +94,7 @@ internal fun NeedsAttentionCard(
     modifier: Modifier = Modifier,
     showJumpButton: Boolean = false,
 ) {
-    TonalCard(modifier = modifier, style = NotificappStyles.warningCardStyle) {
+    NotificappCard(modifier = modifier, style = NotificappStyles.warningCardStyle) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.rule_editor_attention_title),
@@ -142,7 +142,7 @@ internal fun NeedsAttentionCard(
 /** One-line dismissible hint (template / notification prefill). */
 @Composable
 internal fun DismissibleHintCard(text: String, dismissLabel: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    TonalCard(modifier = modifier) {
+    NotificappCard(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

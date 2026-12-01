@@ -36,9 +36,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
 import dev.gaferneira.notificapp.core.ui.components.DryRunBadge
-import dev.gaferneira.notificapp.core.ui.components.StatusPill
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.ExtractionPreview
 import dev.gaferneira.notificapp.domain.model.FieldChange
@@ -175,7 +175,7 @@ private fun FailureMessage(failure: PreviewFailure, onRetry: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MatchCard(match: RuleMatchPreview, modifier: Modifier = Modifier) {
-    TonalCard(modifier = modifier) {
+    NotificappCard(modifier = modifier) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,

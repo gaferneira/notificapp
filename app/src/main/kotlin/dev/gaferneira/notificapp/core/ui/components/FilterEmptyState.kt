@@ -23,8 +23,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.LocalAppTokens
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.LocalNotificappTokens
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 private val EmptyStateIconSize = 48.dp
 
@@ -41,7 +41,7 @@ fun EmptyStateMessage(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val spacing = LocalAppTokens.current.spacing
+    val spacing = LocalNotificappTokens.current.spacing
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -101,7 +101,7 @@ fun FilterEmptyState(
 @Preview(showBackground = true)
 @Composable
 private fun FilterEmptyStatePreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         FilterEmptyState(onClearFilters = {})
     }
 }
@@ -109,7 +109,7 @@ private fun FilterEmptyStatePreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun FilterEmptyStateDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         FilterEmptyState(onClearFilters = {})
     }
 }

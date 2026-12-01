@@ -29,9 +29,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.gaferneira.notificapp.core.ui.components.IconBadge
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /** A titled group of settings rows: a heading (TalkBack heading) above a tonal card. */
 @Composable
@@ -53,7 +53,7 @@ internal fun SettingsSection(
                 .padding(horizontal = 4.dp)
                 .semantics { heading() },
         )
-        TonalCard(content = content)
+        NotificappCard(content = content)
     }
 }
 
@@ -197,7 +197,7 @@ private fun SettingsRowText(
 @Preview(showBackground = true)
 @Composable
 private fun SettingsSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         SettingsSection(title = "Section", modifier = Modifier.padding(16.dp)) {
             SettingsNavigationRow(Icons.Default.Notifications, "Navigate", onClick = {}, subtitle = "Subtitle")
             SettingsDivider()
@@ -211,7 +211,7 @@ private fun SettingsSectionPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun SettingsSectionPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         SettingsSection(title = "Section", modifier = Modifier.padding(16.dp)) {
             SettingsNavigationRow(Icons.Default.Notifications, "Navigate", onClick = {}, subtitle = "Subtitle")
             SettingsDivider()

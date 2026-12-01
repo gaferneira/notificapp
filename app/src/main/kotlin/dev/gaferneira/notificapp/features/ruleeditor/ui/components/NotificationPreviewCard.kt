@@ -18,7 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Card showing a notification (app name, title, content) followed by its extracted field
@@ -38,7 +38,7 @@ fun NotificationPreviewCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -93,7 +93,7 @@ fun ExtractedFieldChips(fields: List<ExtractedField>, modifier: Modifier = Modif
 @Preview(showBackground = true, name = "PreviewCard Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun NotificationPreviewCardPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         NotificationPreviewCard(
             appName = "ICA Bank",
             title = "Purchase confirmed",

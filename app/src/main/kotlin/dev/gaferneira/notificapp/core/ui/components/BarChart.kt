@@ -36,7 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -192,7 +192,7 @@ private fun previewEntries(count: Int, value: (Int) -> Int) = List(count) { BarC
 
 @Composable
 private fun BarChartPreviewContent() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(16.dp)) {
             BarChart(entries = previewEntries(7) { 0 }, contentDescription = "No activity")
             BarChart(entries = previewEntries(7) { (it * 3) % 5 + 1 }, contentDescription = "7 days", maxLabel = "Max 5")

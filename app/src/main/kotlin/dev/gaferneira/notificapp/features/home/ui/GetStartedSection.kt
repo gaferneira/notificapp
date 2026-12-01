@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,24 +29,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.ProgressBar
+import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplateInfo
-import dev.gaferneira.notificapp.core.ui.components.SectionHeader
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
-import dev.gaferneira.notificapp.core.ui.theme.NotificappStyles
 import dev.gaferneira.notificapp.features.home.contract.MonitoringStatus
 import kotlinx.collections.immutable.ImmutableList
 
 private const val STEP_COUNT = 3
-private val STEP_ICON_SIZE = 24.dp
-private val STEP_GAP = 12.dp
-private val CONNECTOR_WIDTH = 2.dp
 
 /**
  * First-run checklist: notification access, monitored apps, first rule. Steps 1-2 are derived from
  * [MonitoringStatus] (no persisted state) and collapse into one-line rows; step 3 is the active
- * step and hosts the starter templates. It replaces the monitoring banner while no rule exists.
+ * step and hosts the starter templates plus a hint pointing at the bottom bar's create button. It replaces the monitoring banner while no rule exists.
  *
  * Step 3 is deliberately not gated on steps 1-2: people can explore templates before granting access.
  */
@@ -59,17 +55,17 @@ internal fun GetStartedSection(
     onEnableAccess: () -> Unit,
     onManageApps: () -> Unit,
     onCreateFromTemplate: (RuleTemplateInfo) -> Unit,
-    onCreateFromScratch: () -> Unit,
-    onSeeMoreTemplates: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     val hasApps = monitoring.monitoredAppCount > 0
     val completedSteps = listOf(monitoring.isListenerEnabled, hasApps).count { it }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(tokens.spacing.headerGap)) {
         ChecklistHeader(completedSteps = completedSteps)
 
-        TonalCard {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        NotificappCard {
+            Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs)) {
                 ChecklistStepRow(
                     done = monitoring.isListenerEnabled,
                     title = stringResource(
@@ -98,8 +94,6 @@ internal fun GetStartedSection(
                 CurrentStepContent(
                     templates = templates,
                     onCreateFromTemplate = onCreateFromTemplate,
-                    onCreateFromScratch = onCreateFromScratch,
-                    onSeeMoreTemplates = onSeeMoreTemplates,
                 )
             }
         }
@@ -111,29 +105,28 @@ internal fun GetStartedSection(
 private fun CurrentStepContent(
     templates: ImmutableList<RuleTemplateInfo>,
     onCreateFromTemplate: (RuleTemplateInfo) -> Unit,
-    onCreateFromScratch: () -> Unit,
-    onSeeMoreTemplates: () -> Unit,
 ) {
-    val connectorColor = MaterialTheme.colorScheme.outlineVariant
+    val tokens = NotificappTheme.tokens
+    val connectorColor = tokens.colors.hairline
+    val stepIconSize = tokens.sizes.icon
+    val connectorWidth = tokens.border.hairline * 2
     Column(
         modifier = Modifier
             .drawBehind {
-                val x = STEP_ICON_SIZE.toPx() / 2
-                drawLine(connectorColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = CONNECTOR_WIDTH.toPx())
+                val x = stepIconSize.toPx() / 2
+                drawLine(connectorColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = connectorWidth.toPx())
             }
-            .padding(start = STEP_ICON_SIZE + STEP_GAP, top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = stepIconSize + tokens.spacing.md, top = tokens.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.md),
     ) {
         Text(
             text = stringResource(R.string.home_starter_rules_subtitle),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = tokens.colors.textSecondary,
         )
         StarterTemplates(
             templates = templates,
             onCreateFromTemplate = onCreateFromTemplate,
-            onCreateFromScratch = onCreateFromScratch,
-            onSeeMoreTemplates = onSeeMoreTemplates,
             cardStyle = NotificappStyles.innerPanelStyle,
             cardShape = MaterialTheme.shapes.medium,
         )
@@ -142,8 +135,9 @@ private fun CurrentStepContent(
 
 @Composable
 private fun ChecklistHeader(completedSteps: Int) {
+    val tokens = NotificappTheme.tokens
     val progressText = stringResource(R.string.home_checklist_progress, completedSteps, STEP_COUNT)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -152,18 +146,13 @@ private fun ChecklistHeader(completedSteps: Int) {
             SectionHeader(title = stringResource(R.string.home_checklist_title))
             Text(
                 text = progressText,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = tokens.textStyles.numeric,
+                color = tokens.colors.textSecondary,
             )
         }
-        LinearProgressIndicator(
-            progress = { completedSteps / STEP_COUNT.toFloat() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .semantics { contentDescription = progressText },
-            color = MaterialTheme.colorScheme.secondary,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        ProgressBar(
+            progress = completedSteps / STEP_COUNT.toFloat(),
+            modifier = Modifier.semantics { contentDescription = progressText },
         )
     }
 }
@@ -180,6 +169,7 @@ private fun ChecklistStepRow(
     onClick: (() -> Unit)?,
     current: Boolean = false,
 ) {
+    val tokens = NotificappTheme.tokens
     val currentStepLabel = if (current) stringResource(R.string.home_checklist_current_step) else null
     Row(
         modifier = Modifier
@@ -195,19 +185,19 @@ private fun ChecklistStepRow(
             .semantics(mergeDescendants = true) {
                 if (currentStepLabel != null) stateDescription = currentStepLabel
             }
-            .heightIn(min = 48.dp),
+            .heightIn(min = tokens.sizes.minTouchTarget),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(STEP_GAP),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
     ) {
         Icon(
             imageVector = if (done) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
             contentDescription = null,
             tint = when {
-                done -> MaterialTheme.colorScheme.secondary
+                done -> tokens.colors.success
                 current -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.outline
             },
-            modifier = Modifier.size(STEP_ICON_SIZE),
+            modifier = Modifier.size(tokens.sizes.icon),
         )
         Text(
             text = title,
@@ -222,7 +212,7 @@ private fun ChecklistStepRow(
                 text = actionLabel,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.secondary,
+                color = MaterialTheme.colorScheme.primary,
             )
 
             onClick != null -> Icon(

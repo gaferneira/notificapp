@@ -5,7 +5,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
@@ -102,7 +102,7 @@ private val samplePreview = ExtractionPreview(
 
 @Composable
 private fun PreviewContent(state: UiState, isAppLaunchable: Boolean = true) {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         NotificationDetailScreenContent(
             uiState = state,
             snackbarHostState = remember { SnackbarHostState() },
@@ -159,7 +159,7 @@ private fun NotificationDetailLoadingPreview() = PreviewContent(UiState())
 @Preview(showBackground = true)
 @Composable
 private fun TestRulesPreviewSheetPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         TestRulesPreviewContent(
             preview = samplePreview,
             failure = null,
@@ -174,7 +174,7 @@ private fun TestRulesPreviewSheetPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 1.6f)
 @Composable
 private fun TestRulesPreviewSheetDarkLargeFontPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         TestRulesPreviewContent(
             preview = samplePreview,
             failure = null,

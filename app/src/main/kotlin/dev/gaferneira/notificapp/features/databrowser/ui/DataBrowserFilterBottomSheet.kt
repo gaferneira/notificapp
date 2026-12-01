@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.AppFilterSection
 import dev.gaferneira.notificapp.core.ui.components.AppPickerGroup
 import dev.gaferneira.notificapp.core.ui.components.AppPickerOption
@@ -52,7 +53,6 @@ import dev.gaferneira.notificapp.core.ui.components.FilterSectionTitle
 import dev.gaferneira.notificapp.core.ui.components.FilterSheetFooter
 import dev.gaferneira.notificapp.core.ui.components.SelectableFilterChip
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.features.databrowser.contract.DataBrowserFilterSheetContract.UiEffect
@@ -400,7 +400,7 @@ private val previewApps = listOf(FilterOption("com.ica", "ICA"), FilterOption("c
 @Preview(showBackground = true)
 @Composable
 private fun DataBrowserFilterSheetPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         DataBrowserFilterSheetContent(
             uiState = UiState(
                 draft = DataBrowserFilter(
@@ -424,7 +424,7 @@ private fun DataBrowserFilterSheetPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f, heightDp = 640)
 @Composable
 private fun DataBrowserFilterSheetLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         DataBrowserFilterSheetContent(
             uiState = UiState(valueMinInput = "500", valueMaxInput = "50", rangeError = ValueRangeError.MIN_ABOVE_MAX),
             ruleOptions = previewRules,
@@ -437,7 +437,7 @@ private fun DataBrowserFilterSheetLargeFontDarkPreview() {
 @Preview(showBackground = true, name = "No extracting rules")
 @Composable
 private fun DataBrowserFilterSheetEmptyPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         DataBrowserFilterSheetContent(uiState = UiState(), ruleOptions = emptyList(), appOptions = emptyList(), onEvent = {})
     }
 }

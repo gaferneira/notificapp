@@ -22,8 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.AppLogo
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 
 /** About section: app identity, version, description and legal links. */
 @Composable
@@ -124,7 +124,7 @@ internal fun rememberUrlOpener(): (String) -> Unit {
 @Preview(showBackground = true)
 @Composable
 private fun AboutSectionPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AboutSection(
             versionName = "1.0.0",
             onOpenPrivacyPolicy = {},
@@ -137,7 +137,7 @@ private fun AboutSectionPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun AboutSectionPreviewDark() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         AboutSection(
             versionName = "1.0.0",
             onOpenPrivacyPolicy = {},

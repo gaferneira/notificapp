@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * A multi-select filter chip whose selected state is conveyed by a check icon in addition to
@@ -53,7 +53,7 @@ fun SelectableFilterChip(
 @Preview(showBackground = true)
 @Composable
 private fun SelectableFilterChipPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectableFilterChip(selected = true, onClick = {}, label = "Finance · 3")
             SelectableFilterChip(selected = false, onClick = {}, label = "Deliveries · 1")
@@ -65,7 +65,7 @@ private fun SelectableFilterChipPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun SelectableFilterChipDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectableFilterChip(selected = true, onClick = {}, label = "Finance · 3")
             SelectableFilterChip(selected = false, onClick = {}, label = "Deliveries · 1")

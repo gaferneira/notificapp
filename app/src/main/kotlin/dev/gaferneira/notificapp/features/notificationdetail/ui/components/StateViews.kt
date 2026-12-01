@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.TonalCard
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 
 @Composable
 internal fun LoadingState(modifier: Modifier = Modifier) {
@@ -112,7 +112,7 @@ internal fun MatchedRulesHeader(
 
 @Composable
 internal fun EmptyExecutions(onCreateRule: () -> Unit, modifier: Modifier = Modifier) {
-    TonalCard(modifier = modifier) {
+    NotificappCard(modifier = modifier) {
         Text(
             text = stringResource(R.string.notification_detail_empty_title),
             style = MaterialTheme.typography.titleSmall,

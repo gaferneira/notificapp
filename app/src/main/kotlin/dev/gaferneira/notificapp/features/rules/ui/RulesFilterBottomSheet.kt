@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.AppFilterSection
 import dev.gaferneira.notificapp.core.ui.components.AppPickerGroup
 import dev.gaferneira.notificapp.core.ui.components.AppPickerOption
@@ -57,7 +58,6 @@ import dev.gaferneira.notificapp.core.ui.components.FilterSheetFooter
 import dev.gaferneira.notificapp.core.ui.components.SegmentedChoiceGroup
 import dev.gaferneira.notificapp.core.ui.components.SelectableFilterChip
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilter
 import dev.gaferneira.notificapp.features.rules.contract.RulesFilterContract
@@ -392,7 +392,7 @@ private fun previewState(
 @Preview(showBackground = true)
 @Composable
 private fun FilterBottomSheetPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         FilterBottomSheetContent(
             uiState = previewState(
                 draft = RuleFilter(
@@ -411,7 +411,7 @@ private fun FilterBottomSheetPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f, heightDp = 640)
 @Composable
 private fun FilterBottomSheetLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         FilterBottomSheetContent(uiState = previewState(), onEvent = {})
     }
 }
@@ -420,7 +420,7 @@ private fun FilterBottomSheetLargeFontDarkPreview() {
 @Composable
 private fun FilterBottomSheetManyAppsPreview() {
     val many = List(12) { AppOption("com.app$it", "A rather long application display name number $it", it) }
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         FilterBottomSheetContent(
             uiState = previewState(
                 draft = RuleFilter(selectedApps = many.map { it.packageName }.toSet()),
@@ -434,7 +434,7 @@ private fun FilterBottomSheetManyAppsPreview() {
 @Preview(showBackground = true, name = "Empty")
 @Composable
 private fun FilterBottomSheetEmptyPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         FilterBottomSheetContent(uiState = RulesFilterContract.UiState(), onEvent = {})
     }
 }

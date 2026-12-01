@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * One dismissible chip of [DismissibleChipsRow].
@@ -84,7 +84,7 @@ private val previewChips = listOf(
 @Preview(showBackground = true)
 @Composable
 private fun DismissibleChipsRowPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         DismissibleChipsRow(chips = previewChips, onRemove = {})
     }
 }
@@ -92,7 +92,7 @@ private fun DismissibleChipsRowPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun DismissibleChipsRowDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         DismissibleChipsRow(chips = previewChips, onRemove = {})
     }
 }

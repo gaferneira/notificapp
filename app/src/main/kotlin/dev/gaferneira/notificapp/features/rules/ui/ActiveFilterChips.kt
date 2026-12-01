@@ -6,9 +6,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.DismissibleChip
 import dev.gaferneira.notificapp.core.ui.components.DismissibleChipsRow
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilter
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilterChip
 
@@ -59,7 +59,7 @@ private val previewNames = mapOf("com.ica" to "ICA", "com.klarna" to "Klarna")
 @Preview(showBackground = true)
 @Composable
 private fun ActiveFilterChipsPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         ActiveFilterChips(filter = previewFilter, appNames = previewNames, onRemove = {})
     }
 }
@@ -67,7 +67,7 @@ private fun ActiveFilterChipsPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
 @Composable
 private fun ActiveFilterChipsDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         ActiveFilterChips(filter = previewFilter, appNames = previewNames, onRemove = {})
     }
 }

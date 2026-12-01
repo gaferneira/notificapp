@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.AppFilterSection
 import dev.gaferneira.notificapp.core.ui.components.AppPickerGroup
 import dev.gaferneira.notificapp.core.ui.components.AppPickerOption
@@ -38,7 +39,6 @@ import dev.gaferneira.notificapp.core.ui.components.FilterSectionTitle
 import dev.gaferneira.notificapp.core.ui.components.FilterSheetFooter
 import dev.gaferneira.notificapp.core.ui.components.SegmentedChoiceGroup
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilter
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilterContract
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilterContract.AppOption
@@ -218,7 +218,7 @@ private val previewApps = persistentListOf(
 @Preview(showBackground = true)
 @Composable
 private fun InboxFilterSheetPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         InboxFilterSheetContent(
             uiState = InboxFilterContract.UiState(
                 draft = InboxFilter(selectedApps = setOf("com.ica"), status = Status.UNPROCESSED),
@@ -235,7 +235,7 @@ private fun InboxFilterSheetPreview() {
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f, heightDp = 640)
 @Composable
 private fun InboxFilterSheetLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true, dynamicColor = false) {
+    NotificappTheme(darkTheme = true) {
         InboxFilterSheetContent(
             uiState = InboxFilterContract.UiState(
                 withNotificationsApps = previewApps,
@@ -251,7 +251,7 @@ private fun InboxFilterSheetLargeFontDarkPreview() {
 @Composable
 private fun InboxFilterSheetManyAppsPreview() {
     val many = List(12) { AppOption("com.app$it", "A rather long application display name number $it", it) }
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         InboxFilterSheetContent(
             uiState = InboxFilterContract.UiState(
                 draft = InboxFilter(selectedApps = many.map { it.packageName }.toSet()),
@@ -268,7 +268,7 @@ private fun InboxFilterSheetManyAppsPreview() {
 @Preview(showBackground = true, name = "Empty")
 @Composable
 private fun InboxFilterSheetEmptyPreview() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         InboxFilterSheetContent(uiState = InboxFilterContract.UiState(), onEvent = {})
     }
 }

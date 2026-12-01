@@ -8,8 +8,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.intl.Locale
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplates
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.home.contract.HomeEvent
 import dev.gaferneira.notificapp.features.home.contract.HomeSection
 import dev.gaferneira.notificapp.features.home.contract.HomeUiState
@@ -34,12 +34,11 @@ class HomeScreenContentTest {
         onEnableAccess: () -> Unit = {},
     ) {
         composeRule.setContent {
-            NotificappTheme(dynamicColor = false) {
+            NotificappTheme {
                 HomeScreenContent(
                     uiState = uiState,
                     onEvent = onEvent,
                     navigateTo = { _, _ -> },
-                    onBrowseTemplates = {},
                     onEnableAccess = onEnableAccess,
                 )
             }
@@ -96,7 +95,7 @@ class HomeScreenContentTest {
     }
 
     @Test
-    fun firstRun_showsChecklistAndHidesFab() {
+    fun firstRun_showsChecklistAndPointsToCreateButton() {
         setContent(
             HomeUiState(
                 monitoring = MonitoringStatus(isListenerEnabled = false, monitoredAppCount = 0, ruleCount = 0),
@@ -107,7 +106,9 @@ class HomeScreenContentTest {
 
         // SectionHeader renders its title uppercased.
         composeRule.onNodeWithText(string(R.string.home_checklist_title).uppercase(Locale.current.platformLocale)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.home_new_rule)).assertDoesNotExist()
+        // The first-rule step teaches the bottom bar's "+" instead of duplicating its actions.
+        composeRule.onNodeWithContentDescription(string(R.string.home_create_hint_a11y)).assertExists()
+        composeRule.onNodeWithText(string(R.string.home_create_rule_from_scratch)).assertDoesNotExist()
     }
 
     @Test

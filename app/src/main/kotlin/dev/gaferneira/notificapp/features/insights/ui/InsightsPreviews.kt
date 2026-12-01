@@ -4,7 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppActivity
@@ -76,7 +76,7 @@ private fun sampleSummary() = InsightsSummary(
 
 @Composable
 private fun InsightsPreviewContent() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         InsightsScreenContent(
             uiState = InsightsUiState(period = InsightsPeriod.DAYS_7, summary = sampleSummary(), isLoading = false),
             onEvent = {},
@@ -95,7 +95,7 @@ private fun InsightsPreviewDark() = InsightsPreviewContent()
 
 @Composable
 private fun ActionBreakdownPreviewContent() {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         Surface { ActionBreakdownContent(state = sampleBreakdown(), onRuleClick = {}) }
     }
 }

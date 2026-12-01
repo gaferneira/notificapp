@@ -20,7 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiEvent
@@ -121,7 +121,7 @@ private val previewExtractAction = RuleAction(id = "1", type = ActionType.SAVE_D
 
 @Composable
 private fun AdvancedPreviewHost(rule: RuleUiModel) {
-    NotificappTheme(dynamicColor = false) {
+    NotificappTheme {
         SettingsSection(uiState = UiState(rule = rule), onEvent = {}, modifier = Modifier.padding(16.dp))
     }
 }
