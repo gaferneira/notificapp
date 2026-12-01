@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Notificapp"
 include(":app")
- 
+include(":qa-fixture")

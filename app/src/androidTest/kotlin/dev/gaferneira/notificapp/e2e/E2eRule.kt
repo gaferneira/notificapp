@@ -1,0 +1,60 @@
+package dev.gaferneira.notificapp.e2e
+
+import android.util.Log
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.AssumptionViolatedException
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
+import java.io.File
+
+/**
+ * Wraps one E2E test: assumes the fixture is installed, provisions permissions, starts from a clean state
+ * (no leftover `QA E2E` rules, deleted through the Rules UI, and no fixture notifications), and on failure saves a screenshot and UI hierarchy dump under
+ * `<externalFilesDir>/e2e-failures/` (path logged under tag [QaFixture.TAG]). Cleanup runs again afterwards.
+ */
+internal class E2eRule : TestRule {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val device: UiDevice = UiDevice.getInstance(instrumentation)
+    val targetContext = instrumentation.targetContext
+    val ui = E2eUi(device, targetContext)
+    val fixture = QaFixture(instrumentation, device, ui)
+    val app = NotificappRobot(instrumentation, device, ui)
+
+    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
+        override fun evaluate() {
+            fixture.assumeInstalled()
+            fixture.provision()
+            resetState()
+            try {
+                base.evaluate()
+            } catch (e: AssumptionViolatedException) {
+                throw e
+            } catch (t: Throwable) {
+                saveScreenshot(description)
+                throw t
+            } finally {
+                runCatching { resetState() }.onFailure { Log.w(QaFixture.TAG, "Cleanup failed", it) }
+                device.pressHome()
+            }
+        }
+    }
+
+    private fun resetState() {
+        app.launch()
+        val removed = app.deleteTestRules()
+        if (removed > 0) Log.i(QaFixture.TAG, "Removed $removed '${NotificappRobot.RULE_NAME_PREFIX}' rule(s)")
+        fixture.clearNotifications()
+        device.pressHome()
+    }
+
+    private fun saveScreenshot(description: Description) {
+        val dir = File(targetContext.getExternalFilesDir(null), "e2e-failures").apply { mkdirs() }
+        val file = File(dir, "${description.className.substringAfterLast('.')}_${description.methodName}.png")
+        val saved = device.takeScreenshot(file)
+        runCatching { device.dumpWindowHierarchy(File(dir, file.nameWithoutExtension + ".xml")) }
+        Log.e(QaFixture.TAG, "Test failed; screenshot ${if (saved) "saved to" else "could not be saved to"} ${file.absolutePath}")
+    }
+}

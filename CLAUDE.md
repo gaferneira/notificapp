@@ -36,6 +36,7 @@ Prefer these docs over inlining their content here. Read the relevant one **befo
 | See behavior specifications | `docs/specs/[area]/spec.md` — **keep in sync** (see rule below) |
 | Check file-specific coding rules | `.firebender/rules/*.mdc` (local tooling, not committed — skip if absent) |
 | Run tests / format | `./gradlew test` · `./gradlew spotlessApply` |
+| Run the cross-app E2E checks (notification fixture + UI Automator) | `docs/release/qa-automation.md` · `ANDROID_SERIAL=<emulator> scripts/qa-e2e.sh` |
 | Cut a release (version bump, changelog, tag) | `scripts/release.sh` — see `docs/RELEASING.md` (version lives in `version.properties`) |
 
 **`docs/specs/` sync rule:** a PR that changes behavior updates the affected `docs/specs/<area>/spec.md` in the same PR (no delta specs, no archive step). Task planning for larger changes uses ODD in `odd/tasks/` (gitignored).

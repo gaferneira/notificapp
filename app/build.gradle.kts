@@ -238,6 +238,7 @@ dependencies {
 
     // Android Testing
     androidTestImplementation(libs.bundles.android.test)
+    androidTestImplementation(libs.androidx.test.uiautomator)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.kotlinx.coroutines.test)

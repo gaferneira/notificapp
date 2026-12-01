@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/run_marker" />
+
+    <EditText
+        android:id="@+id/marker_input"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:autofillHints="no"
+        android:inputType="textNoSuggestions|textCapCharacters"
+        android:singleLine="true" />
+
+    <Button
+        android:id="@+id/post_bank_alert"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/post_bank_alert" />
+
+    <Button
+        android:id="@+id/send_chat_alerts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/send_chat_alerts" />
+
+    <Button
+        android:id="@+id/clear_test_alerts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/clear_test_alerts" />
+
+    <TextView
+        android:id="@+id/status_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/status_idle" />
+
+</LinearLayout>

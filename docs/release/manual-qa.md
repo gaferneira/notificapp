@@ -2,7 +2,7 @@
 
 Run on the **signed, minified release build** (`./gradlew assembleRelease`, R8 + resource shrinking enabled), not debug. R8 problems (missing keep rules for serialization, WorkManager workers, Hilt, SQLCipher) usually only show here.
 
-Record device model, Android version, build hash and date for each pass. See the [Android QA automation plan](qa-automation.md) for the proposed notification fixture and emulator tests; keep the physical-device checks until their coverage is demonstrated.
+Record device model, Android version, build hash and date for each pass. See the [Android QA automation plan](qa-automation.md) for the notification fixture and emulator tests; keep the physical-device checks until their coverage is demonstrated.
 
 ## Test matrix
 

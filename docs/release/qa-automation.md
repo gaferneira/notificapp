@@ -1,6 +1,6 @@
 # Android QA automation plan
 
-**Status: proposed.** The notification fixture APK and end-to-end tests described here are not implemented yet. See [manual QA](manual-qa.md) for the current release checklist.
+**Status: first slice implemented.** The notification fixture ([`qa-fixture/`](../../qa-fixture/README.md)) and the two end-to-end checks below run on a local emulator. The Gradle-managed emulator and CI job are not set up yet. See [manual QA](manual-qa.md) for the current release checklist.
 
 ## Use a real notification fixture
 
@@ -20,9 +20,22 @@ Select the fixture from Notificapp's app picker and grant Notificapp notificatio
 
 Prefer the native test stack over adding Maestro as the main suite: the repo already has an instrumentation runner and Compose tests, and UI Automator can cover the system UI those tests can't. Keep broad logic coverage in JVM tests and only a few flows in the cross-app suite.
 
+## Run the end-to-end checks
+
+The checks live in `app/src/androidTest/kotlin/dev/gaferneira/notificapp/e2e/`. Run them against an emulator, not a personal phone:
+
+```bash
+ANDROID_SERIAL=emulator-5554 scripts/qa-e2e.sh                                # all checks
+ANDROID_SERIAL=emulator-5554 scripts/qa-e2e.sh DismissWithEvidenceE2ETest     # one class
+```
+
+The script installs the debug app, its test APK and the fixture, then runs the tests with `am instrument`. It avoids `connectedAndroidTest`, which uninstalls the app and its data afterwards. The tests grant notification access and posting permission through shell commands, select the fixture in the app picker, and only create or delete rules whose names start with `QA E2E`. On failure they save a screenshot and UI dump to the app's external files directory under `e2e-failures/`.
+
+Other rules on the device that match the fixture's alerts still run. The assertions are isolated by unique rule names and markers, but an "all apps" rule with an audible action will fire during the run.
+
 ## First two end-to-end checks
 
-1. **Bank notification to typed record.** Post a synthetic alert and find it in Inbox. Create an extraction rule from that notification. Post a second alert with a unique marker and assert that the Data tab shows its typed amount, currency, and merchant.
+1. **Bank notification to typed record.** Post a synthetic alert and find it in Inbox. Create an extraction rule from that notification. Post a second alert with a unique marker and assert that the Data tab shows its typed amount, currency, and merchant. The currency is part of the typed amount value (for example `EUR 17.25`), not a separate field.
 2. **Dismiss with evidence.** Post a matching alert and a non-matching control with distinct markers. Verify that only the matching alert is absent from the shade, and that Notificapp records its dismiss outcome. Check the control remains visible so a notification-permission or posting failure can't make the test pass.
 
-Wait for observable state with a bounded timeout rather than fixed sleeps. Clear fixture notifications and isolate test rules and data between runs. On failures, keep screenshots or targeted logs from the synthetic-only environment. Use the same fixture for the [manual release checklist](manual-qa.md) once available.
+Wait for observable state with a bounded timeout rather than fixed sleeps. Clear fixture notifications and isolate test rules and data between runs. On failures, keep screenshots or targeted logs from the synthetic-only environment. Use the same fixture for the synthetic notifications in the [manual release checklist](manual-qa.md).

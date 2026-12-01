@@ -3,6 +3,7 @@
 .gradle
 .kotlin/
 /build
+/qa-fixture/build/
 /buildSrc/build/
 /captures
 .externalNativeBuild
