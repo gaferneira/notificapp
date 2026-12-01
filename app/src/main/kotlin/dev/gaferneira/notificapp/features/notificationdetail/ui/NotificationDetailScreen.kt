@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,7 @@ fun NotificationDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(notificationId) {
@@ -83,9 +85,9 @@ fun NotificationDetailScreen(
         when (effect) {
             is UiEffect.NavigateBack -> viewModel.onEvent(UiEvent.OnBackClicked)
             is UiEffect.OpenApp -> if (!launchApp(context, effect.packageName)) {
-                snackbarHostState.showSnackbar(context.getString(R.string.notification_detail_message_open_app_failed))
+                snackbarHostState.showSnackbar(resources.getString(R.string.notification_detail_message_open_app_failed))
             }
-            is UiEffect.ShowMessage -> snackbarHostState.showSnackbar(context.getString(effect.message.textRes()))
+            is UiEffect.ShowMessage -> snackbarHostState.showSnackbar(resources.getString(effect.message.textRes()))
         }
     }
 

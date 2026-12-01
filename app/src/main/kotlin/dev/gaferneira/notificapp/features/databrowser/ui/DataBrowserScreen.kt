@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -143,6 +144,7 @@ fun DataBrowserScreen(
     val records = viewModel.records.collectAsLazyPagingItems()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val ioDispatcher = LocalIoDispatcher.current
 
@@ -159,7 +161,7 @@ fun DataBrowserScreen(
             is DataBrowserEffect.RequestExportSink -> {
                 coroutineScope.launch {
                     val shared = exportAndShare(context, ioDispatcher, viewModel::exportTo, effect.format)
-                    if (!shared) snackbarHostState.showSnackbar(context.getString(R.string.data_error_export))
+                    if (!shared) snackbarHostState.showSnackbar(resources.getString(R.string.data_error_export))
                 }
             }
         }

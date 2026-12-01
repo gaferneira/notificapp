@@ -998,7 +998,7 @@
     <string name="matching_logic_detected_cmp_eq">Equals</string>
     <string name="matching_logic_detected_unit_label">Currency or unit (optional)</string>
     <string name="matching_logic_detected_unit_hint_amount">e.g., EUR</string>
-    <string name="matching_logic_detected_unit_hint_number">e.g., %, GB</string>
+    <string name="matching_logic_detected_unit_hint_number" formatted="false">e.g., %, GB</string>
     <string name="matching_logic_detected_matches">Matches: %1$s %2$s %3$s</string>
     <string name="matching_logic_detected_no_match">Doesn\'t match: %1$s %2$s %3$s</string>
     <string name="matching_logic_detected_matches_has">Matches: %1$s</string>

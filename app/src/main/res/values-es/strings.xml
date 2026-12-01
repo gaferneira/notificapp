@@ -864,7 +864,7 @@
     <string name="matching_logic_detected_cmp_eq">Igual a</string>
     <string name="matching_logic_detected_unit_label">Moneda o unidad (opcional)</string>
     <string name="matching_logic_detected_unit_hint_amount">p. ej., EUR</string>
-    <string name="matching_logic_detected_unit_hint_number">p. ej., %, GB</string>
+    <string name="matching_logic_detected_unit_hint_number" formatted="false">p. ej., %, GB</string>
     <string name="matching_logic_detected_matches">Coincide: %1$s %2$s %3$s</string>
     <string name="matching_logic_detected_no_match">No coincide: %1$s %2$s %3$s</string>
     <string name="matching_logic_detected_matches_has">Coincide: %1$s</string>

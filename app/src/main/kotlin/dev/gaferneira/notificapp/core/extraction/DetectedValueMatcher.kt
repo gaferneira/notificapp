@@ -156,5 +156,5 @@ internal object DetectedValueMatcher {
     private val NUMBER_TEXT = Regex("""-?\d(?:[\d.,'\u2019 \u00A0\u202F]*\d)?""")
 
     /** Numbers never depend on the reference day; any fixed value works. */
-    private val REFERENCE_DATE: LocalDate = LocalDate.EPOCH
+    private val REFERENCE_DATE: LocalDate = LocalDate.of(1970, 1, 1)
 }
