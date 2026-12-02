@@ -44,11 +44,13 @@ class EnforceRetentionUseCase @Inject constructor(
     private fun RetentionPeriod.toDaysOrNull(): Long? = when (this) {
         RetentionPeriod.DAYS_30 -> DAYS_30
         RetentionPeriod.DAYS_90 -> DAYS_90
+        RetentionPeriod.DAYS_365 -> DAYS_365
         RetentionPeriod.NEVER -> null
     }
 
     private companion object {
         const val DAYS_30 = 30L
         const val DAYS_90 = 90L
+        const val DAYS_365 = 365L
     }
 }

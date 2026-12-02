@@ -1399,6 +1399,7 @@
     <string name="settings_retention_subtitle">Cuánto tiempo conservar las notificaciones. Los datos extraídos y el historial se conservan.</string>
     <string name="settings_retention_30_days">30 días</string>
     <string name="settings_retention_90_days">90 días</string>
+    <string name="settings_retention_1_year">1 año</string>
     <string name="settings_retention_forever">Para siempre</string>
     <string name="settings_storage_subtitle">Tamaño de la base de datos y cantidad de registros</string>
     <string name="settings_storage_database_size">Tamaño de la base de datos</string>

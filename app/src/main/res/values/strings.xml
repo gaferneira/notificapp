@@ -1394,6 +1394,7 @@
     <string name="settings_retention_subtitle">How long to keep notifications. Extracted data and history are kept.</string>
     <string name="settings_retention_30_days">30 days</string>
     <string name="settings_retention_90_days">90 days</string>
+    <string name="settings_retention_1_year">1 year</string>
     <string name="settings_retention_forever">Forever</string>
     <string name="settings_storage_subtitle">Database size and row counts</string>
     <string name="settings_storage_database_size">Database size</string>
