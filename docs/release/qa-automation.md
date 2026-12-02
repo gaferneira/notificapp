@@ -33,6 +33,31 @@ The script installs the debug app, its test APK and the fixture, then runs the t
 
 Other rules on the device that match the fixture's alerts still run. The assertions are isolated by unique rule names and markers, but an "all apps" rule with an audible action will fire during the run.
 
+## Compose preview screenshot tests
+
+JVM-only (Layoutlib, no device or emulator) screenshot tests built on AGP test suites; the standalone `com.android.compose.screenshot` plugin is unmaintained and not used. The suite is `screenshotTest`, configured in `app/build.gradle.kts` (`testOptions.screenshotTests`) and enabled by two experimental flags in `gradle.properties`. Sources live in `app/src/screenshotTest/kotlin/.../screenshot/`:
+
+- `component/Shot<Component>.kt`: one `@PreviewTest` per `core/designsystem/component` component, light and dark, with its states grouped into a single compact image.
+- `ScreenSmokeShots.kt`: a few light-only whole-screen shots (Settings hub at Pixel 7 size, proving it fits without scrolling; Rule details; empty Inbox). Every shot must not depend on the date or time zone it renders in: fixtures use fixed timestamps and absolute times render in UTC. Screens that show a relative time ("3 hours ago", e.g. Notification detail) are covered by their Compose UI tests and the component shots instead.
+
+```bash
+./gradlew testDebugScreenshotTestDefaultTestSuite     # validate against the references (fails on any pixel diff)
+./gradlew updateDebugScreenshotTestDefaultTestSuite   # re-record the references
+```
+
+References are committed under `app/src/screenshotTestDefaultDebug/reference/`; the failure report with diffs is `app/build/reports/tests/testDebugScreenshotTestDefaultTestSuite/index.html`.
+
+| Change | What to do |
+| --- | --- |
+| Intended visual change to a design-system component, token or theme | Run `update`, review the changed images in the PR, commit them. |
+| New component | Add a `Shot<Component>.kt` (light and dark), run `update`, commit the new images. |
+| Change to Settings, Rule details or Inbox layout | Run `update` and review the three smoke images. |
+| No visual intent (logic, refactor, other screens) | Run `validate` only; a failure is a regression to fix, not to re-record. |
+
+The reference PNGs are marked `binary linguist-generated` in `.gitattributes` (no text diffs, collapsed in GitHub PR diffs; no Git LFS).
+
+Fixtures must be deterministic: no `System.currentTimeMillis()` or other wall-clock data (screens format dates and times), otherwise the image changes with the minute it is rendered. Time zone can still shift formatted times between machines; re-record on the same setup as CI if that ever shows up.
+
 ## End-to-end checks
 
 1. **Bank notification to typed record.** Post a synthetic alert and find it in Inbox. Create an extraction rule from that notification. Post a second alert with a unique marker and assert that the Data tab shows its typed amount, currency, and merchant. The currency is part of the typed amount value (for example `EUR 17.25`), not a separate field.

@@ -1,0 +1,4 @@
+# Images are binary: no text diffs, merges or line-ending conversion
+*.png binary
+# Screenshot test references: also collapsed in GitHub PR diffs
+app/src/screenshotTest*/reference/** binary linguist-generated=true

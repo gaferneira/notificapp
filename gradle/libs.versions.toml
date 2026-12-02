@@ -65,7 +65,7 @@ espresso = "3.7.0"
 uiautomator = "2.3.0"
 
 # Build logic
-androidGradlePlugin = "9.2.1"
+androidGradlePlugin = "9.5.3"
 ksp = "2.3.4"
 spotless = "8.8.0"
 detekt = "1.23.8"

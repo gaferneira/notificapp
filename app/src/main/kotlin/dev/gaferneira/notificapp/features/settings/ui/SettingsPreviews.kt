@@ -47,7 +47,7 @@ private fun HubPreviewContent(state: UiState) {
 
 @Preview(showBackground = true, device = PIXEL_7)
 @Composable
-private fun SettingsHubPreview() = HubPreviewContent(healthyState)
+internal fun SettingsHubPreview() = HubPreviewContent(healthyState)
 
 @Preview(showBackground = true, device = PIXEL_7, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable

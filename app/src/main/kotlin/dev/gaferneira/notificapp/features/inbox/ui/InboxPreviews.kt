@@ -129,7 +129,7 @@ private fun InboxErrorPreview() = StatePreviewContent { ErrorState(onRetry = {})
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Large font", showBackground = true, fontScale = 1.6f)
 @Composable
-private fun InboxEmptyPreview() = StatePreviewContent {
+internal fun InboxEmptyPreview() = StatePreviewContent {
     EmptyState(isNotificationListenerActive = true, onEnableAccessClick = {})
 }
 

@@ -146,6 +146,17 @@ android {
         unitTests.all {
             it.useJUnitPlatform()
         }
+        // Compose preview screenshot tests via AGP test suites (the standalone
+        // com.android.compose.screenshot plugin is no longer maintained). Experimental.
+        screenshotTests.create("screenshotTest") {
+            engineVersion = "0.0.1-alpha17"
+            targetVariants.add("debug")
+
+            dependencies {
+                implementation(libs.androidx.compose.ui.tooling)
+                implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha17")
+            }
+        }
     }
 
     sourceSets {
