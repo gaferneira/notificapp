@@ -248,6 +248,13 @@
     <string name="inbox_filter_cd">Filter notifications</string>
     <string name="inbox_filter_section_status">Status</string>
     <string name="inbox_filter_chip_since">Since %1$s</string>
+    <plurals name="inbox_run_count">
+        <item quantity="one">%d notification</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
+    <string name="inbox_run_count_and_preview">%1$s · %2$s</string>
+    <string name="inbox_run_show_less">%1$s · Show less</string>
+    <string name="inbox_run_time_span">%1$s – %2$s</string>
     <string name="inbox_filter_section_since">Since</string>
     <string name="inbox_filter_since_any">Any date</string>
     <string name="inbox_filter_since_choose">Choose date</string>

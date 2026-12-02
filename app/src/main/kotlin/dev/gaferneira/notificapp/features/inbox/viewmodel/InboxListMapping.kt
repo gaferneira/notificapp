@@ -41,21 +41,4 @@ internal fun dayHeaderBetween(
     return if (beforeDay != afterDay) InboxListItem.DayHeader(afterDay) else null
 }
 
-/**
- * Separator generator for `insertSeparators`, applied after the day headers: an
- * [InboxListItem.AppRunHeader] before every row that is not directly preceded by a row of the same
- * app, i.e. only consecutive notifications of one app share a run (A, A, B, A makes three runs).
- * Paging hands over neighbours across page boundaries, so runs never split at a page edge.
- */
-internal fun appRunHeaderBetween(before: InboxListItem?, after: InboxListItem?): InboxListItem.AppRunHeader? {
-    if (after !is InboxListItem.NotificationRow) return null
-    val previous = (before as? InboxListItem.NotificationRow)?.notification
-    val next = after.notification
-    return if (previous?.appPackageName == next.appPackageName) {
-        null
-    } else {
-        InboxListItem.AppRunHeader(next.appPackageName, next.appName, anchorId = next.id)
-    }
-}
-
 private fun Long.toEpochDay(zone: ZoneId): Long = Instant.ofEpochMilli(this).atZone(zone).toLocalDate().toEpochDay()

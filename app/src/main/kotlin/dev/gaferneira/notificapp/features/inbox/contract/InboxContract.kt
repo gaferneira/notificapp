@@ -18,6 +18,8 @@ data class InboxUiState(
     val searchQuery: String = "",
     /** Whether notification listener access is currently granted */
     val isNotificationListenerActive: Boolean = true,
+    /** Anchor ids (latest notification id) of the same-app runs the user expanded; all others stay collapsed */
+    val expandedRuns: Set<String> = emptySet(),
 )
 
 /**
@@ -101,7 +103,7 @@ sealed interface InboxOutcome {
 
 /**
  * Sealed class representing items in the paginated inbox list.
- * Used with PagingData.insertSeparators() to add day and app-run headers.
+ * Used with PagingData.insertSeparators() to add day headers.
  */
 sealed class InboxListItem {
     /**
@@ -109,13 +111,6 @@ sealed class InboxListItem {
      * "Today", "Yesterday" or a locale-aware date.
      */
     data class DayHeader(val epochDay: Long) : InboxListItem()
-
-    /**
-     * Header opening a run of consecutive notifications from the same app: a new run starts whenever
-     * another app's notification (or a day header) sits in between. [anchorId] is the id of the run's
-     * first notification, which keeps the header's list key stable.
-     */
-    data class AppRunHeader(val packageName: String, val appName: String, val anchorId: String) : InboxListItem()
 
     /**
      * A notification row in the list.
@@ -140,6 +135,9 @@ sealed interface InboxEvent {
     /** Reset the search query and every filter dimension (the filtered-empty state action) */
     data object OnClearFilters : InboxEvent
     data class OnNotificationClick(val notificationId: String) : InboxEvent
+
+    /** Expand or collapse the same-app run anchored at [anchorId] */
+    data class OnRunToggled(val anchorId: String) : InboxEvent
 
     /** Re-check notification listener status (called on resume) */
     data object OnResume : InboxEvent

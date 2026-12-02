@@ -119,6 +119,8 @@ internal fun InboxScreenContent(
             Spacer(modifier = Modifier.height(tokens.spacing.sm))
             InboxBody(
                 notifications = notifications,
+                expandedRuns = uiState.expandedRuns,
+                onToggleRun = { onEvent(InboxEvent.OnRunToggled(it)) },
                 isNotificationListenerActive = uiState.isNotificationListenerActive,
                 isFilteredOrSearching = uiState.filter.isActive() || uiState.searchQuery.isNotBlank(),
                 onClearFilters = { onEvent(InboxEvent.OnClearFilters) },

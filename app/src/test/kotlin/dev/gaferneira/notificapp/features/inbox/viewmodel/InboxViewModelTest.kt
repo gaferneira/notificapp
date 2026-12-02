@@ -393,6 +393,31 @@ class InboxViewModelTest {
     }
 
     @Nested
+    inner class RunTests {
+
+        @Test
+        fun `given collapsed runs, when a run is toggled, then it expands and toggling again collapses it`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+
+            viewModel.onEvent(InboxEvent.OnRunToggled("n1"))
+            viewModel.uiState.value.expandedRuns shouldBe setOf("n1")
+
+            viewModel.onEvent(InboxEvent.OnRunToggled("n1"))
+            viewModel.uiState.value.expandedRuns shouldBe emptySet()
+        }
+
+        @Test
+        fun `given an expanded run, when the ViewModel is restored, then it stays expanded`() = runTest(testDispatcher) {
+            val savedStateHandle = SavedStateHandle()
+            createViewModel(savedStateHandle = savedStateHandle).onEvent(InboxEvent.OnRunToggled("n1"))
+
+            val restored = createViewModel(savedStateHandle = savedStateHandle)
+
+            restored.uiState.value.expandedRuns shouldBe setOf("n1")
+        }
+    }
+
+    @Nested
     inner class AppTests {
 
         @Test

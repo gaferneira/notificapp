@@ -16,14 +16,19 @@ The system SHALL list notifications newest first, opening each calendar day (dev
 - **THEN** three headers ("Today", "Yesterday", a date) each open their day's card
 - **AND** every row shows only its time
 
-### Requirement: Chronological app runs
+### Requirement: Collapsed same-app runs
 
-Inside each day the system SHALL group only consecutive notifications of the same app: a header (small app icon and name) opens each run, and the run's rows are drawn as one card. When another app's notification sits between two notifications of an app, the second one starts a new run (A, A, B, A shows three runs; A, A, A shows one). Runs are computed over the time-ordered paged stream, so they MUST NOT split at a page boundary, and a new day always opens a new run.
+Inside each day the system SHALL fold only consecutive notifications of the same app into a run. A run of one MUST render as a normal row with no header. A run of two or more MUST be collapsed by default into one summary row: app icon, app name, the time span (earliest to latest, or the single time), "N notifications" with the latest notification's title (or content) and an expand chevron. Tapping the summary expands the run in place (the summary stays as a "Show less" header above all of the run's rows, drawn as one card); tapping it again collapses it. Tapping a notification row still opens its detail. When another app's notification sits between two notifications of an app, the second starts a new run (A, A, B, A shows [A x2 summary, B, A]); a day header always ends a run. Hidden rows of a collapsed run MUST leave no gap. Runs are computed at render time from already loaded neighbours (no page loads are triggered), so a run is never split by a page boundary that is already loaded. The expanded runs (keyed by their latest notification id) are kept in the screen state and survive configuration changes and process death.
 
 #### Scenario: Interleaved apps
 - **GIVEN** today's notifications, newest first, from apps A, A, B, A
 - **WHEN** the Inbox is shown
-- **THEN** three app headers (A, B, A) open three cards of 2, 1 and 1 rows
+- **THEN** a summary "A, 2 notifications" is followed by a plain row for B and a plain row for A
+
+#### Scenario: Expanding a run
+- **GIVEN** a collapsed run of three notifications
+- **WHEN** the user taps its summary
+- **THEN** the three rows show under a "Show less" summary, and tapping the summary again hides them
 
 ### Requirement: Compact row and outcome indicator
 

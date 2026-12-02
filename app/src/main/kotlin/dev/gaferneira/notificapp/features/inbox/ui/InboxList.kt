@@ -1,36 +1,34 @@
 package dev.gaferneira.notificapp.features.inbox.ui
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import dev.gaferneira.notificapp.core.designsystem.component.FilterEmptyState
+import dev.gaferneira.notificapp.core.designsystem.component.GroupedRowPosition
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.component.groupedRowPosition
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.core.ui.text.dayLabel
 import dev.gaferneira.notificapp.features.inbox.contract.InboxListItem
+import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
+import dev.gaferneira.notificapp.features.inbox.viewmodel.RowKind
+import dev.gaferneira.notificapp.features.inbox.viewmodel.RowPresentation
+import dev.gaferneira.notificapp.features.inbox.viewmodel.presentRow
 
 /** What fills the area under the header: the load state of the paged list decides between list, skeleton, error and empty states. */
 @Composable
 internal fun InboxBody(
     notifications: LazyPagingItems<InboxListItem>,
+    expandedRuns: Set<String>,
+    onToggleRun: (String) -> Unit,
     isNotificationListenerActive: Boolean,
     isFilteredOrSearching: Boolean,
     onClearFilters: () -> Unit,
@@ -44,6 +42,8 @@ internal fun InboxBody(
         is LoadState.NotLoading -> when {
             notifications.itemCount > 0 -> InboxList(
                 notifications = notifications,
+                expandedRuns = expandedRuns,
+                onToggleRun = onToggleRun,
                 onNotificationClick = onNotificationClick,
                 modifier = modifier,
             )
@@ -58,13 +58,15 @@ internal fun InboxBody(
 }
 
 /**
- * The paged list: a header opening each day, then each run of consecutive same-app notifications under
- * an app header and drawn as one grouped card. Neighbours
+ * The paged list: a header opening each day, then its notifications. Consecutive same-app notifications
+ * form a run drawn as one grouped card, collapsed into a summary row until expanded (see [presentRow]). Neighbours
  * are read with `peek`, which never triggers a page load, to pick each row's card position.
  */
 @Composable
 private fun InboxList(
     notifications: LazyPagingItems<InboxListItem>,
+    expandedRuns: Set<String>,
+    onToggleRun: (String) -> Unit,
     onNotificationClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -80,17 +82,11 @@ private fun InboxList(
         ) { index ->
             when (val item = notifications[index]) {
                 is InboxListItem.DayHeader -> DayHeaderItem(item = item, isFirst = index == 0)
-                is InboxListItem.AppRunHeader -> AppRunHeaderItem(
-                    item = item,
-                    followsRow = index > 0 && notifications.peek(index - 1) is InboxListItem.NotificationRow,
-                )
-                is InboxListItem.NotificationRow -> InboxRow(
+                is InboxListItem.NotificationRow -> RunAwareRow(
                     notification = item.notification,
-                    position = groupedRowPosition(
-                        hasRowAbove = index > 0 && notifications.peek(index - 1) is InboxListItem.NotificationRow,
-                        hasRowBelow = index + 1 < notifications.itemCount && notifications.peek(index + 1) is InboxListItem.NotificationRow,
-                    ),
-                    onClick = { onNotificationClick(item.notification.id) },
+                    presentation = presentRow(index, notifications.itemCount, { notifications.peek(it) }, expandedRuns),
+                    onToggleRun = onToggleRun,
+                    onNotificationClick = onNotificationClick,
                 )
                 null -> Unit
             }
@@ -118,37 +114,47 @@ private fun DayHeaderItem(item: InboxListItem.DayHeader, isFirst: Boolean, modif
     )
 }
 
-/** Opens a run of consecutive notifications from one app: its small icon and name above the run's card. */
-@Composable
-private fun AppRunHeaderItem(item: InboxListItem.AppRunHeader, followsRow: Boolean, modifier: Modifier = Modifier) {
-    val tokens = NotificappTheme.tokens
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = if (followsRow) tokens.spacing.lg else tokens.spacing.none, bottom = tokens.spacing.sm)
-            .semantics(mergeDescendants = true) { heading() },
-        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppIcon(packageName = item.packageName, appName = item.appName, size = tokens.sizes.iconSmall)
-        Text(
-            text = item.appName,
-            style = MaterialTheme.typography.labelLarge,
-            color = tokens.colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 private fun InboxListItem.listKey(): String = when (this) {
     is InboxListItem.DayHeader -> "day-$epochDay"
-    is InboxListItem.AppRunHeader -> "run-$anchorId"
     is InboxListItem.NotificationRow -> notification.id
 }
 
 private fun InboxListItem.listContentType(): String = when (this) {
     is InboxListItem.DayHeader -> "day"
-    is InboxListItem.AppRunHeader -> "run"
     is InboxListItem.NotificationRow -> "notification"
+}
+
+/** Draws one list row according to its [RowPresentation]; hidden rows of a collapsed run take no space. */
+@Composable
+private fun RunAwareRow(
+    notification: NotificationItem,
+    presentation: RowPresentation,
+    onToggleRun: (String) -> Unit,
+    onNotificationClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = NotificappTheme.tokens
+    if (presentation.kind == RowKind.HIDDEN) return
+    val spaced = modifier.padding(top = if (presentation.gapAbove) tokens.spacing.lg else tokens.spacing.none)
+    val position = groupedRowPosition(presentation.hasRowAbove, presentation.hasRowBelow)
+    val summaryPosition = groupedRowPosition(hasRowAbove = false, hasRowBelow = presentation.kind == RowKind.EXPANDED_FIRST)
+    Column(modifier = spaced) {
+        if (presentation.kind == RowKind.SUMMARY || presentation.kind == RowKind.EXPANDED_FIRST) {
+            RunSummaryRow(
+                latest = notification,
+                earliest = presentation.earliest ?: notification,
+                count = presentation.runCount,
+                expanded = presentation.kind == RowKind.EXPANDED_FIRST,
+                position = summaryPosition,
+                onClick = { onToggleRun(presentation.anchorId) },
+            )
+        }
+        if (presentation.kind != RowKind.SUMMARY) {
+            InboxRow(
+                notification = notification,
+                position = if (presentation.kind == RowKind.PLAIN) GroupedRowPosition.Single else position,
+                onClick = { onNotificationClick(notification.id) },
+            )
+        }
+    }
 }
