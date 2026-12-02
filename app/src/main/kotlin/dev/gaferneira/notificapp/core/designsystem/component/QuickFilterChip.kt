@@ -64,7 +64,8 @@ fun QuickFilterChip(
     val selectedBorder = if (accent) tokens.colors.accent else tokens.colorScheme.primary
     val contentColor = if (selected) selectedContent else tokens.colors.textSecondary
     val containerColor = if (selected) selectedContainer else tokens.colors.card
-    val borderColor = if (selected) selectedBorder else tokens.colors.hairline
+    // Unselected accent chips keep an accent outline, so the group stays distinct before any is picked.
+    val borderColor = if (selected || accent) selectedBorder else tokens.colors.hairline
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
