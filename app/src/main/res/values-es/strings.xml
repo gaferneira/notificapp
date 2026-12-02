@@ -1149,6 +1149,15 @@
     <string name="notification_detail_delete_title">¿Eliminar esta notificación?</string>
     <string name="notification_detail_delete_message">Se eliminará junto con su historial de reglas y los datos extraídos. Esta acción no se puede deshacer.</string>
     <string name="notification_detail_delete_confirm">Eliminar</string>
+    <string name="notification_detail_menu_stop_monitoring">Dejar de monitorear %1$s</string>
+    <string name="notification_detail_menu_start_monitoring">Empezar a monitorear %1$s</string>
+    <string name="notification_detail_stop_monitoring_title">¿Dejar de monitorear %1$s?</string>
+    <string name="notification_detail_stop_monitoring_message">Las nuevas notificaciones de esta app dejarán de capturarse y de procesarse con tus reglas. Las notificaciones ya capturadas se conservan. Puedes volver a monitorearla desde aquí o desde la selección de apps.</string>
+    <string name="notification_detail_stop_monitoring_confirm">Dejar de monitorear</string>
+    <string name="notification_detail_monitoring_stopped">Se dejó de monitorear %1$s</string>
+    <string name="notification_detail_monitoring_started">Ahora se monitorea %1$s</string>
+    <string name="notification_detail_monitoring_undo">Deshacer</string>
+    <string name="notification_detail_message_monitoring_failed">No se pudo cambiar el monitoreo de esta app</string>
     <string name="notification_detail_cancel">Cancelar</string>
     <string name="notification_detail_loading_cd">Cargando notificación</string>
     <string name="notification_detail_gone_title">Esta notificación ya no existe</string>

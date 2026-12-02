@@ -17,6 +17,7 @@ import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.model.SelectedApp
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.LoadStatus
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.Message
@@ -40,6 +41,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +64,7 @@ class NotificationDetailViewModelTest {
     private lateinit var ruleExecutionRepository: FakeRuleExecutionRepository
     private lateinit var ruleRepository: FakeRuleRepository
     private lateinit var navigationHandler: NavigationHandler
+    private lateinit var selectedAppRepository: FakeSelectedAppRepository
     private lateinit var viewModel: NotificationDetailViewModel
 
     private val amountField = createTestField(
@@ -123,7 +126,9 @@ class NotificationDetailViewModelTest {
         notifications: List<Notification> = listOf(notification),
         rules: List<Rule> = emptyList(),
         executions: List<RuleExecution> = emptyList(),
+        monitoredApps: List<SelectedApp> = emptyList(),
     ) {
+        selectedAppRepository = FakeSelectedAppRepository(monitoredApps)
         notificationRepository = FakeNotificationRepository(initial = notifications)
         ruleExecutionRepository = FakeRuleExecutionRepository(initial = mapOf("notif-1" to executions))
         ruleRepository = FakeRuleRepository(initial = rules)
@@ -134,6 +139,7 @@ class NotificationDetailViewModelTest {
             ruleRepository = ruleRepository,
             extractionPreviewer = ExtractionPreviewer(RuleEngine()),
             traceRule = traceRuleUseCase(ruleRepository),
+            selectedAppRepository = selectedAppRepository,
             navigationHandler = navigationHandler,
             ioDispatcher = testDispatcher,
         )
@@ -761,6 +767,7 @@ class NotificationDetailViewModelTest {
                 ruleRepository,
                 ExtractionPreviewer(RuleEngine()),
                 traceRuleUseCase(flaky),
+                selectedAppRepository,
                 navigationHandler,
                 testDispatcher,
             )
@@ -807,6 +814,142 @@ class NotificationDetailViewModelTest {
             outcome.handledCount shouldBe 2
             outcome.dryRunCount shouldBe 0
             outcome.actions.map { it.type } shouldBe listOf(ActionType.SAVE_DATA, ActionType.DISMISS_NOTIFICATION)
+        }
+    }
+
+    @Nested
+    inner class Monitoring {
+        private val monitored = SelectedApp(packageName = notification.packageName, appName = notification.appName, createdAt = 1L)
+
+        @Test
+        fun `state is unknown before the notification loads`() {
+            createViewModel(monitoredApps = listOf(monitored))
+
+            viewModel.uiState.value.isAppMonitored shouldBe null
+        }
+
+        @Test
+        fun `state reflects that the app is monitored`() {
+            createViewModel(monitoredApps = listOf(monitored))
+            load()
+
+            viewModel.uiState.value.isAppMonitored shouldBe true
+        }
+
+        @Test
+        fun `a disabled app counts as not monitored`() {
+            createViewModel(monitoredApps = listOf(monitored.copy(isEnabled = false)))
+            load()
+
+            viewModel.uiState.value.isAppMonitored shouldBe false
+        }
+
+        @Test
+        fun `state follows external changes reactively`() {
+            createViewModel(monitoredApps = listOf(monitored))
+            load()
+
+            selectedAppRepository.setApps(emptyList())
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.isAppMonitored shouldBe false
+        }
+
+        @Test
+        fun `stopping removes only this app and announces an undoable change`() = runTest(testDispatcher) {
+            val other = SelectedApp(packageName = "other.app", appName = "Other")
+            createViewModel(monitoredApps = listOf(monitored, other))
+            load()
+
+            viewModel.effect.test {
+                send(UiEvent.OnStopMonitoringConfirmed)
+
+                awaitItem() shouldBe UiEffect.MonitoringChanged(started = false, appName = notification.appName)
+                selectedAppRepository.currentApps() shouldBe listOf(other)
+                viewModel.uiState.value.isAppMonitored shouldBe false
+            }
+        }
+
+        @Test
+        fun `starting adds the app and announces an undoable change`() = runTest(testDispatcher) {
+            createViewModel()
+            load()
+
+            viewModel.effect.test {
+                send(UiEvent.OnStartMonitoringClicked)
+
+                awaitItem() shouldBe UiEffect.MonitoringChanged(started = true, appName = notification.appName)
+                selectedAppRepository.currentApps().map { it.packageName } shouldBe listOf(notification.packageName)
+                selectedAppRepository.currentApps().single().isEnabled shouldBe true
+                viewModel.uiState.value.isAppMonitored shouldBe true
+            }
+        }
+
+        @Test
+        fun `undo after stopping restores the original entry`() = runTest(testDispatcher) {
+            createViewModel(monitoredApps = listOf(monitored))
+            load()
+
+            viewModel.effect.test {
+                send(UiEvent.OnStopMonitoringConfirmed)
+                awaitItem()
+                send(UiEvent.OnUndoMonitoringClicked)
+
+                selectedAppRepository.currentApps() shouldBe listOf(monitored)
+                viewModel.uiState.value.isAppMonitored shouldBe true
+            }
+        }
+
+        @Test
+        fun `undo after starting removes the app again`() = runTest(testDispatcher) {
+            createViewModel()
+            load()
+
+            viewModel.effect.test {
+                send(UiEvent.OnStartMonitoringClicked)
+                awaitItem()
+                send(UiEvent.OnUndoMonitoringClicked)
+
+                selectedAppRepository.currentApps() shouldBe emptyList()
+                viewModel.uiState.value.isAppMonitored shouldBe false
+            }
+        }
+
+        @Test
+        fun `undo without a previous change does nothing`() {
+            createViewModel(monitoredApps = listOf(monitored))
+            load()
+
+            send(UiEvent.OnUndoMonitoringClicked)
+
+            selectedAppRepository.currentApps() shouldBe listOf(monitored)
+        }
+
+        @Test
+        fun `a failed stop keeps the app and shows a message`() = runTest(testDispatcher) {
+            createViewModel(monitoredApps = listOf(monitored))
+            val failing = mockk<dev.gaferneira.notificapp.domain.repository.SelectedAppRepository>()
+            every { failing.observeEnabledApps() } returns selectedAppRepository.observeEnabledApps()
+            coEvery { failing.getApp(any()) } returns Result.success(monitored)
+            coEvery { failing.removeApp(any()) } returns Result.failure(IllegalStateException("db"))
+            viewModel = NotificationDetailViewModel(
+                notificationRepository,
+                ruleExecutionRepository,
+                ruleRepository,
+                ExtractionPreviewer(RuleEngine()),
+                traceRuleUseCase(ruleRepository),
+                failing,
+                navigationHandler,
+                testDispatcher,
+            )
+            load()
+
+            viewModel.effect.test {
+                send(UiEvent.OnStopMonitoringConfirmed)
+
+                awaitItem() shouldBe UiEffect.ShowMessage(Message.MONITORING_CHANGE_FAILED)
+                viewModel.uiState.value.isAppMonitored shouldBe true
+            }
         }
     }
 }

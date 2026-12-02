@@ -103,6 +103,15 @@
     <string name="notification_detail_delete_title">Delete this notification?</string>
     <string name="notification_detail_delete_message">It will be removed along with its rule history and extracted data. This can\'t be undone.</string>
     <string name="notification_detail_delete_confirm">Delete</string>
+    <string name="notification_detail_menu_stop_monitoring">Stop monitoring %1$s</string>
+    <string name="notification_detail_menu_start_monitoring">Start monitoring %1$s</string>
+    <string name="notification_detail_stop_monitoring_title">Stop monitoring %1$s?</string>
+    <string name="notification_detail_stop_monitoring_message">New notifications from this app will no longer be captured or processed by your rules. Notifications already captured stay in the app. You can start monitoring it again from here or from the app selection.</string>
+    <string name="notification_detail_stop_monitoring_confirm">Stop monitoring</string>
+    <string name="notification_detail_monitoring_stopped">Stopped monitoring %1$s</string>
+    <string name="notification_detail_monitoring_started">Now monitoring %1$s</string>
+    <string name="notification_detail_monitoring_undo">Undo</string>
+    <string name="notification_detail_message_monitoring_failed">Couldn\'t change monitoring for this app</string>
     <string name="notification_detail_cancel">Cancel</string>
     <string name="notification_detail_loading_cd">Loading notification</string>
     <string name="notification_detail_gone_title">This notification no longer exists</string>

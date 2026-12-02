@@ -22,8 +22,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -84,6 +86,18 @@ fun NotificationDetailScreen(
                 snackbarHostState.showSnackbar(resources.getString(R.string.notification_detail_message_open_app_failed))
             }
             is UiEffect.ShowMessage -> snackbarHostState.showSnackbar(resources.getString(effect.message.textRes()))
+            is UiEffect.MonitoringChanged -> {
+                val message = resources.getString(
+                    if (effect.started) R.string.notification_detail_monitoring_started else R.string.notification_detail_monitoring_stopped,
+                    effect.appName,
+                )
+                val result = snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = resources.getString(R.string.notification_detail_monitoring_undo),
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) viewModel.onEvent(UiEvent.OnUndoMonitoringClicked)
+            }
         }
     }
 
@@ -106,6 +120,7 @@ private fun Message.textRes(): Int = when (this) {
     Message.EXTRACTED_DATA_UPDATED -> R.string.notification_detail_message_updated
     Message.UPDATE_FAILED -> R.string.notification_detail_message_update_failed
     Message.DELETE_FAILED -> R.string.notification_detail_message_delete_failed
+    Message.MONITORING_CHANGE_FAILED -> R.string.notification_detail_message_monitoring_failed
 }
 
 /** Starts the app's launcher activity; `false` when it can no longer be launched. */
@@ -133,35 +148,16 @@ internal fun NotificationDetailScreenContent(
     modifier: Modifier = Modifier,
 ) {
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
-    val isLoaded = uiState.loadStatus == LoadStatus.LOADED
-
+    var showStopMonitoringDialog by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.notification_detail_title)) },
-                navigationIcon = {
-                    IconButton(onClick = { onEvent(UiEvent.OnBackClicked) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-                actions = {
-                    if (isLoaded) {
-                        OverflowMenu(
-                            isAppLaunchable = isAppLaunchable,
-                            isRerunning = uiState.isPreviewLoading,
-                            canRerun = !uiState.isPreviewLoading && !uiState.isApplyingUpdate,
-                            onOpenApp = { onEvent(UiEvent.OnOpenSourceAppClicked) },
-                            onRerun = { onEvent(UiEvent.OnTestRulesClicked) },
-                            showCreateRule = uiState.executions.isNotEmpty(),
-                            onCreateRule = { onEvent(UiEvent.OnCreateRuleClicked) },
-                            onDelete = { showDeleteDialog = true },
-                        )
-                    }
-                },
+            DetailTopBar(
+                uiState = uiState,
+                isAppLaunchable = isAppLaunchable,
+                onEvent = onEvent,
+                onStopMonitoring = { showStopMonitoringDialog = true },
+                onDelete = { showDeleteDialog = true },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -175,6 +171,16 @@ internal fun NotificationDetailScreenContent(
         }
     }
 
+    if (showStopMonitoringDialog) {
+        StopMonitoringDialog(
+            appName = uiState.notification?.appName.orEmpty(),
+            onConfirm = {
+                showStopMonitoringDialog = false
+                onEvent(UiEvent.OnStopMonitoringConfirmed)
+            },
+            onDismiss = { showStopMonitoringDialog = false },
+        )
+    }
     if (showDeleteDialog) {
         DeleteConfirmDialog(
             onConfirm = {
@@ -184,6 +190,47 @@ internal fun NotificationDetailScreenContent(
             onDismiss = { showDeleteDialog = false },
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailTopBar(
+    uiState: UiState,
+    isAppLaunchable: Boolean,
+    onEvent: (UiEvent) -> Unit,
+    onStopMonitoring: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.notification_detail_title)) },
+        navigationIcon = {
+            IconButton(onClick = { onEvent(UiEvent.OnBackClicked) }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                )
+            }
+        },
+        actions = {
+            if (uiState.loadStatus == LoadStatus.LOADED) {
+                OverflowMenu(
+                    isAppLaunchable = isAppLaunchable,
+                    isRerunning = uiState.isPreviewLoading,
+                    canRerun = !uiState.isPreviewLoading && !uiState.isApplyingUpdate,
+                    onOpenApp = { onEvent(UiEvent.OnOpenSourceAppClicked) },
+                    onRerun = { onEvent(UiEvent.OnTestRulesClicked) },
+                    showCreateRule = uiState.executions.isNotEmpty(),
+                    onCreateRule = { onEvent(UiEvent.OnCreateRuleClicked) },
+                    isAppMonitored = uiState.isAppMonitored,
+                    appName = uiState.notification?.appName.orEmpty(),
+                    onToggleMonitoring = {
+                        if (uiState.isAppMonitored == true) onStopMonitoring() else onEvent(UiEvent.OnStartMonitoringClicked)
+                    },
+                    onDelete = onDelete,
+                )
+            }
+        },
+    )
 }
 
 @Composable
@@ -210,6 +257,9 @@ private fun OverflowMenu(
     onOpenApp: () -> Unit,
     onRerun: () -> Unit,
     onCreateRule: () -> Unit,
+    isAppMonitored: Boolean?,
+    appName: String,
+    onToggleMonitoring: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -239,9 +289,37 @@ private fun OverflowMenu(
             if (showCreateRule) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.notification_detail_create_rule)) }, onClick = item(onCreateRule))
             }
+            if (isAppMonitored != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isAppMonitored) R.string.notification_detail_menu_stop_monitoring else R.string.notification_detail_menu_start_monitoring,
+                                appName,
+                            ),
+                        )
+                    },
+                    onClick = item(onToggleMonitoring),
+                )
+            }
             DropdownMenuItem(text = { Text(stringResource(R.string.notification_detail_menu_delete)) }, onClick = item(onDelete))
         }
     }
+}
+
+@Composable
+private fun StopMonitoringDialog(appName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.notification_detail_stop_monitoring_title, appName)) },
+        text = { Text(stringResource(R.string.notification_detail_stop_monitoring_message, appName)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.notification_detail_stop_monitoring_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.notification_detail_cancel)) }
+        },
+    )
 }
 
 @Composable
