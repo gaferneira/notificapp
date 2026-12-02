@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChip
+import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChipTone
 import dev.gaferneira.notificapp.core.designsystem.component.SearchField
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilter
@@ -92,6 +93,7 @@ private fun RulesQuickFilterRow(
                 count = category.count,
                 selected = category.name in filter.selectedCategories,
                 onClick = { onEvent(RulesEvent.OnQuickCategoryToggled(category.name)) },
+                tone = QuickFilterChipTone.Accent,
             )
         }
         if (quickFilters.uncategorizedCount > 0) {
@@ -101,6 +103,7 @@ private fun RulesQuickFilterRow(
                     count = quickFilters.uncategorizedCount,
                     selected = filter.includeUncategorized,
                     onClick = { onEvent(RulesEvent.OnQuickCategoryToggled(null)) },
+                    tone = QuickFilterChipTone.Accent,
                 )
             }
         }
