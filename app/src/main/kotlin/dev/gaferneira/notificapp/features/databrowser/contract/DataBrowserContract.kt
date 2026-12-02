@@ -76,11 +76,11 @@ const val QUICK_RULE_LIMIT = 4
 
 /**
  * The rules worth a quick chip: those with at least one record, most records first (ties by name),
- * at most [limit]. [recordCounts] is keyed by rule name, as the statistics report it.
+ * at most [limit]. [recordCounts] is keyed by rule id.
  */
 fun topRuleOptions(options: List<FilterOption>, recordCounts: Map<String, Int>, limit: Int = QUICK_RULE_LIMIT): List<FilterOption> = options
-    .filter { (recordCounts[it.label] ?: 0) > 0 }
-    .sortedWith(compareByDescending<FilterOption> { recordCounts.getValue(it.label) }.thenBy { it.label.lowercase() })
+    .filter { (recordCounts[it.id] ?: 0) > 0 }
+    .sortedWith(compareByDescending<FilterOption> { recordCounts.getValue(it.id) }.thenBy { it.label.lowercase() })
     .take(limit)
 
 /** One dismissible entry of the active-filter chips row. */

@@ -18,14 +18,14 @@ class DataBrowserContractTest {
 
         @Test
         fun `ranks by record count then name and drops rules without records`() {
-            val counts = mapOf("alpha" to 3, "Beta" to 3, "Gamma" to 7)
+            val counts = mapOf("a" to 3, "b" to 3, "c" to 7)
 
             topRuleOptions(options, counts) shouldBe listOf(options[2], options[0], options[1])
         }
 
         @Test
         fun `keeps at most the limit`() {
-            val counts = options.associate { it.label to 1 }
+            val counts = options.associate { it.id to 1 }
 
             topRuleOptions(options, counts, limit = 2).size shouldBe 2
         }

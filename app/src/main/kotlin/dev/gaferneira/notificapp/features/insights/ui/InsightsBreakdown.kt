@@ -35,6 +35,7 @@ import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.core.ui.text.currentLocale
 import dev.gaferneira.notificapp.core.ui.text.formatCount
 import dev.gaferneira.notificapp.core.ui.text.rememberIntegerFormat
+import dev.gaferneira.notificapp.core.ui.text.uniqueRuleLabels
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.features.insights.contract.InsightsBreakdownTab
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEvent
@@ -73,6 +74,14 @@ private fun InsightsBreakdownTab.emptyRes(): Int = when (this) {
     InsightsBreakdownTab.VALUES -> R.string.insights_breakdown_empty_values
 }
 
+/** Rule display labels by id across the Rules and Values tabs; same-named rules are told apart. */
+private fun InsightsSummary.uniqueRuleLabels(): Map<String, String> = uniqueRuleLabels(
+    topRules.mapNotNull { r -> r.ruleId?.let { it to r.ruleName } } +
+        fieldTotals.mapNotNull { t -> t.ruleId?.let { it to t.ruleName } },
+)
+
+private fun Map<String, String>.labelFor(ruleId: String?, ruleName: String): String = ruleId?.let { get(it) } ?: ruleName
+
 /** The rows of [tab] for [summary]; a deleted rule (null id) keeps its history but has nothing to open. */
 @Composable
 internal fun rememberBreakdownEntries(tab: InsightsBreakdownTab, summary: InsightsSummary, onEvent: (InsightsEvent) -> Unit): List<BreakdownEntry> {
@@ -80,11 +89,12 @@ internal fun rememberBreakdownEntries(tab: InsightsBreakdownTab, summary: Insigh
     val countFormat = rememberIntegerFormat()
     val sumFormats = remember(locale) { FieldSumFormats(locale) }
     val deletedLabel = stringResource(R.string.insights_deleted_rule)
+    val ruleLabels = remember(summary.topRules, summary.fieldTotals) { summary.uniqueRuleLabels() }
     return when (tab) {
         InsightsBreakdownTab.RULES -> summary.topRules.mapIndexed { index, rule ->
             BreakdownEntry(
                 key = "rule/$index/${rule.ruleId ?: rule.ruleName}",
-                title = rule.ruleName,
+                title = ruleLabels.labelFor(rule.ruleId, rule.ruleName),
                 annotatedSubtitle = if (rule.ruleId == null) AnnotatedString(deletedLabel) else null,
                 trailing = pluralStringResource(R.plurals.insights_rule_runs, rule.runCount, rule.runCount),
                 onClick = rule.ruleId?.let { id -> { onEvent(InsightsEvent.OnRuleClick(id)) } },
@@ -119,7 +129,7 @@ internal fun rememberBreakdownEntries(tab: InsightsBreakdownTab, summary: Insigh
         InsightsBreakdownTab.VALUES -> summary.fieldTotals.mapIndexed { index, total ->
             BreakdownEntry(
                 key = "value/$index/${total.ruleId}/${total.fieldId ?: total.fieldName}",
-                title = stringResource(R.string.insights_total_title, total.ruleName, total.fieldName),
+                title = stringResource(R.string.insights_total_title, ruleLabels.labelFor(total.ruleId, total.ruleName), total.fieldName),
                 annotatedSubtitle = AnnotatedString(
                     pluralStringResource(R.plurals.insights_values_count, total.count, total.count) +
                         if (total.ruleId == null) " · $deletedLabel" else "",
