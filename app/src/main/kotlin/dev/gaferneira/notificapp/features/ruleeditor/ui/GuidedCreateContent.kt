@@ -98,6 +98,13 @@ private fun StepPage(
 
 @Composable
 private fun WhenStep(uiState: UiState, onEvent: (UiEvent) -> Unit) {
+    if (uiState.showPrefillHint) {
+        DismissibleHintCard(
+            text = stringResource(R.string.rule_editor_prefill_hint),
+            dismissLabel = stringResource(R.string.rule_editor_prefill_hint_dismiss),
+            onDismiss = { onEvent(UiEvent.OnPrefillHintDismissed) },
+        )
+    }
     SectionHeader(
         title = stringResource(R.string.rule_editor_section_when),
         subtitle = stringResource(R.string.rule_editor_section_when_help),

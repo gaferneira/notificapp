@@ -218,9 +218,12 @@ object RuleEditorContract {
         /** Template name/description/category in the app language; the JSON asset itself stays English. */
         val templateText: LocalizedTemplateText? = null,
     ) {
-        /** Only a rule created from scratch gets the guided flow; anything prefilled is a single page. */
+        /**
+         * A new rule (from scratch or prefilled from a notification) gets the guided flow; existing
+         * rules and starter templates open as a single page.
+         */
         val editorMode: EditorMode
-            get() = if (ruleId == null && notificationId == null && templateAssetFileName == null) {
+            get() = if (ruleId == null && templateAssetFileName == null) {
                 EditorMode.GUIDED
             } else {
                 EditorMode.SINGLE_PAGE
