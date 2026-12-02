@@ -54,7 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf

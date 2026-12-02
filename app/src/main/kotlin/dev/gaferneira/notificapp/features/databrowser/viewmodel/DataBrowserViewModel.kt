@@ -35,6 +35,7 @@ import dev.gaferneira.notificapp.features.databrowser.contract.FilterOption
 import dev.gaferneira.notificapp.features.databrowser.contract.SummaryFieldOption
 import dev.gaferneira.notificapp.features.databrowser.contract.summaryFieldOptions
 import dev.gaferneira.notificapp.features.databrowser.contract.summaryScope
+import dev.gaferneira.notificapp.features.databrowser.contract.topRuleOptions
 import dev.gaferneira.notificapp.features.databrowser.contract.without
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -211,6 +212,9 @@ class DataBrowserViewModel @AssistedInject constructor(
                     .map { FilterOption(id = it.id, label = it.name) }
                     .sortedBy { it.label.lowercase() }
                 setState { copy(ruleOptions = options.toImmutableList()) }
+                val counts = dataBrowserRepository.statistics(DataBrowserFilter()).getOrNull()
+                    ?.perRule.orEmpty().associate { it.label to it.count }
+                setState { copy(quickRules = topRuleOptions(options, counts).toImmutableList()) }
                 ruleFields.value = rules.associate { rule -> rule.id to rule.saveDataFields() }
             }
         }

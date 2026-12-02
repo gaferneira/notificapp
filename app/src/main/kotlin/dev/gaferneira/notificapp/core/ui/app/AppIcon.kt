@@ -1,4 +1,4 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.ui.app
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background

@@ -13,6 +13,25 @@ import org.junit.jupiter.api.Test
 class DataBrowserContractTest {
 
     @Nested
+    inner class TopRuleOptionsTests {
+        private val options = listOf(FilterOption("a", "alpha"), FilterOption("b", "Beta"), FilterOption("c", "Gamma"), FilterOption("d", "Delta"))
+
+        @Test
+        fun `ranks by record count then name and drops rules without records`() {
+            val counts = mapOf("alpha" to 3, "Beta" to 3, "Gamma" to 7)
+
+            topRuleOptions(options, counts) shouldBe listOf(options[2], options[0], options[1])
+        }
+
+        @Test
+        fun `keeps at most the limit`() {
+            val counts = options.associate { it.label to 1 }
+
+            topRuleOptions(options, counts, limit = 2).size shouldBe 2
+        }
+    }
+
+    @Nested
     inner class IsNarrowedTests {
 
         @Test

@@ -34,7 +34,7 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
 import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.core.ui.utils.getCategoryIcon
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.Rule

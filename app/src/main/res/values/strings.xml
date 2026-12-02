@@ -1301,9 +1301,7 @@
         <item quantity="one">%d record</item>
         <item quantity="other">%d records</item>
     </plurals>
-    <string name="data_summary_hero_secondary">%1$s · %2$s</string>
     <string name="data_summary_hero_field_metric">%1$s (%2$s)</string>
-    <string name="data_summary_more">+%d more</string>
     <string name="data_summary_expand_cd">Expand summary</string>
     <string name="data_summary_collapse_cd">Collapse summary</string>
     <string name="data_summary_state_expanded">Expanded</string>
@@ -1346,11 +1344,11 @@
     <string name="data_delete_filtered_menu">Delete filtered data…</string>
     <string name="data_search_hint">Search extracted data…</string>
     <string name="data_search_clear_cd">Clear search</string>
-    <string name="data_list_error_title">Error loading data</string>
-    <string name="data_list_error_unknown">Unknown error</string>
+    <string name="data_list_error_title">Couldn\'t load extracted data</string>
+    <string name="data_list_error_message">Something went wrong while loading your extracted data.</string>
     <string name="data_list_error_retry">Retry</string>
+    <string name="data_loading_description">Loading extracted data</string>
     <string name="data_row_delete_cd">Delete record</string>
-    <string name="data_row_meta">%1$s · %2$s · %3$s</string>
     <string name="data_row_value_empty">—</string>
     <string name="data_delete_all_title">Delete all data?</string>
     <string name="data_delete_filtered_title">Delete filtered data?</string>

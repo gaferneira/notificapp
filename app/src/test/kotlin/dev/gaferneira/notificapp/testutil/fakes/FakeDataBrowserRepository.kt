@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.testutil.fakes
 
 import androidx.paging.PagingData
+import dev.gaferneira.notificapp.domain.model.CountBucket
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.DataRecord
 import dev.gaferneira.notificapp.domain.model.DataStatistics
@@ -64,8 +65,11 @@ class FakeDataBrowserRepository : DataBrowserRepository {
         return countFor(filter)
     }
 
+    /** Per-rule counts the statistics report (keyed by rule name). */
+    var perRuleCounts: List<CountBucket> = emptyList()
+
     override suspend fun statistics(filter: DataBrowserFilter): Result<DataStatistics> = Result.success(
-        DataStatistics(total = 0, thisWeek = 0, mostActiveRuleName = null, perRule = emptyList(), perApp = emptyList(), trend = emptyList()),
+        DataStatistics(total = 0, thisWeek = 0, mostActiveRuleName = null, perRule = perRuleCounts, perApp = emptyList(), trend = emptyList()),
     )
 
     override fun observeTotals(filter: DataBrowserFilter): Flow<List<DataTotal>> {

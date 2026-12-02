@@ -1,4 +1,4 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.ui.app
 
 /**
  * One app entry of [AppFilterSection] / [AppPickerSheet].

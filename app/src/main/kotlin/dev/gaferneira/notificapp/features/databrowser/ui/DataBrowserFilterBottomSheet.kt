@@ -1,6 +1,5 @@
 package dev.gaferneira.notificapp.features.databrowser.ui
 
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -35,23 +34,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.FilterSectionTitle
+import dev.gaferneira.notificapp.core.designsystem.component.FilterSheetFooter
+import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChip
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppFilterSection
-import dev.gaferneira.notificapp.core.ui.components.AppPickerGroup
-import dev.gaferneira.notificapp.core.ui.components.AppPickerOption
-import dev.gaferneira.notificapp.core.ui.components.AppPickerSheet
-import dev.gaferneira.notificapp.core.ui.components.FilterSectionTitle
-import dev.gaferneira.notificapp.core.ui.components.FilterSheetFooter
-import dev.gaferneira.notificapp.core.ui.components.SelectableFilterChip
+import dev.gaferneira.notificapp.core.ui.app.AppFilterSection
+import dev.gaferneira.notificapp.core.ui.app.AppPickerGroup
+import dev.gaferneira.notificapp.core.ui.app.AppPickerOption
+import dev.gaferneira.notificapp.core.ui.app.AppPickerSheet
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -66,7 +64,8 @@ import dev.gaferneira.notificapp.features.databrowser.viewmodel.DataBrowserFilte
 import dev.gaferneira.notificapp.features.databrowser.viewmodel.DataDateRange
 import java.time.ZoneId
 
-private val DatePickerHeight = 480.dp
+/** The date range picker is a tall control; it takes this many touch-target units of height. */
+private const val DATE_PICKER_HEIGHT_UNITS = 10
 
 /**
  * Filter bottom sheet for the Data screen: rules (only those that extract data), apps, field types and
@@ -118,19 +117,21 @@ internal fun DataBrowserFilterSheetContent(
     appOptions: List<FilterOption>,
     onEvent: (UiEvent) -> Unit,
 ) {
+    val tokens = NotificappTheme.tokens
     val draft = uiState.draft
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+                .padding(horizontal = tokens.spacing.xl, vertical = tokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacing.xl),
         ) {
             Text(
                 text = stringResource(R.string.data_filter_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
+                color = tokens.colors.textPrimary,
                 modifier = Modifier.semantics { heading() },
             )
             RulesSection(draft = draft, ruleOptions = ruleOptions, onEvent = onEvent)
@@ -155,14 +156,14 @@ internal fun DataBrowserFilterSheetContent(
 @Composable
 private fun ValueRangeSection(uiState: UiState, onEvent: (UiEvent) -> Unit) {
     val error = uiState.rangeError
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.data_filter_section_value))
         Text(
             text = stringResource(R.string.data_filter_value_hint),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = NotificappTheme.tokens.colors.textSecondary,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
             ValueInput(
                 value = uiState.valueMinInput,
                 label = stringResource(R.string.data_filter_value_min),
@@ -210,18 +211,18 @@ private fun RulesSection(draft: DataBrowserFilter, ruleOptions: List<FilterOptio
     // A selected rule that no longer extracts stays listed so the user can still remove it.
     val stale = draft.ruleIds.filter { id -> ruleOptions.none { it.id == id } }.map { FilterOption(it, unknownRule) }
     val options = ruleOptions + stale
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.data_filter_section_rules))
         if (options.isEmpty()) {
             Text(
                 text = stringResource(R.string.data_filter_rules_none),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = NotificappTheme.tokens.colors.textSecondary,
             )
         } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
                 options.forEach { option ->
-                    SelectableFilterChip(
+                    QuickFilterChip(
                         selected = option.id in draft.ruleIds,
                         onClick = { onEvent(UiEvent.OnRuleToggle(option.id)) },
                         label = option.label,
@@ -240,7 +241,7 @@ private fun AppsSection(draft: DataBrowserFilter, appOptions: List<FilterOption>
         AppPickerOption(pkg, appOptions.firstOrNull { it.id == pkg }?.label ?: pkg)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.data_filter_section_apps))
         AppFilterSection(
             selectedApps = selected,
@@ -271,11 +272,11 @@ private fun AppsSection(draft: DataBrowserFilter, appOptions: List<FilterOption>
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FieldTypesSection(draft: DataBrowserFilter, onEvent: (UiEvent) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.data_filter_section_type))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
             RuleField.FieldType.entries.forEach { type ->
-                SelectableFilterChip(
+                QuickFilterChip(
                     selected = type in draft.fieldTypes,
                     onClick = { onEvent(UiEvent.OnFieldTypeToggle(type)) },
                     label = stringResource(type.dataLabelRes()),
@@ -310,23 +311,24 @@ private fun DateRangeSection(draft: DataBrowserFilter, onEvent: (UiEvent) -> Uni
         DataDateRange.matchingPreset(draft.dateFrom, draft.dateTo, System.currentTimeMillis(), ZoneId.systemDefault())
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         FilterSectionTitle(stringResource(R.string.data_filter_section_date))
         Text(
             text = if (hasRange) dateRangeLabel(draft.dateFrom, draft.dateTo) else stringResource(R.string.data_filter_date_any),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = NotificappTheme.tokens.colors.textSecondary,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
             DataDatePreset.entries.forEach { preset ->
-                SelectableFilterChip(
+                QuickFilterChip(
                     selected = preset == selectedPreset,
                     onClick = { onEvent(UiEvent.OnDatePresetSelect(preset)) },
                     label = stringResource(preset.labelRes()),
+                    role = Role.RadioButton,
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { showPicker = true }) {
                 Text(stringResource(R.string.data_filter_date_choose))
             }
@@ -388,58 +390,6 @@ private fun DateRangePickerDialog(
             }
         },
     ) {
-        DateRangePicker(state = state, modifier = Modifier.height(DatePickerHeight))
+        DateRangePicker(state = state, modifier = Modifier.height(NotificappTheme.tokens.sizes.minTouchTarget * DATE_PICKER_HEIGHT_UNITS))
     }
 }
-
-// region Previews
-
-private val previewRules = listOf(FilterOption("r1", "ICA Purchase"), FilterOption("r2", "Bank transfer"))
-private val previewApps = listOf(FilterOption("com.ica", "ICA"), FilterOption("com.bank", "Bank"))
-
-@Preview(showBackground = true)
-@Composable
-private fun DataBrowserFilterSheetPreview() {
-    NotificappTheme {
-        DataBrowserFilterSheetContent(
-            uiState = UiState(
-                draft = DataBrowserFilter(
-                    ruleIds = listOf("r1"),
-                    packageNames = listOf("com.ica"),
-                    fieldTypes = listOf(RuleField.FieldType.CURRENCY),
-                    dateFrom = 1_772_323_200_000L,
-                    dateTo = 1_772_582_399_999L,
-                    valueMin = 100.0,
-                ),
-                matchCount = 12,
-                valueMinInput = "100",
-            ),
-            ruleOptions = previewRules,
-            appOptions = previewApps,
-            onEvent = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f, heightDp = 640)
-@Composable
-private fun DataBrowserFilterSheetLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true) {
-        DataBrowserFilterSheetContent(
-            uiState = UiState(valueMinInput = "500", valueMaxInput = "50", rangeError = ValueRangeError.MIN_ABOVE_MAX),
-            ruleOptions = previewRules,
-            appOptions = previewApps,
-            onEvent = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "No extracting rules")
-@Composable
-private fun DataBrowserFilterSheetEmptyPreview() {
-    NotificappTheme {
-        DataBrowserFilterSheetContent(uiState = UiState(), ruleOptions = emptyList(), appOptions = emptyList(), onEvent = {})
-    }
-}
-
-// endregion

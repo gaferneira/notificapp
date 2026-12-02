@@ -30,7 +30,7 @@ import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SegmentedTabs
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.designsystem.theme.tokens
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.core.ui.text.currentLocale
 import dev.gaferneira.notificapp.core.ui.text.formatCount

@@ -23,7 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.domain.model.RuleSummary.AppScope
 
 /** Apps shown as chips before the rest collapses into a "+N more" chip. */

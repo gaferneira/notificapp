@@ -1,28 +1,21 @@
 package dev.gaferneira.notificapp.features.inbox.ui
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
-import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.FilterEmptyState
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.component.groupedRowPosition
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.FilterEmptyState
+import dev.gaferneira.notificapp.core.ui.text.dayLabel
 import dev.gaferneira.notificapp.features.inbox.contract.InboxListItem
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** What fills the area under the header: the load state of the paged list decides between list, skeleton, error and empty states. */
 @Composable
@@ -118,24 +111,4 @@ private fun DayHeaderItem(item: InboxListItem.DayHeader, isFirst: Boolean, modif
             bottom = tokens.spacing.headerGap,
         ),
     )
-}
-
-/** "Today", "Yesterday", or a locale-aware "Mon, 30 Nov" (with the year when it is not this one). */
-@Composable
-private fun dayLabel(epochDay: Long): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val today = remember { LocalDate.now() }
-    val day = LocalDate.ofEpochDay(epochDay)
-    val todayLabel = stringResource(R.string.inbox_day_today)
-    val yesterdayLabel = stringResource(R.string.inbox_day_yesterday)
-    return remember(epochDay, locale, todayLabel, yesterdayLabel) { formatDayLabel(day, today, locale, todayLabel, yesterdayLabel) }
-}
-
-internal fun formatDayLabel(day: LocalDate, today: LocalDate, locale: Locale, todayLabel: String, yesterdayLabel: String): String = when (day) {
-    today -> todayLabel
-    today.minusDays(1) -> yesterdayLabel
-    else -> {
-        val skeleton = if (day.year == today.year) "EEEd MMM" else "EEEd MMM y"
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(day)
-    }
 }

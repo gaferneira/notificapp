@@ -9,6 +9,7 @@ import app.cash.turbine.test
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.CountBucket
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.DataRecord
 import dev.gaferneira.notificapp.domain.model.DataRecordField
@@ -557,6 +558,24 @@ class DataBrowserViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.uiState.value.ruleOptions shouldBe listOf(FilterOption("a", "alpha"), FilterOption("z", "Zeta"))
+        }
+
+        @Test
+        fun `quickRules lead with the rules that have the most records`() = runTest(testDispatcher) {
+            val action = createTestAction(type = ActionType.SAVE_DATA, fields = listOf(extractField))
+            val rules = FakeRuleRepository(
+                listOf(
+                    createTestRule(id = "a", name = "Alpha", actions = listOf(action)),
+                    createTestRule(id = "b", name = "Beta", actions = listOf(action)),
+                    createTestRule(id = "c", name = "Gamma", actions = listOf(action)),
+                ),
+            )
+            repository.perRuleCounts = listOf(CountBucket("Alpha", 2), CountBucket("Beta", 9))
+
+            val viewModel = createViewModel(ruleRepository = rules)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.quickRules shouldBe listOf(FilterOption("b", "Beta"), FilterOption("a", "Alpha"))
         }
 
         @Test

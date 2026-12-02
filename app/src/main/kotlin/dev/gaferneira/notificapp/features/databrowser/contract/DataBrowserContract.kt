@@ -33,6 +33,8 @@ data class DataBrowserUiState(
     val ruleOptions: ImmutableList<FilterOption> = persistentListOf(),
     /** Apps the filter sheet offers: apps that have captured notifications. */
     val appOptions: ImmutableList<FilterOption> = persistentListOf(),
+    /** Rules offered as quick filter chips: the ones with the most records first, see [topRuleOptions]. */
+    val quickRules: ImmutableList<FilterOption> = persistentListOf(),
     /** The chosen layout. Only effective while the filter has exactly one rule, see [isTableMode]. */
     val viewMode: DataViewMode = DataViewMode.CARDS,
     /** Field names of the single filtered rule, in the rule's field order; the table's base columns. */
@@ -68,6 +70,18 @@ fun tableColumnNames(ruleFields: List<String>, loaded: List<DataRecord>): List<S
 
 /** One selectable entry (rule or app) offered by the filter sheet; [label] is the display text. */
 data class FilterOption(val id: String, val label: String)
+
+/** How many rules the quick filter row offers before the filter sheet. */
+const val QUICK_RULE_LIMIT = 4
+
+/**
+ * The rules worth a quick chip: those with at least one record, most records first (ties by name),
+ * at most [limit]. [recordCounts] is keyed by rule name, as the statistics report it.
+ */
+fun topRuleOptions(options: List<FilterOption>, recordCounts: Map<String, Int>, limit: Int = QUICK_RULE_LIMIT): List<FilterOption> = options
+    .filter { (recordCounts[it.label] ?: 0) > 0 }
+    .sortedWith(compareByDescending<FilterOption> { recordCounts.getValue(it.label) }.thenBy { it.label.lowercase() })
+    .take(limit)
 
 /** One dismissible entry of the active-filter chips row. */
 sealed interface DataFilterChip {

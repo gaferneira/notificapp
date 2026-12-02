@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
@@ -55,7 +56,8 @@ enum class StatTileVariant {
 /**
  * A big-number tile: [value] over [label], with an optional [icon] badge and [supportingText] line.
  * Numbers use tabular figures. With [onClick] it gets a chevron and is a button (role, 48dp
- * minimum touch target, spoken action [onClickLabel]).
+ * minimum touch target, spoken action [onClickLabel]). [valueStyle] overrides the variant's number
+ * style for tiles that sit in narrow columns; a value that still does not fit is ellipsized.
  */
 @Composable
 fun StatTile(
@@ -68,6 +70,7 @@ fun StatTile(
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     variant: StatTileVariant = StatTileVariant.Card,
+    valueStyle: TextStyle? = null,
 ) {
     val tokens = NotificappTheme.tokens
     val styleState = remember { MutableStyleState(null) }
@@ -91,10 +94,11 @@ fun StatTile(
         }
         Text(
             text = value,
-            style = if (variant == StatTileVariant.Inset) tokens.textStyles.numeric else tokens.textStyles.displayStat,
+            style = valueStyle ?: if (variant == StatTileVariant.Inset) tokens.textStyles.numeric else tokens.textStyles.displayStat,
             color = primaryColor,
             modifier = Modifier.padding(top = if (icon == null && onClick == null) tokens.spacing.none else tokens.spacing.sm),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = label,

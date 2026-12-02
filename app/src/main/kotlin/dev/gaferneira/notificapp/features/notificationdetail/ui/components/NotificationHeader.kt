@@ -29,7 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.RuleRef
 import dev.gaferneira.notificapp.features.notificationdetail.ui.NotificationDetailTestTags

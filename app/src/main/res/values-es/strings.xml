@@ -1305,9 +1305,7 @@
         <item quantity="many">%d de registros</item>
         <item quantity="other">%d registros</item>
     </plurals>
-    <string name="data_summary_hero_secondary">%1$s · %2$s</string>
     <string name="data_summary_hero_field_metric">%1$s (%2$s)</string>
-    <string name="data_summary_more">+%d más</string>
     <string name="data_summary_expand_cd">Expandir resumen</string>
     <string name="data_summary_collapse_cd">Contraer resumen</string>
     <string name="data_summary_state_expanded">Expandido</string>
@@ -1350,11 +1348,11 @@
     <string name="data_delete_filtered_menu">Eliminar datos filtrados…</string>
     <string name="data_search_hint">Buscar datos extraídos…</string>
     <string name="data_search_clear_cd">Borrar búsqueda</string>
-    <string name="data_list_error_title">Error al cargar los datos</string>
-    <string name="data_list_error_unknown">Error desconocido</string>
+    <string name="data_list_error_title">No se pudieron cargar los datos extraídos</string>
+    <string name="data_list_error_message">Ocurrió un error al cargar tus datos extraídos.</string>
     <string name="data_list_error_retry">Reintentar</string>
+    <string name="data_loading_description">Cargando datos extraídos</string>
     <string name="data_row_delete_cd">Eliminar registro</string>
-    <string name="data_row_meta">%1$s · %2$s · %3$s</string>
     <string name="data_row_value_empty">—</string>
     <string name="data_delete_all_title">¿Eliminar todos los datos?</string>
     <string name="data_delete_filtered_title">¿Eliminar los datos filtrados?</string>

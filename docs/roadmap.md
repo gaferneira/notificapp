@@ -110,7 +110,7 @@ Prioritize making existing rules dependable and understandable before expanding 
 
 Open items from the retired screen-by-screen UX audit, each re-verified against the code.
 
-- [ ] **App icons (shared `AppIcon`, Inbox)** — `core/ui/components/AppIcon.kt` and the Inbox card decode `PackageManager.getApplicationIcon` synchronously inside `remember` (jank on fast scroll); move them to the Coil `AppIconData` fetcher that App Selection and Notification Detail already use
+- [ ] **App icons (shared `AppIcon`, Inbox)** — `core/ui/app/AppIcon.kt` and the Inbox card decode `PackageManager.getApplicationIcon` synchronously inside `remember` (jank on fast scroll); move them to the Coil `AppIconData` fetcher that App Selection and Notification Detail already use
 - [ ] **Inbox** — the search field is always visible (~72dp of viewport); collapse it into the app bar
 - [ ] **Rules** — the `RulesScreen` loading/error previews use `MaterialTheme` instead of `NotificappTheme`
 - [ ] **Notification Detail** — no instrumented UI tests yet (only `HomeScreenContentTest` exists under `androidTest/features`)

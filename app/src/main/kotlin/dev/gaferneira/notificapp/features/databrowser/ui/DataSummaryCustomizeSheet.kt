@@ -1,6 +1,5 @@
 package dev.gaferneira.notificapp.features.databrowser.ui
 
-import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,15 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.CheckboxRow
+import dev.gaferneira.notificapp.core.designsystem.component.FilterSectionTitle
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.CheckboxRow
-import dev.gaferneira.notificapp.core.ui.components.FilterSectionTitle
-import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
-import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.features.databrowser.contract.SummaryFieldOption
 
 /**
@@ -72,20 +67,22 @@ internal fun DataSummaryCustomizeContent(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = tokens.spacing.xl)
             .navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs),
     ) {
         Text(
             text = stringResource(R.string.data_summary_customize_title),
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
+            color = tokens.colors.textPrimary,
             modifier = Modifier
-                .padding(bottom = 8.dp)
+                .padding(bottom = tokens.spacing.sm)
                 .semantics { heading() },
         )
         if (fieldOptions.isNotEmpty()) {
@@ -103,7 +100,7 @@ internal fun DataSummaryCustomizeContent(
         SectionHeader(
             title = R.string.data_summary_customize_metrics,
             hint = R.string.data_summary_customize_metrics_hint,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = tokens.spacing.md),
         )
         DataSummaryMetric.entries.forEach { metric ->
             CheckboxRow(
@@ -126,41 +123,7 @@ private fun SectionHeader(@StringRes title: Int, @StringRes hint: Int, modifier:
         Text(
             text = stringResource(hint),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-private val previewFieldOptions = listOf(
-    SummaryFieldOption("Merchant", RuleField.FieldType.STRING, selected = true),
-    SummaryFieldOption("Amount", RuleField.FieldType.CURRENCY, selected = true),
-    SummaryFieldOption("Distance", RuleField.FieldType.NUMBER, selected = false),
-)
-
-@Preview(showBackground = true)
-@Composable
-private fun DataSummaryCustomizeContentPreview() {
-    NotificappTheme(darkTheme = false) {
-        DataSummaryCustomizeContent(
-            metrics = DataSummarySettings.DEFAULT_METRICS,
-            fieldOptions = previewFieldOptions,
-            onToggleMetric = {},
-            onToggleField = {},
-            onDone = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 2f)
-@Composable
-private fun DataSummaryCustomizeContentLargeFontDarkPreview() {
-    NotificappTheme(darkTheme = true) {
-        DataSummaryCustomizeContent(
-            metrics = setOf(DataSummaryMetric.SUM),
-            fieldOptions = emptyList(),
-            onToggleMetric = {},
-            onToggleField = {},
-            onDone = {},
+            color = NotificappTheme.tokens.colors.textSecondary,
         )
     }
 }

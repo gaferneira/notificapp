@@ -80,35 +80,39 @@ class DataSummaryTest {
     }
 
     @Test
-    fun `given totals and the default metrics, when building the hero, then it leads with the first group's sum`() {
-        val hero = summaryHero(listOf(amount, distance), emptyList(), setOf(DataSummaryMetric.SUM, DataSummaryMetric.COUNT))
+    fun `given totals in two currencies, when building the tiles, then each currency gets its own tile`() {
+        val eur = amount.copy(unit = "EUR", sum = 80.0, count = 1)
 
-        hero shouldBe SummaryHero.Numeric(amount, DataSummaryMetric.SUM, moreCount = 1)
+        val tiles = summaryTiles(listOf(amount, eur, distance), emptyList(), setOf(DataSummaryMetric.SUM, DataSummaryMetric.COUNT))
+
+        tiles shouldBe listOf(
+            SummaryTile.Numeric(amount, DataSummaryMetric.SUM),
+            SummaryTile.Numeric(eur, DataSummaryMetric.SUM),
+            SummaryTile.Numeric(distance, DataSummaryMetric.SUM),
+        )
     }
 
     @Test
-    fun `given the sum is off, when building the hero, then the next metric by priority leads`() {
-        summaryHero(listOf(amount), emptyList(), setOf(DataSummaryMetric.COUNT, DataSummaryMetric.LATEST))
-            ?.let { (it as SummaryHero.Numeric).metric } shouldBe DataSummaryMetric.LATEST
+    fun `given the sum is off, when building the tiles, then the next metric by priority leads`() {
+        summaryTiles(listOf(amount), emptyList(), setOf(DataSummaryMetric.COUNT, DataSummaryMetric.LATEST))
+            .map { (it as SummaryTile.Numeric).metric } shouldBe listOf(DataSummaryMetric.LATEST)
     }
 
     @Test
-    fun `given top values enabled, when building the hero, then their fields count towards the more hint`() {
-        val hero = summaryHero(listOf(amount), listOf(ica, coop), setOf(DataSummaryMetric.SUM, DataSummaryMetric.TOP_VALUES))
+    fun `given top values enabled, when building the tiles, then each text field adds one tile with its most frequent value`() {
+        val tiles = summaryTiles(listOf(amount), listOf(ica, coop), setOf(DataSummaryMetric.SUM, DataSummaryMetric.TOP_VALUES))
 
-        (hero as SummaryHero.Numeric).moreCount shouldBe 1
+        tiles shouldBe listOf(SummaryTile.Numeric(amount, DataSummaryMetric.SUM), SummaryTile.Text(ica))
     }
 
     @Test
-    fun `given only Top values enabled, when building the hero, then the most frequent text value leads`() {
-        val hero = summaryHero(listOf(amount), listOf(ica, coop), setOf(DataSummaryMetric.TOP_VALUES))
-
-        hero shouldBe SummaryHero.Text(ica, moreCount = 0)
+    fun `given only Top values enabled, when building the tiles, then only the text tiles remain`() {
+        summaryTiles(listOf(amount), listOf(ica, coop), setOf(DataSummaryMetric.TOP_VALUES)) shouldBe listOf(SummaryTile.Text(ica))
     }
 
     @Test
-    fun `given nothing to show, when building the hero, then there is none`() {
-        summaryHero(emptyList(), emptyList(), setOf(DataSummaryMetric.SUM)) shouldBe null
-        summaryHero(listOf(amount), emptyList(), setOf(DataSummaryMetric.TOP_VALUES)) shouldBe null
+    fun `given nothing to show, when building the tiles, then there are none`() {
+        summaryTiles(emptyList(), emptyList(), setOf(DataSummaryMetric.SUM)) shouldBe emptyList()
+        summaryTiles(listOf(amount), emptyList(), setOf(DataSummaryMetric.TOP_VALUES)) shouldBe emptyList()
     }
 }

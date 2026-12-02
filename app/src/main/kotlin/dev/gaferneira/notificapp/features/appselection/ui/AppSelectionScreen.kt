@@ -24,9 +24,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.EmptyStateMessage
+import dev.gaferneira.notificapp.core.designsystem.component.FilterEmptyState
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.EmptyStateMessage
-import dev.gaferneira.notificapp.core.ui.components.FilterEmptyState
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.AppFilter
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiEffect

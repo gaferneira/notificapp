@@ -28,7 +28,7 @@ import dev.gaferneira.notificapp.core.designsystem.component.groupedRowBackgroun
 import dev.gaferneira.notificapp.core.designsystem.component.groupedRowBorder
 import dev.gaferneira.notificapp.core.designsystem.component.groupedRowPosition
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.domain.model.AppCategoryKey
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import kotlinx.collections.immutable.ImmutableList

@@ -80,3 +80,10 @@ The system SHALL expose statistics as structured data consumable by a UI layer, 
 - GIVEN the user opens the Extracted data browser
 - WHEN the screen is displayed
 - THEN no total / this-week / most-active-rule header is shown above the list
+
+### Requirement: Browser summary shows every currency and unit
+The Extracted data summary SHALL show one tile per numeric field group (field name, currency or unit) side by side, each with its record count, and MUST NOT fold any group behind a "+N more" hint. Groups with different currencies or units are never summed together.
+
+#### Scenario: Two currencies
+- GIVEN records with Amount in SEK and in EUR
+- THEN the summary shows a separate tile for "Amount · SEK" and for "Amount · EUR"

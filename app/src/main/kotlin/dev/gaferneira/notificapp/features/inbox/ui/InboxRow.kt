@@ -18,12 +18,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,14 +31,10 @@ import dev.gaferneira.notificapp.core.designsystem.component.GroupedRowPosition
 import dev.gaferneira.notificapp.core.designsystem.component.groupedRowBackground
 import dev.gaferneira.notificapp.core.designsystem.component.groupedRowBorder
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
+import dev.gaferneira.notificapp.core.ui.text.rememberRowTime
 import dev.gaferneira.notificapp.features.inbox.contract.InboxOutcome
 import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 /**
  * One notification, compact (about 72dp): app icon | title and time / "App · preview" | outcome
@@ -144,12 +138,3 @@ private fun OutcomeLabel(icon: ImageVector, label: String, color: Color, modifie
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
     }
 }
-
-/** Locale short time (e.g. 21:56 or 9:56 PM); the day header above the row carries the date. */
-@Composable
-internal fun rememberRowTime(timestamp: Long): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return remember(timestamp, locale) { formatRowTime(timestamp, locale, ZoneId.systemDefault()) }
-}
-
-internal fun formatRowTime(timestamp: Long, locale: Locale, zone: ZoneId): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(Instant.ofEpochMilli(timestamp).atZone(zone))

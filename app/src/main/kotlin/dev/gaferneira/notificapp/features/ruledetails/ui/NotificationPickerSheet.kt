@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.SheetOptionRow
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.AppIcon
+import dev.gaferneira.notificapp.core.ui.app.AppIcon
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.NotificationPicker
 import java.text.DateFormat
 import java.util.Date

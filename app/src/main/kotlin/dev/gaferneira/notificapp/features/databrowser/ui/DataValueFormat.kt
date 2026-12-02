@@ -63,10 +63,11 @@ internal fun formatTotalAmount(value: Double, type: RuleField.FieldType, unit: S
 
 /**
  * Locale-formatted [metric] of [total]: a count is a plain grouped integer, every other numeric metric
- * is formatted like a total ([formatTotalAmount]) with the group's unit.
+ * is formatted like a total ([formatTotalAmount]) with the group's unit, unless [withUnit] is off
+ * (the tile already names the unit).
  */
-internal fun formatSummaryMetric(total: DataTotal, metric: DataSummaryMetric, locale: Locale): String = if (metric == DataSummaryMetric.COUNT) {
+internal fun formatSummaryMetric(total: DataTotal, metric: DataSummaryMetric, locale: Locale, withUnit: Boolean = true): String = if (metric == DataSummaryMetric.COUNT) {
     NumberFormat.getIntegerInstance(locale).format(total.count)
 } else {
-    formatTotalAmount(total.metricValue(metric), total.type, total.unit, locale)
+    formatTotalAmount(total.metricValue(metric), total.type, total.unit.takeIf { withUnit }, locale)
 }

@@ -150,6 +150,21 @@ The Extracted data screen SHALL display one removable chip per active filter val
 - THEN no chips are shown
 - AND the unfiltered list is displayed
 
+### Requirement: Quick filter chips
+Under the search field the Extracted data screen SHALL show a row that starts at its first chip: a toggle chip for each of the (at most four) rules with the most records, any other filtered rule as a selected toggle chip, then one dismissible chip per active app, field type, date range and value range. A dismissible chip's accessibility description SHALL be "Remove filter <label>". These chips edit the same filter as the filter sheet.
+
+#### Scenario: Tapping a rule chip adds that rule to the filter
+- GIVEN a rule chip that is not selected
+- WHEN the user taps it
+- THEN that rule is added to the filter and the chip shows as selected
+
+### Requirement: Day-grouped records
+Under the date sorts the record list SHALL draw a day header (Today, Yesterday or the date) before each day and that day's records as one joined card; under any other sort the records SHALL form one group without headers. A record shows the app icon, rule name and time, its first Currency/Number value (else its first value) emphasized, and its other values as label/value pairs.
+
+#### Scenario: Records of two days
+- GIVEN records from today and yesterday under "Newest first"
+- THEN a "Today" header precedes today's records and a "Yesterday" header precedes the older ones
+
 ### Requirement: Filter scope is visible for bulk actions
 
 Export and bulk delete SHALL continue to act on the currently applied Data filter, and the active chips MUST be visible on the Extracted data screen whenever the filter is non-empty so the scope of these actions is apparent.

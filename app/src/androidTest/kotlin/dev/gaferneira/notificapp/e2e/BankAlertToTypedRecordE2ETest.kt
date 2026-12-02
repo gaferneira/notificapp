@@ -45,12 +45,15 @@ class BankAlertToTypedRecordE2ETest {
 
         // Then the Data tab shows one record of this rule with typed currency amount (code and value) and merchant
         val ui = e2e.ui
-        val card = ui.require(By.textContains(ruleName), "Data record of rule '$ruleName'", E2eUi.CAPTURE_TIMEOUT_MS)
+        ui.require(By.textContains(ruleName), "Data record of rule '$ruleName'", E2eUi.CAPTURE_TIMEOUT_MS)
         val merchantValue = ui.require(By.text(merchant), "merchant '$merchant' in the Data tab")
         val (cardBottom, merchantTop, amountTops) = ui.retryOnStale {
+            val merchantTop = merchantValue.visibleBounds.top
+            // The rule name also labels a quick filter chip above the list; the record's own name is the one just above its values.
+            val cardBottom = ui.device.findObjects(By.textContains(ruleName)).map { it.visibleBounds.bottom }.filter { it <= merchantTop }.max()
             Triple(
-                card.visibleBounds.bottom,
-                merchantValue.visibleBounds.top,
+                cardBottom,
+                merchantTop,
                 ui.device.findObjects(By.text("EUR 17.25")).map { it.visibleBounds.top },
             )
         }

@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.EmptyStateMessage
 import dev.gaferneira.notificapp.core.designsystem.component.ErrorStateCard
 import dev.gaferneira.notificapp.core.designsystem.component.GroupedListCard
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
@@ -32,7 +33,6 @@ import dev.gaferneira.notificapp.core.designsystem.component.SkeletonCircle
 import dev.gaferneira.notificapp.core.designsystem.component.SkeletonTextLine
 import dev.gaferneira.notificapp.core.designsystem.component.rememberShimmerState
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.EmptyStateMessage
 import dev.gaferneira.notificapp.features.notificationdetail.ui.NotificationDetailTestTags
 import kotlinx.coroutines.delay
 

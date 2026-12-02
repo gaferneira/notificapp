@@ -73,27 +73,32 @@ fun summaryScope(totals: List<DataTotal>, topValues: List<DataTopValue>, options
     )
 }
 
-/** The headline of the collapsed summary: one big value, with how many more groups the expanded card holds. */
-sealed interface SummaryHero {
-    val moreCount: Int
+/** One headline tile of the collapsed summary; there is one per numeric group and one per text field. */
+sealed interface SummaryTile {
+    val fieldName: String
+    val count: Int
 
-    /** [metric] of the first numeric group, e.g. the sum of Amount. */
-    data class Numeric(val total: DataTotal, val metric: DataSummaryMetric, override val moreCount: Int) : SummaryHero
+    /** [metric] of one numeric group, e.g. the sum of Amount in SEK. */
+    data class Numeric(val total: DataTotal, val metric: DataSummaryMetric) : SummaryTile {
+        override val fieldName: String get() = total.fieldName
+        override val count: Int get() = total.count
+    }
 
-    /** The most frequent value of the first text field; used when no numeric metric is enabled. */
-    data class Text(val topValue: DataTopValue, override val moreCount: Int) : SummaryHero
+    /** The most frequent value of one text field; shown for text fields so they are not left out of the summary. */
+    data class Text(val topValue: DataTopValue) : SummaryTile {
+        override val fieldName: String get() = topValue.fieldName
+        override val count: Int get() = topValue.count
+    }
 }
 
 /**
- * The collapsed headline, or null when nothing can lead. Numeric wins while a numeric metric is on;
- * otherwise a top value does. [topValues] must already be empty when [DataSummaryMetric.TOP_VALUES] is off.
+ * The collapsed summary: a tile for every numeric group (every currency and unit, never folded into a
+ * "+N more") while a numeric metric is on, then one for each text field's most frequent value.
+ * [topValues] must already be empty when [DataSummaryMetric.TOP_VALUES] is off.
  */
-fun summaryHero(totals: List<DataTotal>, topValues: List<DataTopValue>, metrics: Set<DataSummaryMetric>): SummaryHero? {
-    val textGroups = topValues.map { it.fieldName }.distinct().size
+fun summaryTiles(totals: List<DataTotal>, topValues: List<DataTopValue>, metrics: Set<DataSummaryMetric>): List<SummaryTile> {
     val metric = HERO_METRIC_PRIORITY.firstOrNull { it in metrics }
-    return when {
-        metric != null && totals.isNotEmpty() -> SummaryHero.Numeric(totals.first(), metric, moreCount = totals.size + textGroups - 1)
-        topValues.isNotEmpty() -> SummaryHero.Text(topValues.first(), moreCount = textGroups - 1)
-        else -> null
-    }
+    val numeric = if (metric == null) emptyList() else totals.map { SummaryTile.Numeric(it, metric) }
+    val text = topValues.distinctBy { it.fieldName }.map { SummaryTile.Text(it) }
+    return numeric + text
 }
