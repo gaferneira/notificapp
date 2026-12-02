@@ -253,7 +253,7 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
     // numeric `.dp`/`.sp` literals are forbidden in their ui/ packages; `*Previews.kt` files are
     // exempt. Extend `migratedScreenDirs` as each screen migrates.
     val hardcodedVisualRegex = Regex("""Color\(0x|\b\d+(\.\d+)?\.(dp|sp)\b""")
-    val migratedScreenDirs = listOf("features/home/ui", "features/insights/ui", "features/rules/ui", "features/ruledetails/ui", "features/ruletrace/ui", "features/notificationdetail/ui", "features/inbox/ui", "features/settings/ui", "features/appselection/ui", "features/backup/ui", "features/ruletemplates/ui", "features/databrowser/ui", "features/webhook/ui", "features/onboarding/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
+    val migratedScreenDirs = listOf("features/home/ui", "features/insights/ui", "features/rules/ui", "features/ruledetails/ui", "features/ruletrace/ui", "features/notificationdetail/ui", "features/inbox/ui", "features/settings/ui", "features/appselection/ui", "features/backup/ui", "features/ruletemplates/ui", "features/databrowser/ui", "features/webhook/ui", "features/onboarding/ui", "features/ruleeditor/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
     migratedScreenDirs.filter { it.exists() }.forEach { dir ->
         ktFiles(dir).filter { !it.name.endsWith("Previews.kt") }.forEach { f ->
             f.readLines().forEachIndexed { idx, line ->

@@ -26,10 +26,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.EditorMode
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
 import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorIssue
@@ -43,7 +43,8 @@ import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorStep
 /** Small inline row under a section: a warning (neutral) or a blocking issue (error colour). */
 @Composable
 internal fun ValidationNotice(text: String, isBlocking: Boolean, modifier: Modifier = Modifier) {
-    val color = if (isBlocking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val tokens = NotificappTheme.tokens
+    val color = if (isBlocking) tokens.colorScheme.error else tokens.colors.textSecondary
     // The icon is decorative, so severity is spoken as a state; a polite live region announces notices as they appear.
     val severity = stringResource(
         if (isBlocking) R.string.rule_editor_a11y_notice_blocking else R.string.rule_editor_a11y_notice_warning,
@@ -55,14 +56,14 @@ internal fun ValidationNotice(text: String, isBlocking: Boolean, modifier: Modif
                 liveRegion = LiveRegionMode.Polite
                 stateDescription = severity
             },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
             imageVector = if (isBlocking) Icons.Default.Warning else Icons.Default.Info,
             contentDescription = null,
             tint = color,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(tokens.sizes.iconSmall),
         )
         Text(text = text, style = MaterialTheme.typography.bodySmall, color = color)
     }
@@ -77,7 +78,7 @@ internal fun StepNotices(uiState: UiState, step: EditorStep, modifier: Modifier 
     val issues = if (uiState.mode == EditorMode.SINGLE_PAGE) uiState.blockingIssuesFor(step).filter { it != EditorIssue.NAME_REQUIRED } else emptyList()
     val warnings = uiState.warningsFor(step)
     if (issues.isEmpty() && warnings.isEmpty()) return
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs)) {
         issues.forEach { ValidationNotice(text = stringResource(it.message), isBlocking = true) }
         warnings.forEach { ValidationNotice(text = stringResource(it.message), isBlocking = false) }
     }
@@ -94,13 +95,14 @@ internal fun NeedsAttentionCard(
     modifier: Modifier = Modifier,
     showJumpButton: Boolean = false,
 ) {
+    val tokens = NotificappTheme.tokens
     NotificappCard(modifier = modifier, style = NotificappStyles.warningCardStyle) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs), modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.rule_editor_attention_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                color = tokens.colorScheme.onErrorContainer,
                 modifier = Modifier.semantics { heading() },
             )
             val fixLabel = stringResource(R.string.rule_editor_a11y_fix_issue)
@@ -116,21 +118,21 @@ internal fun NeedsAttentionCard(
                                 Modifier.clickable(onClickLabel = fixLabel, role = Role.Button) { onIssueClick(issue) }
                             },
                         )
-                        .heightIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .heightIn(min = tokens.sizes.minTouchTarget),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = stringResource(issue.message),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = tokens.colorScheme.onErrorContainer,
                         modifier = Modifier.weight(1f),
                     )
                     if (showJumpButton) {
                         // Default text-button colour (primary) lacks contrast on the error container; match the card text.
                         TextButton(
                             onClick = { onIssueClick(issue) },
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                            colors = ButtonDefaults.textButtonColors(contentColor = tokens.colorScheme.onErrorContainer),
                         ) { Text(stringResource(R.string.rule_editor_attention_jump)) }
                     }
                 }
@@ -145,13 +147,13 @@ internal fun DismissibleHintCard(text: String, dismissLabel: String, onDismiss: 
     NotificappCard(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = NotificappTheme.tokens.colors.textPrimary,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onDismiss) { Text(dismissLabel) }

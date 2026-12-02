@@ -952,6 +952,7 @@
     <string name="snooze_drag_custom_window">Arrastra para fijar un intervalo personalizado</string>
     <string name="cooldown_title">Enfriamiento</string>
     <string name="cooldown_description">Evita activaciones repetidas de una app muy activa</string>
+    <string name="cooldown_window_label">Ventana de enfriamiento</string>
     <string name="cooldown_drag_custom">Arrastra para fijar un enfriamiento personalizado</string>
     <string name="flash_options_title">Opciones del flash</string>
     <string name="flash_count_label">Cantidad de destellos: %1$d</string>

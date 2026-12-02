@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,10 +33,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChip
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.SelectableFilterChip
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AddFieldContract.MethodProposal
@@ -59,26 +59,26 @@ internal fun SampleSection(
     onProposalSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
         if (tokens.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.add_field_tap_hint),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = NotificappTheme.tokens.colorScheme.primary,
             )
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.medium,
+            color = NotificappTheme.tokens.colors.tile,
+            shape = RoundedCornerShape(NotificappTheme.tokens.radius.tile),
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(NotificappTheme.tokens.spacing.md)) {
                 Text(
                     text = stringResource(R.string.add_field_sample_text),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = NotificappTheme.tokens.colors.textSecondary,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(NotificappTheme.tokens.spacing.xs))
                 TappableSample(
                     text = sampleText,
                     tokens = tokens,
@@ -110,16 +110,16 @@ private fun DetectedValues(
     modifier: Modifier = Modifier,
 ) {
     if (detected.isEmpty()) return
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
         Text(
             text = stringResource(R.string.add_field_detected),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = NotificappTheme.tokens.colors.textSecondary,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs)) {
             detected.forEach { token ->
                 val description = stringResource(R.string.add_field_pick_value, token.text)
-                SelectableFilterChip(
+                QuickFilterChip(
                     selected = highlightStart == token.start && highlightEnd == token.end,
                     onClick = { onTokenSelected(token) },
                     label = token.text,
@@ -140,16 +140,16 @@ private fun OtherWays(
     modifier: Modifier = Modifier,
 ) {
     if (proposals.size < 2) return
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
         Text(
             text = stringResource(R.string.add_field_other_ways),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = NotificappTheme.tokens.colors.textSecondary,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs)) {
             proposals.forEachIndexed { index, proposal ->
                 val description = proposal.method.fullDescription()
-                SelectableFilterChip(
+                QuickFilterChip(
                     selected = proposal.method == currentMethod,
                     onClick = { onProposalSelected(index) },
                     label = proposal.method.proposalLabel(),
@@ -171,9 +171,9 @@ private fun TappableSample(
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val highlight = SpanStyle(
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = NotificappTheme.tokens.colorScheme.onPrimaryContainer,
         fontWeight = FontWeight.Bold,
-        background = MaterialTheme.colorScheme.primaryContainer,
+        background = NotificappTheme.tokens.colorScheme.primaryContainer,
     )
     val annotated = remember(text, tokens, highlightStart, highlightEnd, highlight) {
         buildAnnotatedString {
@@ -247,7 +247,7 @@ private fun SampleSectionDarkPreview() {
 @Composable
 private fun SampleSectionPreviewContent() {
     val between = ExtractionMethod.TextBetweenAnchors("at ", ".")
-    Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.Start) {
+    Column(modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg), horizontalAlignment = Alignment.Start) {
         SampleSection(
             sampleText = "You spent €612.40 at MediaMarkt. Balance: €1,234.56",
             tokens = listOf(

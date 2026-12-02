@@ -1,4 +1,4 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.ui.rule
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text

@@ -1,10 +1,8 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
 import android.content.res.Configuration
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,14 +17,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,8 +30,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.SegmentedTabs
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.text.displayText
 import dev.gaferneira.notificapp.domain.model.AppInfo
@@ -78,7 +73,7 @@ fun WhenSection(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
     ) {
         // Apps card (always shown, even if empty - shows "All apps" when empty)
         AppsCard(
@@ -114,32 +109,25 @@ private fun ConditionLogicToggle(
     onLogicChanged: (ConditionCombinator) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = tokens.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(R.string.when_match_label),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = tokens.colors.textSecondary,
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-            SegmentedButton(
-                selected = conditionLogic == ConditionCombinator.ALL,
-                onClick = { onLogicChanged(ConditionCombinator.ALL) },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                label = { Text(stringResource(R.string.when_match_all)) },
-            )
-            SegmentedButton(
-                selected = conditionLogic == ConditionCombinator.ANY,
-                onClick = { onLogicChanged(ConditionCombinator.ANY) },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                label = { Text(stringResource(R.string.when_match_any)) },
-            )
-        }
+        Spacer(modifier = Modifier.width(tokens.spacing.md))
+        SegmentedTabs(
+            labels = listOf(stringResource(R.string.when_match_all), stringResource(R.string.when_match_any)),
+            selectedIndex = if (conditionLogic == ConditionCombinator.ALL) 0 else 1,
+            onSelect = { onLogicChanged(if (it == 0) ConditionCombinator.ALL else ConditionCombinator.ANY) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -152,46 +140,16 @@ private fun AppsCard(
     modifier: Modifier = Modifier,
 ) {
     val chooseAppsLabel = stringResource(R.string.rule_editor_a11y_choose_apps)
-    Card(
+    NotificappCard(
         modifier = modifier
-            .fillMaxWidth()
+            .clip(RoundedCornerShape(NotificappTheme.tokens.radius.card))
             .clickable(onClickLabel = chooseAppsLabel, role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        AppsCardContent(
-            selectedApps = selectedApps,
-            isIncludeMode = isIncludeMode,
-            onAppScopeModeChanged = onAppScopeModeChanged,
-        )
-    }
-}
-
-@Composable
-private fun AppsCardContent(
-    selectedApps: ImmutableList<AppInfo>,
-    isIncludeMode: Boolean,
-    onAppScopeModeChanged: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val displayText = resolveAppsDisplayText(selectedApps, isIncludeMode)
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-    ) {
+        val displayText = resolveAppsDisplayText(selectedApps, isIncludeMode)
         AppsCardLabel(displayText = displayText, modifier = Modifier.fillMaxWidth())
         if (selectedApps.isNotEmpty()) {
-            Spacer(modifier.height(8.dp))
-            AppScopeModeToggle(
-                isIncludeMode = isIncludeMode,
-                onModeChanged = onAppScopeModeChanged,
-                enabled = true,
-            )
+            Spacer(Modifier.height(NotificappTheme.tokens.spacing.sm))
+            AppScopeModeToggle(isIncludeMode = isIncludeMode, onModeChanged = onAppScopeModeChanged)
         }
     }
 }
@@ -215,49 +173,32 @@ private fun AppsCardLabel(
     displayText: String,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
         modifier = modifier,
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.tertiaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Apps,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(
-            modifier = Modifier.weight(1f),
-        ) {
+        IconBadge(icon = Icons.Default.Apps, iconTint = tokens.colorScheme.primary, iconSize = tokens.sizes.icon)
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.when_apps_header),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.tertiary,
+                color = tokens.colors.textSecondary,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = tokens.colors.textPrimary,
             )
         }
-
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            tint = tokens.colors.textSecondary,
+            modifier = Modifier.size(tokens.sizes.iconSmall),
         )
     }
 }
@@ -266,33 +207,17 @@ private fun AppsCardLabel(
 private fun AppScopeModeToggle(
     isIncludeMode: Boolean,
     onModeChanged: (Boolean) -> Unit,
-    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        SegmentedButton(
-            selected = isIncludeMode,
-            onClick = { onModeChanged(true) },
-            shape = SegmentedButtonDefaults.itemShape(
-                index = 0,
-                count = 2,
-            ),
-            enabled = enabled,
-            label = { Text(stringResource(R.string.when_apps_only_these)) },
-        )
-        SegmentedButton(
-            selected = !isIncludeMode,
-            onClick = { onModeChanged(false) },
-            shape = SegmentedButtonDefaults.itemShape(
-                index = 1,
-                count = 2,
-            ),
-            enabled = enabled,
-            label = { Text(stringResource(R.string.when_apps_all_except_these)) },
-        )
-    }
+    SegmentedTabs(
+        labels = listOf(
+            stringResource(R.string.when_apps_only_these),
+            stringResource(R.string.when_apps_all_except_these),
+        ),
+        selectedIndex = if (isIncludeMode) 0 else 1,
+        onSelect = { onModeChanged(it == 0) },
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -303,34 +228,27 @@ private fun ConditionCard(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     val conditionText = condition.displayText(fieldNames)
     val editLabel = stringResource(R.string.rule_editor_a11y_edit_condition)
     val removeDescription = stringResource(R.string.rule_editor_a11y_remove_condition, conditionText)
-    Card(
+    NotificappCard(
         modifier = modifier
-            .fillMaxWidth()
+            .clip(RoundedCornerShape(tokens.radius.card))
             .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ConditionCardLabel(text = conditionText, modifier = Modifier.weight(1f))
 
-            // Remove button
             IconButton(onClick = onRemove) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = removeDescription,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = tokens.colors.textSecondary,
                 )
             }
         }
@@ -339,39 +257,29 @@ private fun ConditionCard(
 
 @Composable
 private fun ConditionCardLabel(text: String, modifier: Modifier = Modifier) {
+    val tokens = NotificappTheme.tokens
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
         modifier = modifier,
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Notifications,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
+        IconBadge(
+            icon = Icons.Default.Notifications,
+            iconTint = tokens.colorScheme.primary,
+            iconSize = tokens.sizes.icon,
+        )
         Column {
             Text(
                 text = stringResource(R.string.when_condition_header),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
+                color = tokens.colors.textSecondary,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = tokens.colors.textPrimary,
             )
         }
     }
@@ -408,7 +316,7 @@ private fun WhenSectionPreview() {
             onRemoveCondition = {},
             onConditionClick = {},
             onConditionLogicChanged = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -427,7 +335,7 @@ private fun WhenSectionEmptyPreview() {
             onRemoveCondition = {},
             onConditionClick = {},
             onConditionLogicChanged = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -453,7 +361,7 @@ private fun WhenSectionAllAppsPreview() {
             onRemoveCondition = {},
             onConditionClick = {},
             onConditionLogicChanged = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }

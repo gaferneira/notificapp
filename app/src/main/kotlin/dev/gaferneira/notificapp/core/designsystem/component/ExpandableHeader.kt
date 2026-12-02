@@ -1,4 +1,4 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.designsystem.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -25,13 +25,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Accessible header row of a collapsible section: a button (min 48dp) that announces its
  * expanded/collapsed state and shows a rotating chevron. The caller owns the state and the revealed
- * content; shared by the rule editor's Advanced settings and the rule details When/Do sections.
+ * content; used by the rule editor's Advanced settings.
  *
  * @param actionLabel Spoken label of the click action, e.g. "Collapse advanced settings" when [expanded]
  * @param summary Optional one-line subtitle, so hidden state stays visible while collapsed
@@ -44,18 +44,19 @@ fun ExpandableHeader(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    titleColor: Color = NotificappTheme.tokens.colors.textPrimary,
 ) {
+    val tokens = NotificappTheme.tokens
     val chevronRotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "expandableHeaderChevron")
     val stateText = stringResource(if (expanded) R.string.expandable_state_expanded else R.string.expandable_state_collapsed)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(tokens.radius.control))
             .clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onClick)
             .semantics { stateDescription = stateText }
-            .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .heightIn(min = tokens.sizes.minTouchTarget),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -69,14 +70,14 @@ fun ExpandableHeader(
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.colors.textSecondary,
                 )
             }
         }
         Icon(
             imageVector = Icons.Default.ExpandMore,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = tokens.colors.textSecondary,
             modifier = Modifier.rotate(chevronRotation),
         )
     }

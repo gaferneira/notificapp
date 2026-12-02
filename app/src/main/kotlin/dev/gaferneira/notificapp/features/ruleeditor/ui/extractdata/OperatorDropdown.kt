@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.text.displayName
@@ -86,9 +85,9 @@ internal fun OperatorDropdown(
                 Text(
                     text = stringResource(group.titleRes),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = NotificappTheme.tokens.colorScheme.primary,
                     modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = NotificappTheme.tokens.spacing.lg, vertical = NotificappTheme.tokens.spacing.sm)
                         .semantics { heading() },
                 )
                 group.choices.forEach { choice ->
@@ -112,7 +111,7 @@ private fun OperatorDropdownPreview() {
         OperatorDropdown(
             selected = OperatorChoice(MatchingOperator.CONTAINS, negate = true),
             onSelect = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -124,7 +123,7 @@ private fun OperatorDropdownDarkPreview() {
         OperatorDropdown(
             selected = OperatorChoice(MatchingOperator.CONTAINS_WORD, negate = false),
             onSelect = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }

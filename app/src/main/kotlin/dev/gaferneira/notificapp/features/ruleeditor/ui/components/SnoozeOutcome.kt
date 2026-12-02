@@ -1,15 +1,13 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
+import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,8 +28,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /** The user-facing outcome a snooze action produces once a rule matches. */
 enum class SnoozeOutcome {
@@ -93,7 +92,7 @@ fun SnoozeOutcomeSelector(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
     ) {
         SnoozeOutcome.entries.forEach { outcome ->
             val isSelected = outcome == selected
@@ -126,54 +125,66 @@ private fun SnoozeOutcomeCard(
     modifier: Modifier = Modifier,
     content: (@Composable () -> Unit)? = null,
 ) {
+    val tokens = NotificappTheme.tokens
+    val shape = RoundedCornerShape(tokens.radius.tile)
+    val container = if (isSelected) tokens.colorScheme.primaryContainer else tokens.colors.tile
+    val onContainer = if (isSelected) tokens.colorScheme.onPrimaryContainer else tokens.colors.textPrimary
+    val onContainerMuted = if (isSelected) tokens.colorScheme.onPrimaryContainer else tokens.colors.textSecondary
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-            )
+            .clip(shape)
+            .background(container)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .padding(16.dp),
+            .padding(tokens.spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.md),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md)) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = tokens.colorScheme.primary,
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(tokens.spacing.xxs)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = onContainer,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = onContainerMuted,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = example,
                     style = MaterialTheme.typography.bodySmall,
                     fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = onContainerMuted,
                 )
             }
             RadioButton(selected = isSelected, onClick = null)
         }
 
         if (content != null) {
-            Spacer(modifier = Modifier.height(12.dp))
             content()
         }
     }
 }
+
+@Composable
+private fun SnoozeOutcomeSelectorPreviewContent(selected: SnoozeOutcome) {
+    NotificappTheme {
+        SnoozeOutcomeSelector(
+            selected = selected,
+            onOutcomeSelected = {},
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
+        ) { Text("Inline configuration") } // i18n-ignore: preview sample
+    }
+}
+
+@Preview(showBackground = true, name = "Snooze outcomes")
+@Preview(showBackground = true, name = "Snooze outcomes - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SnoozeOutcomeSelectorPreview() = SnoozeOutcomeSelectorPreviewContent(SnoozeOutcome.BATCH_AT_TIME)

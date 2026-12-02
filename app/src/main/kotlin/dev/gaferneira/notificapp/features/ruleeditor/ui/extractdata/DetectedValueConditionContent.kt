@@ -4,15 +4,11 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -26,10 +22,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.ChipOption
+import dev.gaferneira.notificapp.core.designsystem.component.ChipSelector
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.SelectableFilterChip
 import dev.gaferneira.notificapp.core.ui.text.displayName
 import dev.gaferneira.notificapp.core.ui.text.symbolRes
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
@@ -59,34 +57,28 @@ internal fun DetectedValueModeContent(
     modifier: Modifier = Modifier,
 ) {
     val amount = uiState.detectedDetector == ValueDetector.AMOUNT
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ChipGroup(label = stringResource(R.string.matching_logic_detected_look_for)) {
-            DETECTORS.forEach { detector ->
-                SelectableFilterChip(
-                    selected = uiState.detectedDetector == detector,
-                    onClick = { onEvent(MatchingLogicContract.UiEvent.OnDetectedDetectorChange(detector)) },
-                    label = stringResource(detector.labelRes()),
-                )
-            }
-        }
-        ChipGroup(label = stringResource(R.string.matching_logic_look_in)) {
-            SOURCES.forEach { source ->
-                SelectableFilterChip(
-                    selected = uiState.detectedSource == source,
-                    onClick = { onEvent(MatchingLogicContract.UiEvent.OnDetectedSourceChange(source)) },
-                    label = source.displayName(),
-                )
-            }
-        }
-        ChipGroup(label = stringResource(R.string.matching_logic_comparator_label)) {
-            ValueComparator.forDetectedValue.forEach { comparator ->
-                SelectableFilterChip(
-                    selected = uiState.detectedComparator == comparator,
-                    onClick = { onEvent(MatchingLogicContract.UiEvent.OnDetectedComparatorChange(comparator)) },
-                    label = stringResource(comparator.chipLabelRes()),
-                )
-            }
-        }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.lg)) {
+        ChipSelector(
+            label = stringResource(R.string.matching_logic_detected_look_for),
+            options = DETECTORS.map { ChipOption(it, stringResource(it.labelRes())) },
+            selected = uiState.detectedDetector,
+            onSelect = { onEvent(MatchingLogicContract.UiEvent.OnDetectedDetectorChange(it)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ChipSelector(
+            label = stringResource(R.string.matching_logic_look_in),
+            options = SOURCES.map { ChipOption(it, it.displayName()) },
+            selected = uiState.detectedSource,
+            onSelect = { onEvent(MatchingLogicContract.UiEvent.OnDetectedSourceChange(it)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ChipSelector(
+            label = stringResource(R.string.matching_logic_comparator_label),
+            options = ValueComparator.forDetectedValue.map { ChipOption(it, stringResource(it.chipLabelRes())) },
+            selected = uiState.detectedComparator,
+            onSelect = { onEvent(MatchingLogicContract.UiEvent.OnDetectedComparatorChange(it)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
         DetectedOperandInputs(uiState = uiState, amount = amount, onEvent = onEvent)
         DetectedSampleSection(uiState = uiState)
         OccurrenceSelector(
@@ -110,7 +102,7 @@ private fun DetectedOperandInputs(
     onEvent: (MatchingLogicContract.UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.lg)) {
         if (uiState.detectedComparator.needsValue) {
             val error = uiState.validationError?.asString()
             OutlinedTextField(
@@ -138,30 +130,20 @@ private fun DetectedOperandInputs(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ChipGroup(label: String, modifier: Modifier = Modifier, chips: @Composable () -> Unit) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            chips()
-        }
-    }
-}
-
 /** The sample's title and content with the detector's candidates underlined, then the live match line. */
 @Composable
 private fun DetectedSampleSection(uiState: MatchingLogicContract.UiState, modifier: Modifier = Modifier) {
     val notification = uiState.sampleNotification
     val sample = uiState.detectedSample
     if (notification == null || sample == null) return
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
+        NotificappCard(style = NotificappStyles.innerPanelStyle) {
+            Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs)) {
                 Text(
                     text = stringResource(R.string.add_field_sample_text),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.colors.textSecondary,
                 )
                 notification.title?.takeIf { it.isNotBlank() }?.let {
                     UnderlinedText(text = it, spans = sample.titleSpans, style = MaterialTheme.typography.titleSmall)
@@ -177,7 +159,7 @@ private fun DetectedSampleSection(uiState: MatchingLogicContract.UiState, modifi
 
 @Composable
 private fun UnderlinedText(text: String, spans: List<IntRange>, style: TextStyle, modifier: Modifier = Modifier) {
-    val emphasis = SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    val emphasis = SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Bold, color = NotificappTheme.tokens.colorScheme.primary)
     val annotated = remember(text, spans, emphasis) {
         buildAnnotatedString {
             append(text)
@@ -254,7 +236,7 @@ private fun DetectedValueModeContentPreviewBody() {
         timestamp = 0L,
         utcOffsetMinutes = 0,
     )
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg)) {
         DetectedValueModeContent(
             uiState = MatchingLogicContract.UiState(
                 conditionType = MatchingLogicContract.ConditionType.DETECTED_VALUE,
@@ -266,6 +248,5 @@ private fun DetectedValueModeContentPreviewBody() {
             ),
             onEvent = {},
         )
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }

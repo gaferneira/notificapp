@@ -18,7 +18,6 @@ import dev.gaferneira.notificapp.domain.model.getFlashCooldownSeconds
 import dev.gaferneira.notificapp.domain.model.getFlashCount
 import dev.gaferneira.notificapp.domain.model.getFlashDurationMs
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionConfigSheet
-import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionSheetDescription
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.FlashOptionsSelector
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.confirmLabelFor
 import java.util.UUID
@@ -45,6 +44,7 @@ fun FlashBottomSheet(
 
     ActionConfigSheet(
         title = stringResource(R.string.action_type_flash_label),
+        description = stringResource(ActionType.FLASH_ALERT.ui().descriptionRes),
         confirmLabel = confirmLabelFor(isEdit = initial != null),
         onConfirm = {
             onSave(
@@ -59,7 +59,6 @@ fun FlashBottomSheet(
         },
         onDismiss = onDismiss,
     ) {
-        ActionSheetDescription(stringResource(ActionType.FLASH_ALERT.ui().descriptionRes))
         FlashOptionsSelector(
             flashCount = flashCount,
             flashDurationMs = flashDurationMs,

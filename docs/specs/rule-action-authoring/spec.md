@@ -325,3 +325,14 @@ The Send reply sheet SHALL present a Beta badge, a notice that the action is bes
 #### Scenario: Confirm disabled for a blank template
 - **GIVEN** the Send reply sheet with an empty text field
 - **THEN** the confirm button is disabled
+
+### Requirement: Action sheets share one layout and single-choice settings are chip selectors
+Every action configuration sheet (snooze, alarm, flash, extract data, webhook, read aloud, copy to clipboard, send reply) SHALL use the same layout: a heading, an optional one-line description, a scrolling body and a pinned Cancel / Add (Update when editing) button row that stays reachable above the keyboard. Single-choice duration settings SHALL be a labelled chip row announced as one radio group: the snooze duration (5 min, 10 min, 15 min, 30 min, 1 h), the throttle window (5 min, 10 min, 30 min, 1 h) and the alarm cooldown ("Cooldown window"), each with a trailing "Custom" chip that reveals a slider when the current value is not a preset. Selecting a chip SHALL change the committed value exactly as before; this is a presentation requirement and does not alter what is stored.
+
+#### Scenario: Snooze duration presets
+- **WHEN** the user opens the snooze sheet in Duration mode
+- **THEN** the durations 5 min, 10 min, 15 min, 30 min and 1 h are offered as chips plus a "Custom" chip, with the saved duration's chip selected
+
+#### Scenario: Pinned buttons
+- **WHEN** an action sheet's body is taller than the screen or the keyboard is open
+- **THEN** the body scrolls and the Cancel / Add buttons remain visible

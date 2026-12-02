@@ -16,9 +16,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
 import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorStep
@@ -37,12 +37,13 @@ internal fun SinglePageEditContent(uiState: UiState, onEvent: (UiEvent) -> Unit,
     val whenRequester = remember { BringIntoViewRequester() }
     val doRequester = remember { BringIntoViewRequester() }
 
+    val tokens = NotificappTheme.tokens
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(tokens.spacing.gutter),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.lg),
     ) {
         if (uiState.attentionIssues.isNotEmpty()) {
             NeedsAttentionCard(
@@ -105,7 +106,7 @@ private fun TemplateHintCard(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.rule_editor_template_hint),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = NotificappTheme.tokens.colors.textPrimary,
         )
     }
 }

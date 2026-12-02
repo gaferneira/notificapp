@@ -1,5 +1,6 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.designsystem.component
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -11,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
@@ -21,25 +21,33 @@ import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
  */
 @Composable
 fun BetaBadge(modifier: Modifier = Modifier) {
+    val tokens = NotificappTheme.tokens
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .clip(RoundedCornerShape(tokens.spacing.xs))
+            .background(tokens.colorScheme.secondaryContainer)
+            .padding(horizontal = tokens.spacing.sm - tokens.spacing.xxs, vertical = tokens.spacing.xxs),
     ) {
         Text(
             text = "BETA",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = tokens.colorScheme.onSecondaryContainer,
         )
+    }
+}
+
+@Composable
+private fun BetaBadgePreviewContent() {
+    NotificappTheme {
+        BetaBadge(modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg))
     }
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun BetaBadgePreview() {
-    NotificappTheme {
-        BetaBadge()
-    }
-}
+private fun BetaBadgePreview() = BetaBadgePreviewContent()
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun BetaBadgePreviewDark() = BetaBadgePreviewContent()

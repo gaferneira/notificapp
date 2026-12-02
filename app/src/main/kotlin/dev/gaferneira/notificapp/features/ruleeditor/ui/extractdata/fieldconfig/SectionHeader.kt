@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Small labeled header used at the top of each extraction method's configuration UI.
@@ -26,19 +26,19 @@ fun SectionHeader(
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(vertical = 4.dp),
+            tint = NotificappTheme.tokens.colorScheme.primary,
+            modifier = Modifier.padding(vertical = NotificappTheme.tokens.spacing.xs),
         )
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = NotificappTheme.tokens.colors.textPrimary,
         )
     }
 }

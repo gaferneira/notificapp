@@ -49,13 +49,13 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.ChoiceOption
 import dev.gaferneira.notificapp.core.designsystem.component.FilterSectionTitle
 import dev.gaferneira.notificapp.core.designsystem.component.FilterSheetFooter
+import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChip
 import dev.gaferneira.notificapp.core.designsystem.component.SegmentedChoiceGroup
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.app.AppFilterSection
 import dev.gaferneira.notificapp.core.ui.app.AppPickerGroup
 import dev.gaferneira.notificapp.core.ui.app.AppPickerOption
 import dev.gaferneira.notificapp.core.ui.app.AppPickerSheet
-import dev.gaferneira.notificapp.core.ui.components.SelectableFilterChip
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.features.rules.contract.RuleFilter
@@ -205,14 +205,14 @@ private fun CategorySection(
             verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
         ) {
             uiState.categories.forEach { category ->
-                SelectableFilterChip(
+                QuickFilterChip(
                     selected = category.name in uiState.draft.selectedCategories,
                     onClick = { onEvent(RulesFilterContract.UiEvent.OnCategoryToggle(category.name)) },
                     label = "${category.name} · ${category.ruleCount}",
                 )
             }
             if (uiState.uncategorizedCount > 0 || uiState.draft.includeUncategorized) {
-                SelectableFilterChip(
+                QuickFilterChip(
                     selected = uiState.draft.includeUncategorized,
                     onClick = { onEvent(RulesFilterContract.UiEvent.OnUncategorizedToggle) },
                     label = "${stringResource(R.string.rules_group_uncategorized)} · ${uiState.uncategorizedCount}",

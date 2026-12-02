@@ -1109,6 +1109,7 @@
     <string name="snooze_drag_custom_window">Drag to set custom window</string>
     <string name="cooldown_title">Cooldown</string>
     <string name="cooldown_description">Suppress repeated firing from a chatty app</string>
+    <string name="cooldown_window_label">Cooldown window</string>
     <string name="cooldown_drag_custom">Drag to set custom cooldown</string>
     <string name="flash_options_title">Flash options</string>
     <string name="flash_count_label">Number of flashes: %1$d</string>

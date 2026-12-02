@@ -24,8 +24,6 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Store
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -45,10 +43,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mapping.ui
@@ -62,7 +60,6 @@ import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContrac
 import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContract.PreviewResult
 import dev.gaferneira.notificapp.features.ruleeditor.contract.ExtractDataContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionConfigSheet
-import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionSheetDescription
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.AddButton
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ExtractedField
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.NotificationPreviewCard
@@ -70,6 +67,9 @@ import dev.gaferneira.notificapp.features.ruleeditor.ui.components.confirmLabelF
 import dev.gaferneira.notificapp.features.ruleeditor.viewmodel.ExtractDataViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+
+/** Cap (in touch-target units) on the inline history picker so it scrolls instead of pushing the field list off screen. */
+private const val HISTORY_LIST_MAX_ROWS = 5
 
 /**
  * The "Extract data" action sheet. Unlike the other action types, `SAVE_DATA` has no scalar config
@@ -129,9 +129,9 @@ fun ExtractDataBottomSheet(
         } else {
             null
         },
+        description = stringResource(ActionType.SAVE_DATA.ui().descriptionRes),
         onDismiss = { viewModel.onEvent(UiEvent.OnDismiss) },
     ) {
-        ActionSheetDescription(stringResource(ActionType.SAVE_DATA.ui().descriptionRes))
         DataExtractionSection(
             entryNotification = notification,
             effectiveNotification = effectiveNotification,
@@ -170,7 +170,7 @@ private fun DataExtractionSection(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md),
     ) {
         PreviewOrHistorySlot(
             entryNotification = entryNotification,
@@ -205,7 +205,7 @@ private fun FieldActionsRow(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AddButton(
@@ -218,15 +218,15 @@ private fun FieldActionsRow(
                 onClick = { onEvent(UiEvent.OnAutoGenerate) },
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 48.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .heightIn(min = NotificappTheme.tokens.sizes.minTouchTarget),
+                shape = RoundedCornerShape(NotificappTheme.tokens.radius.tile),
             ) {
                 Icon(
                     imageVector = Icons.Default.AutoFixHigh,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(NotificappTheme.tokens.sizes.iconSmall),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(NotificappTheme.tokens.spacing.sm))
                 Text(text = stringResource(R.string.extract_data_suggest_fields), style = MaterialTheme.typography.labelLarge)
             }
         } else {
@@ -307,12 +307,12 @@ private fun SampleNotificationPreview(
                 onClick = onClear,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(4.dp),
+                    .padding(NotificappTheme.tokens.spacing.xs),
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = stringResource(R.string.extract_history_clear_override_cd),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = NotificappTheme.tokens.colors.textSecondary,
                 )
             }
         }
@@ -325,14 +325,14 @@ private fun BrowseHistoryIconButton(onClick: () -> Unit, modifier: Modifier = Mo
     IconButton(
         onClick = onClick,
         modifier = modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .size(NotificappTheme.tokens.sizes.minTouchTarget)
+            .clip(RoundedCornerShape(NotificappTheme.tokens.radius.control))
+            .background(NotificappTheme.tokens.colorScheme.primaryContainer),
     ) {
         Icon(
             imageVector = Icons.Default.History,
             contentDescription = stringResource(R.string.extract_history_open_cd),
-            tint = MaterialTheme.colorScheme.primary,
+            tint = NotificappTheme.tokens.colorScheme.primary,
         )
     }
 }
@@ -351,22 +351,22 @@ private fun HistoryNotificationList(
 ) {
     when {
         isLoading -> {
-            Box(modifier = modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            Box(modifier = modifier.fillMaxWidth().padding(NotificappTheme.tokens.spacing.lg), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NotificappTheme.tokens.colorScheme.primary)
             }
         }
         results.isEmpty() -> {
             Text(
                 text = stringResource(R.string.extract_history_empty),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = modifier.fillMaxWidth().padding(16.dp),
+                color = NotificappTheme.tokens.colors.textSecondary,
+                modifier = modifier.fillMaxWidth().padding(NotificappTheme.tokens.spacing.lg),
             )
         }
         else -> {
             LazyColumn(
-                modifier = modifier.fillMaxWidth().heightIn(max = 240.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = modifier.fillMaxWidth().heightIn(max = NotificappTheme.tokens.sizes.minTouchTarget * HISTORY_LIST_MAX_ROWS),
+                verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
             ) {
                 items(results) { result ->
                     NotificationPreviewCard(
@@ -392,42 +392,33 @@ private fun ExtractionFieldItem(
     modifier: Modifier = Modifier,
 ) {
     val editLabel = stringResource(R.string.rule_editor_a11y_edit_field)
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    NotificappCard(
+        modifier = modifier.clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick),
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ExtractionFieldInfo(field = field, modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ExtractionFieldInfo(field = field, modifier = Modifier.weight(1f))
 
-                // Drag handle and delete
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // Drag handle and delete
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.DragHandle,
+                    contentDescription = null,
+                    tint = NotificappTheme.tokens.colors.textSecondary,
+                    modifier = Modifier.size(NotificappTheme.tokens.sizes.icon - NotificappTheme.tokens.spacing.xs),
+                )
+
+                Spacer(modifier = Modifier.width(NotificappTheme.tokens.spacing.xs))
+
+                IconButton(onClick = onRemove) {
                     Icon(
-                        imageVector = Icons.Default.DragHandle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.rule_editor_a11y_remove_field, field.name),
+                        tint = NotificappTheme.tokens.colorScheme.error,
                     )
-
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    IconButton(onClick = onRemove) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.rule_editor_a11y_remove_field, field.name),
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
                 }
             }
         }
@@ -446,8 +437,8 @@ private fun ExtractionFieldInfo(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(NotificappTheme.tokens.sizes.iconBadge)
+                .clip(RoundedCornerShape(NotificappTheme.tokens.radius.control))
                 .background(field.iconContainerColor()),
             contentAlignment = Alignment.Center,
         ) {
@@ -455,11 +446,11 @@ private fun ExtractionFieldInfo(
                 imageVector = field.icon(),
                 contentDescription = null,
                 tint = field.iconTint(),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(NotificappTheme.tokens.sizes.icon - NotificappTheme.tokens.spacing.xs),
             )
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(NotificappTheme.tokens.spacing.md))
 
         Column {
             Text(
@@ -470,7 +461,7 @@ private fun ExtractionFieldInfo(
             Text(
                 text = field.summary(),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = NotificappTheme.tokens.colors.textSecondary,
             )
         }
     }
@@ -478,16 +469,16 @@ private fun ExtractionFieldInfo(
 
 @Composable
 private fun RuleField.iconContainerColor(): Color = when (name.lowercase()) {
-    "amount", "price", "total" -> MaterialTheme.colorScheme.tertiaryContainer
-    "merchant", "store", "seller" -> MaterialTheme.colorScheme.secondaryContainer
-    else -> MaterialTheme.colorScheme.primaryContainer
+    "amount", "price", "total" -> NotificappTheme.tokens.colorScheme.tertiaryContainer
+    "merchant", "store", "seller" -> NotificappTheme.tokens.colorScheme.secondaryContainer
+    else -> NotificappTheme.tokens.colorScheme.primaryContainer
 }
 
 @Composable
 private fun RuleField.iconTint(): Color = when (name.lowercase()) {
-    "amount", "price", "total" -> MaterialTheme.colorScheme.tertiary
-    "merchant", "store", "seller" -> MaterialTheme.colorScheme.secondary
-    else -> MaterialTheme.colorScheme.primary
+    "amount", "price", "total" -> NotificappTheme.tokens.colorScheme.tertiary
+    "merchant", "store", "seller" -> NotificappTheme.tokens.colorScheme.secondary
+    else -> NotificappTheme.tokens.colorScheme.primary
 }
 
 private fun RuleField.icon(): ImageVector = when (name.lowercase()) {
@@ -524,7 +515,7 @@ private fun DataExtractionSectionPreview() {
                 ),
             ),
             onEvent = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -538,7 +529,7 @@ private fun DataExtractionSectionEmptyPreview() {
             effectiveNotification = null,
             uiState = ExtractDataContract.UiState(),
             onEvent = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -552,7 +543,7 @@ private fun DataExtractionSectionOverridePreview() {
             effectiveNotification = previewNotification,
             uiState = ExtractDataContract.UiState(overrideNotification = previewNotification),
             onEvent = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -566,7 +557,7 @@ private fun DataExtractionSectionOverrideDarkPreview() {
             effectiveNotification = previewNotification,
             uiState = ExtractDataContract.UiState(overrideNotification = previewNotification),
             onEvent = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -579,7 +570,7 @@ private fun HistoryNotificationListLoadingPreview() {
             isLoading = true,
             results = emptyList(),
             onNotificationSelected = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -592,7 +583,7 @@ private fun HistoryNotificationListLoadingDarkPreview() {
             isLoading = true,
             results = emptyList(),
             onNotificationSelected = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -605,7 +596,7 @@ private fun HistoryNotificationListResultsPreview() {
             isLoading = false,
             results = listOf(previewNotification, previewNotification.copy(id = "2", title = "Refund issued")),
             onNotificationSelected = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -618,7 +609,7 @@ private fun HistoryNotificationListResultsDarkPreview() {
             isLoading = false,
             results = listOf(previewNotification, previewNotification.copy(id = "2", title = "Refund issued")),
             onNotificationSelected = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -631,7 +622,7 @@ private fun HistoryNotificationListEmptyPreview() {
             isLoading = false,
             results = emptyList(),
             onNotificationSelected = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -644,7 +635,7 @@ private fun HistoryNotificationListEmptyDarkPreview() {
             isLoading = false,
             results = emptyList(),
             onNotificationSelected = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }

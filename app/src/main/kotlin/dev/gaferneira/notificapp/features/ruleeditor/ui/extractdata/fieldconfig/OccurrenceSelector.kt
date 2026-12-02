@@ -5,16 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChip
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /** Occurrence choices: null = Auto, N >= 1 = Nth, -1 = last. */
@@ -48,19 +49,24 @@ fun OccurrenceSelector(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs),
     ) {
         Text(
             text = stringResource(R.string.config_occurrence),
             style = MaterialTheme.typography.labelLarge,
+            color = NotificappTheme.tokens.colors.textPrimary,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
+        ) {
             OCCURRENCE_OPTIONS.forEach { (value, label) ->
-                FilterChip(
+                QuickFilterChip(
+                    label = stringResource(label),
                     selected = occurrence == value,
                     onClick = { onOccurrenceChange(value) },
                     enabled = occurrence == value || candidateCount == null || candidateCount >= requiredCount(value),
-                    label = { Text(stringResource(label)) },
+                    role = Role.RadioButton,
                 )
             }
         }
@@ -68,7 +74,7 @@ fun OccurrenceSelector(
             Text(
                 text = occurrenceFoundText(noun, candidateCount),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = NotificappTheme.tokens.colors.textSecondary,
             )
         }
     }

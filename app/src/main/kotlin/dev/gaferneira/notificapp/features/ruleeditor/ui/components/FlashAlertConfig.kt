@@ -1,12 +1,10 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
-import androidx.compose.foundation.background
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -15,8 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.MAX_FLASH_COUNT
 import dev.gaferneira.notificapp.domain.model.MAX_FLASH_DURATION_MS
 import dev.gaferneira.notificapp.domain.model.MIN_FLASH_COUNT
@@ -48,33 +48,20 @@ fun FlashOptionsSelector(
     onCooldownSecondsChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(16.dp),
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(tokens.spacing.md)) {
+        NotificappCard {
+            Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.md)) {
+                Text(
+                    text = stringResource(R.string.flash_options_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.colors.textPrimary,
                 )
-                .padding(16.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.flash_options_title),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            FlashCountSlider(flashCount = flashCount, onFlashCountChange = onFlashCountChange)
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            FlashDurationSlider(flashDurationMs = flashDurationMs, onFlashDurationChange = onFlashDurationChange)
+                FlashCountSlider(flashCount = flashCount, onFlashCountChange = onFlashCountChange)
+                FlashDurationSlider(flashDurationMs = flashDurationMs, onFlashDurationChange = onFlashDurationChange)
+            }
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         AdvancedSettingsSection {
             CooldownSecondsSelector(
@@ -95,7 +82,7 @@ private fun FlashCountSlider(
         Text(
             text = stringResource(R.string.flash_count_label, flashCount),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = NotificappTheme.tokens.colors.textPrimary,
         )
         Slider(
             value = flashCount.toFloat(),
@@ -103,8 +90,8 @@ private fun FlashCountSlider(
             valueRange = MIN_FLASH_COUNT.toFloat()..MAX_FLASH_COUNT.toFloat(),
             steps = MAX_FLASH_COUNT - MIN_FLASH_COUNT - 1,
             colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
+                thumbColor = NotificappTheme.tokens.colorScheme.primary,
+                activeTrackColor = NotificappTheme.tokens.colorScheme.primary,
             ),
         )
     }
@@ -120,16 +107,39 @@ private fun FlashDurationSlider(
         Text(
             text = stringResource(R.string.flash_speed_label, flashDurationMs.toInt()),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = NotificappTheme.tokens.colors.textPrimary,
         )
         Slider(
             value = flashDurationMs.toFloat(),
             onValueChange = { onFlashDurationChange(it.toLong()) },
             valueRange = MIN_FLASH_DURATION_MS.toFloat()..MAX_FLASH_DURATION_MS.toFloat(),
             colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
+                thumbColor = NotificappTheme.tokens.colorScheme.primary,
+                activeTrackColor = NotificappTheme.tokens.colorScheme.primary,
             ),
         )
     }
 }
+
+@Composable
+private fun FlashOptionsSelectorPreviewContent() {
+    NotificappTheme {
+        FlashOptionsSelector(
+            flashCount = 3,
+            flashDurationMs = 300L,
+            cooldownSeconds = 0,
+            onFlashCountChange = {},
+            onFlashDurationChange = {},
+            onCooldownSecondsChange = {},
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Flash options")
+@Composable
+private fun FlashOptionsSelectorPreview() = FlashOptionsSelectorPreviewContent()
+
+@Preview(showBackground = true, name = "Flash options - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FlashOptionsSelectorPreviewDark() = FlashOptionsSelectorPreviewContent()

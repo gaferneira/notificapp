@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.app.AppIcon
@@ -122,7 +121,7 @@ fun AppSelectionPicker(
                 },
                 modifier = Modifier.weight(1f),
             )
-            HorizontalDivider()
+            HorizontalDivider(color = NotificappTheme.tokens.colors.hairline)
             PickerBottomBar(
                 selectedCount = tempSelectedPackages.size,
                 onClearAll = { tempSelectedPackages = emptySet() },
@@ -137,7 +136,7 @@ private fun PickerHeader(onDismiss: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = NotificappTheme.tokens.spacing.lg, vertical = NotificappTheme.tokens.spacing.md),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -145,6 +144,7 @@ private fun PickerHeader(onDismiss: () -> Unit) {
             text = stringResource(R.string.rule_editor_app_picker_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
+            color = NotificappTheme.tokens.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
         IconButton(onClick = onDismiss) {
@@ -165,10 +165,10 @@ private fun PickerSearchField(value: String, onValueChange: (String) -> Unit) {
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(12.dp),
+            .padding(horizontal = NotificappTheme.tokens.spacing.lg, vertical = NotificappTheme.tokens.spacing.sm),
+        shape = RoundedCornerShape(NotificappTheme.tokens.radius.tile),
         colors = OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            unfocusedContainerColor = NotificappTheme.tokens.colors.tile,
         ),
         singleLine = true,
         keyboardOptions = literalKeyboardOptions(ImeAction.Search),
@@ -210,7 +210,7 @@ private fun PickerBottomBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(NotificappTheme.tokens.spacing.lg),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -220,7 +220,7 @@ private fun PickerBottomBar(
             Text(
                 text = pluralStringResource(R.plurals.rule_editor_app_picker_selected, selectedCount, selectedCount),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = NotificappTheme.tokens.colors.textSecondary,
             )
             if (selectedCount > 0) {
                 TextButton(onClick = onClearAll) {
@@ -229,15 +229,12 @@ private fun PickerBottomBar(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(NotificappTheme.tokens.spacing.sm))
 
         Button(
             onClick = onConfirm,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-            ),
+            shape = RoundedCornerShape(NotificappTheme.tokens.radius.tile),
         ) {
             Text(stringResource(R.string.rule_editor_app_picker_confirm))
         }
@@ -251,46 +248,29 @@ private fun AppListItem(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     Row(
         modifier = modifier
             .fillMaxWidth()
             .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = { onToggle() })
-            .background(
-                if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(if (isSelected) tokens.colorScheme.primaryContainer else tokens.colors.card)
+            .padding(horizontal = tokens.spacing.lg, vertical = tokens.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
     ) {
-        // App icon
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcon(packageName = app.packageName, appName = app.name, size = 48.dp)
-        }
+        AppIcon(packageName = app.packageName, appName = app.name, size = tokens.sizes.minTouchTarget)
 
-        // App info
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp),
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = app.name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
+                color = if (isSelected) tokens.colorScheme.onPrimaryContainer else tokens.colors.textPrimary,
             )
             Text(
                 text = app.packageName,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isSelected) tokens.colorScheme.onPrimaryContainer else tokens.colors.textSecondary,
             )
         }
 
@@ -300,33 +280,27 @@ private fun AppListItem(
 
 @Composable
 private fun SelectionIndicator(isSelected: Boolean) {
+    val tokens = NotificappTheme.tokens
     Box(
         modifier = Modifier
-            .size(24.dp)
+            .size(tokens.sizes.icon)
             .clip(CircleShape)
-            .background(
-                if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-            ),
+            .background(if (isSelected) tokens.colorScheme.primary else tokens.colors.tile),
         contentAlignment = Alignment.Center,
     ) {
         if (isSelected) {
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(16.dp),
+                tint = tokens.colorScheme.onPrimary,
+                modifier = Modifier.size(tokens.sizes.iconSmall),
             )
         }
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun AppSelectionPickerPreview() {
+private fun AppSelectionPickerPreviewContent() {
     NotificappTheme {
         AppSelectionPicker(
             selectedApps = persistentListOf(
@@ -344,3 +318,11 @@ private fun AppSelectionPickerPreview() {
         )
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+private fun AppSelectionPickerPreview() = AppSelectionPickerPreviewContent()
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AppSelectionPickerPreviewDark() = AppSelectionPickerPreviewContent()

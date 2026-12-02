@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -28,17 +29,19 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
- * Labeled step indicator of the guided rule editor. Each step shows its number (a check once
- * completed) and its label, and is announced as "Step N of M: label". Completed steps are
- * clickable and jump back to that step; the current and upcoming steps are not.
+ * Labeled step indicator of the guided rule editor, in the same visual language as the flow steps
+ * of the rule details (uppercase pill labels, primary/tonal fills, hairline connectors). Each step
+ * shows its number (a check once completed) and its label, and is announced as
+ * "Step N of M: label". Completed steps are clickable and jump back to that step; the current and
+ * upcoming steps are not.
  *
  * @param currentStep 1-based index of the current step
  * @param stepLabels One already-localized label per step, in order
@@ -78,6 +81,7 @@ private fun StepItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     val isActive = step == currentStep
     val isCompleted = step < currentStep
     val description = stringResource(R.string.rule_editor_step_description, step, totalSteps, label)
@@ -86,8 +90,8 @@ private fun StepItem(
 
     Column(
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .heightIn(min = tokens.sizes.minTouchTarget)
+            .clip(RoundedCornerShape(tokens.radius.control))
             .clickable(enabled = isCompleted, onClickLabel = goBackLabel, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
@@ -102,29 +106,30 @@ private fun StepItem(
             StepConnector(visible = step < totalSteps, highlighted = isCompleted, modifier = Modifier.weight(1f))
         }
         Text(
-            text = label,
+            text = label.uppercase(Locale.current.platformLocale),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+            color = if (isActive) tokens.colorScheme.primary else tokens.colors.textSecondary,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = tokens.spacing.xs, vertical = tokens.spacing.xs),
         )
     }
 }
 
 @Composable
 private fun StepCircle(step: Int, isActive: Boolean, isCompleted: Boolean) {
+    val tokens = NotificappTheme.tokens
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(tokens.sizes.iconBadgeSmall)
             .clip(CircleShape)
             .background(
                 when {
-                    isActive -> MaterialTheme.colorScheme.primary
-                    isCompleted -> MaterialTheme.colorScheme.primaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceVariant
+                    isActive -> tokens.colorScheme.primary
+                    isCompleted -> tokens.colorScheme.primaryContainer
+                    else -> tokens.tileContainer
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -133,15 +138,15 @@ private fun StepCircle(step: Int, isActive: Boolean, isCompleted: Boolean) {
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(tokens.sizes.iconSmall),
+                tint = tokens.colorScheme.primary,
             )
         } else {
             Text(
                 text = step.toString(),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isActive) tokens.colorScheme.onPrimary else tokens.colors.textSecondary,
             )
         }
     }
@@ -149,33 +154,38 @@ private fun StepCircle(step: Int, isActive: Boolean, isCompleted: Boolean) {
 
 @Composable
 private fun StepConnector(visible: Boolean, highlighted: Boolean, modifier: Modifier = Modifier) {
+    val tokens = NotificappTheme.tokens
     Box(
         modifier = modifier
-            .height(2.dp)
+            .height(tokens.spacing.xxs)
             .background(
                 when {
                     !visible -> Color.Transparent
-                    highlighted -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.surfaceVariant
+                    highlighted -> tokens.colorScheme.primary
+                    else -> tokens.inactiveIndicator
                 },
             ),
     )
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun StepIndicatorStep2Preview() {
+private fun StepIndicatorPreviewContent(currentStep: Int) {
     NotificappTheme {
-        StepIndicator(currentStep = 2, stepLabels = previewLabels, onStepClick = {})
+        StepIndicator(
+            currentStep = currentStep,
+            stepLabels = previewLabels,
+            onStepClick = {},
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
+        )
     }
 }
 
+@Preview(showBackground = true)
+@Composable
+private fun StepIndicatorStep2Preview() = StepIndicatorPreviewContent(currentStep = 2)
+
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, fontScale = 1.8f)
 @Composable
-private fun StepIndicatorStep3LargeFontDarkPreview() {
-    NotificappTheme {
-        StepIndicator(currentStep = 3, stepLabels = previewLabels, onStepClick = {})
-    }
-}
+private fun StepIndicatorStep3LargeFontDarkPreview() = StepIndicatorPreviewContent(currentStep = 3)
 
 private val previewLabels = listOf("When", "Do", "Review")

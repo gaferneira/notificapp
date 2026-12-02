@@ -12,8 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.DEFAULT_SNOOZE_DURATION_MINUTES
@@ -28,7 +28,6 @@ import dev.gaferneira.notificapp.domain.model.getSnoozeSchedule
 import dev.gaferneira.notificapp.domain.model.getThrottleResetAt
 import dev.gaferneira.notificapp.domain.model.getThrottleWindowMinutes
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionConfigSheet
-import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionSheetDescription
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.BatchAtTimeConfig
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.BatchAtTimeSelector
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.DigestScheduleConfig
@@ -81,10 +80,9 @@ fun SnoozeBottomSheet(
         } else {
             null
         },
+        description = stringResource(ActionType.SNOOZE_NOTIFICATION.ui().descriptionRes),
         onDismiss = onDismiss,
     ) {
-        ActionSheetDescription(stringResource(ActionType.SNOOZE_NOTIFICATION.ui().descriptionRes))
-
         SnoozeOutcomeSelector(
             selected = outcome,
             onOutcomeSelected = { outcome = it },
@@ -101,7 +99,7 @@ fun SnoozeBottomSheet(
                 onThrottleWindowChange = { throttleWindowMinutes = it },
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(NotificappTheme.tokens.spacing.lg))
     }
 }
 

@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.RuleField
@@ -73,11 +72,13 @@ private fun BacktestResultsContent(
     fields: ImmutableList<RuleField>,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp)) {
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = tokens.spacing.xl)) {
         Text(
             text = stringResource(R.string.backtest_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
+            color = tokens.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
 
@@ -90,7 +91,7 @@ private fun BacktestResultsContent(
                     fields = fields,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = NotificappTheme.tokens.spacing.xs),
                 )
             }
         }
@@ -107,8 +108,8 @@ private fun BacktestSummary(resultCount: Int, testedCount: Int, modifier: Modifi
     Text(
         text = summary,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(top = 8.dp, bottom = 16.dp),
+        color = NotificappTheme.tokens.colors.textSecondary,
+        modifier = modifier.padding(top = NotificappTheme.tokens.spacing.sm, bottom = NotificappTheme.tokens.spacing.lg),
     )
 }
 

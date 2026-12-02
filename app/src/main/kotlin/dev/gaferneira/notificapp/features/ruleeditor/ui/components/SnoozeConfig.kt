@@ -1,34 +1,24 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
-import androidx.compose.foundation.background
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.ChipOption
+import dev.gaferneira.notificapp.core.designsystem.component.ChipSelector
+import dev.gaferneira.notificapp.core.designsystem.component.CustomChip
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.util.formatDurationMinutes
 
 /**
@@ -50,7 +40,6 @@ private const val MAX_SNOOZE_MINUTES = 120
  * @param onDurationChange Callback when duration changes
  * @param modifier Modifier for the component
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SnoozeDurationSelector(
     selectedMinutes: Int,
@@ -58,121 +47,57 @@ fun SnoozeDurationSelector(
     modifier: Modifier = Modifier,
 ) {
     var isCustomSelected by remember { mutableStateOf(selectedMinutes !in SNOOZE_PRESETS) }
+    val options = SNOOZE_PRESETS.map { ChipOption(it, formatDurationMinutes(it)) }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
-            )
-            .padding(16.dp),
-    ) {
-        // Header with current selection
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.snooze_duration_title),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            // Duration display badge
-            Box(
-                modifier = Modifier
-                    .background(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(8.dp),
-                    )
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Text(
-                    text = formatDurationMinutes(selectedMinutes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Preset chips for quick selection
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SNOOZE_PRESETS.forEach { preset ->
-                val isSelected = !isCustomSelected && selectedMinutes == preset
-                FilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        isCustomSelected = false
-                        onDurationChange(preset)
-                    },
-                    label = { Text("${preset}m") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                )
-            }
-
-            FilterChip(
-                selected = isCustomSelected,
-                onClick = { isCustomSelected = true },
-                label = { Text(stringResource(R.string.rule_editor_custom)) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    NotificappCard(modifier = modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
+            ChipSelector(
+                label = stringResource(R.string.snooze_duration_title),
+                options = options,
+                selected = selectedMinutes,
+                onSelect = {
+                    isCustomSelected = false
+                    onDurationChange(it)
+                },
+                custom = CustomChip(
+                    label = stringResource(R.string.rule_editor_custom),
+                    selected = isCustomSelected,
+                    onClick = { isCustomSelected = true },
                 ),
             )
-        }
 
-        if (isCustomSelected) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Slider for fine-grained control
-            Text(
-                text = stringResource(R.string.snooze_drag_custom_time),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "${MIN_SNOOZE_MINUTES}m",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Slider(
-                    value = selectedMinutes.toFloat(),
-                    onValueChange = { onDurationChange(it.toInt()) },
-                    valueRange = MIN_SNOOZE_MINUTES.toFloat()..MAX_SNOOZE_MINUTES.toFloat(),
-                    modifier = Modifier.weight(1f),
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                    ),
-                )
-
-                Text(
-                    text = "${MAX_SNOOZE_MINUTES}m",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (isCustomSelected) {
+                CustomValueSlider(
+                    hint = stringResource(R.string.snooze_drag_custom_time),
+                    valueLabel = formatDurationMinutes(selectedMinutes),
+                    value = selectedMinutes,
+                    range = MIN_SNOOZE_MINUTES..MAX_SNOOZE_MINUTES,
+                    minLabel = formatDurationMinutes(MIN_SNOOZE_MINUTES),
+                    maxLabel = formatDurationMinutes(MAX_SNOOZE_MINUTES),
+                    onValueChange = onDurationChange,
                 )
             }
         }
     }
 }
+
+@Composable
+private fun SnoozeDurationSelectorPreviewContent(selectedMinutes: Int) {
+    NotificappTheme {
+        SnoozeDurationSelector(
+            selectedMinutes = selectedMinutes,
+            onDurationChange = {},
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Preset")
+@Preview(showBackground = true, name = "Preset - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SnoozeDurationSelectorPresetPreview() = SnoozeDurationSelectorPreviewContent(selectedMinutes = 15)
+
+@Preview(showBackground = true, name = "Custom")
+@Preview(showBackground = true, name = "Custom - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SnoozeDurationSelectorCustomPreview() = SnoozeDurationSelectorPreviewContent(selectedMinutes = 42)

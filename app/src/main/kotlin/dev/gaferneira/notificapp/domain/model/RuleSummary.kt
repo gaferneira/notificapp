@@ -4,7 +4,7 @@ package dev.gaferneira.notificapp.domain.model
  * Structured, string-free description of what a rule does, used to render the plain-language
  * summary ("When a notification from X matches Y, then Z") in the rule editor's review step and on
  * the rule details screen. Kept pure so the content rules are unit-testable; the sentence itself is
- * assembled from string resources in the UI (`core/ui/components/RuleSummaryText.kt`).
+ * assembled from string resources in the UI (`core/ui/rule/RuleSummaryText.kt`).
  */
 data class RuleSummary(
     val scope: AppScope,

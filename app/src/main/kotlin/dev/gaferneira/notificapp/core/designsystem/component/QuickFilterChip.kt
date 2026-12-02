@@ -20,6 +20,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -27,12 +28,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
+private const val DISABLED_ALPHA = 0.38f
+
 /**
  * A compact pill used as a quick filter. [selected] fills it with the primary container and
  * bolds the label, so state never relies on color alone. An optional [count] follows the label;
  * [showDismissIcon] adds a trailing close glyph for chips whose tap removes them. The chip keeps a
  * 48dp touch target around its slimmer visual pill. [role] says how the chip behaves to screen
  * readers (radio for single-select groups, checkbox for toggles, button for dismissible chips).
+ * A chip that is not [enabled] is dimmed and ignores taps.
  */
 @Composable
 fun QuickFilterChip(
@@ -43,6 +47,7 @@ fun QuickFilterChip(
     count: Int? = null,
     showDismissIcon: Boolean = false,
     role: Role = Role.Checkbox,
+    enabled: Boolean = true,
 ) {
     val tokens = NotificappTheme.tokens
     val contentColor = if (selected) tokens.colorScheme.onPrimaryContainer else tokens.colors.textSecondary
@@ -55,7 +60,8 @@ fun QuickFilterChip(
             .clip(CircleShape)
             .background(containerColor, CircleShape)
             .border(BorderStroke(tokens.border.hairline, borderColor), CircleShape)
-            .selectable(selected = selected, role = role, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = role, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .padding(horizontal = tokens.spacing.md, vertical = tokens.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(tokens.spacing.xs),

@@ -1,6 +1,5 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,17 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -34,11 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChip
+import dev.gaferneira.notificapp.core.designsystem.component.SegmentedTabs
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.ruleeditor.domain.fullLabel
 import dev.gaferneira.notificapp.features.ruleeditor.domain.shortLabel
 import dev.gaferneira.notificapp.util.formatDurationMinutes
@@ -86,26 +85,19 @@ fun BatchAtTimeSelector(
     onConfigChange: (BatchAtTimeConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
-            )
-            .padding(16.dp),
-    ) {
+    val spacing = NotificappTheme.tokens.spacing
+    NotificappCard(modifier = modifier.fillMaxWidth()) {
         SectionLabel(stringResource(R.string.snooze_delivery_times))
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(spacing.sm))
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             config.times.forEachIndexed { index, (hour, minute) ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TimePickerButton(
@@ -125,7 +117,6 @@ fun BatchAtTimeSelector(
                                 updatedTimes.removeAt(index)
                                 onConfigChange(config.copy(times = updatedTimes))
                             },
-                            modifier = Modifier.padding(0.dp),
                         ) {
                             Text(stringResource(R.string.snooze_remove_time))
                         }
@@ -134,7 +125,7 @@ fun BatchAtTimeSelector(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(spacing.md))
         OutlinedButton(
             onClick = {
                 val newTime = DEFAULT_START_HOUR to 0
@@ -145,7 +136,7 @@ fun BatchAtTimeSelector(
             Text(stringResource(R.string.snooze_add_time))
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spacing.lg))
 
         WeekdaySelector(
             weekdayMode = config.weekdayMode,
@@ -197,49 +188,43 @@ fun DigestScheduleSelector(
     onConfigChange: (DigestScheduleConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
-            )
-            .padding(16.dp),
-    ) {
+    val spacing = NotificappTheme.tokens.spacing
+    NotificappCard(modifier = modifier.fillMaxWidth()) {
         SectionLabel(stringResource(R.string.snooze_start_delivering))
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(spacing.sm))
         TimePickerButton(
             hour = config.startHour,
             minute = config.startMinute,
             onTimePicked = { hour, minute -> onConfigChange(config.copy(startHour = hour, startMinute = minute)) },
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spacing.lg))
 
         Text(
             text = stringResource(R.string.snooze_every),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = NotificappTheme.tokens.colors.textSecondary,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(spacing.xs))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             INTERVAL_PRESETS.forEach { preset ->
-                FilterChip(
+                QuickFilterChip(
+                    label = formatDurationMinutes(preset),
                     selected = config.intervalMinutes == preset,
                     onClick = { onConfigChange(config.copy(intervalMinutes = preset)) },
-                    label = { Text(formatDurationMinutes(preset)) },
+                    role = Role.RadioButton,
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spacing.lg))
 
         SectionLabel(stringResource(R.string.snooze_until))
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(spacing.sm))
         TimePickerButton(
             hour = config.windowEndHour,
             minute = config.windowEndMinute,
@@ -249,15 +234,15 @@ fun DigestScheduleSelector(
         )
 
         if (!isDigestScheduleConfigValid(config)) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
             Text(
                 text = stringResource(R.string.snooze_end_before_start_error),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                color = NotificappTheme.tokens.colorScheme.error,
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(spacing.lg))
 
         WeekdaySelector(
             weekdayMode = config.weekdayMode,
@@ -279,48 +264,45 @@ fun WeekdaySelector(
     onSelectionChange: (mode: WeekdayMode, days: Set<DayOfWeek>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val spacing = NotificappTheme.tokens.spacing
     Column(modifier = modifier.fillMaxWidth()) {
         SectionLabel(stringResource(R.string.snooze_days))
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(spacing.sm))
 
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = weekdayMode == WeekdayMode.EVERYDAY,
-                onClick = { onSelectionChange(WeekdayMode.EVERYDAY, emptySet()) },
-                label = { Text(stringResource(R.string.snooze_days_everyday)) },
-                shape = RoundedCornerShape(8.dp),
-            )
-            SegmentedButton(
-                selected = weekdayMode == WeekdayMode.WORKDAYS,
-                onClick = { onSelectionChange(WeekdayMode.WORKDAYS, WORKDAYS) },
-                label = { Text(stringResource(R.string.snooze_days_workdays)) },
-                shape = RoundedCornerShape(8.dp),
-            )
-            SegmentedButton(
-                selected = weekdayMode == WeekdayMode.CUSTOM,
-                onClick = { onSelectionChange(WeekdayMode.CUSTOM, WORKDAYS) },
-                label = { Text(stringResource(R.string.rule_editor_custom)) },
-                shape = RoundedCornerShape(8.dp),
-            )
-        }
+        SegmentedTabs(
+            labels = listOf(
+                stringResource(R.string.snooze_days_everyday),
+                stringResource(R.string.snooze_days_workdays),
+                stringResource(R.string.rule_editor_custom),
+            ),
+            selectedIndex = weekdayMode.ordinal,
+            onSelect = { index ->
+                when (WeekdayMode.entries[index]) {
+                    WeekdayMode.EVERYDAY -> onSelectionChange(WeekdayMode.EVERYDAY, emptySet())
+                    WeekdayMode.WORKDAYS -> onSelectionChange(WeekdayMode.WORKDAYS, WORKDAYS)
+                    WeekdayMode.CUSTOM -> onSelectionChange(WeekdayMode.CUSTOM, WORKDAYS)
+                }
+            },
+        )
 
         if (weekdayMode == WeekdayMode.CUSTOM) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
             Text(
                 text = stringResource(R.string.snooze_select_days),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = NotificappTheme.tokens.colors.textSecondary,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 val locale = LocalConfiguration.current.locales[0]
                 DayOfWeek.entries.forEach { day ->
                     val fullName = day.fullLabel(locale)
-                    FilterChip(
+                    QuickFilterChip(
+                        label = day.shortLabel(locale),
                         selected = day in selectedDays,
                         onClick = {
                             val updated = selectedDays.toMutableSet()
@@ -331,7 +313,6 @@ fun WeekdaySelector(
                             }
                             onSelectionChange(WeekdayMode.CUSTOM, updated)
                         },
-                        label = { Text(day.shortLabel(locale)) },
                         modifier = Modifier.semantics { contentDescription = fullName },
                     )
                 }
@@ -346,7 +327,7 @@ private fun SectionLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = NotificappTheme.tokens.colors.textPrimary,
     )
 }
 
@@ -363,7 +344,7 @@ private fun TimePickerButton(
     OutlinedButton(
         onClick = { showDialog = true },
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(NotificappTheme.tokens.radius.tile),
     ) {
         Text("%02d:%02d".format(hour, minute))
     }

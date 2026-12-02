@@ -125,14 +125,14 @@ internal class NotificappRobot(
     /** Insights tab, then the "Captured" stat: the Inbox. */
     fun openInbox() {
         openTab(R.string.insights_title)
-        ui.click(statCell(R.string.insights_tile_captured), "Captured stat")
+        ui.click(statCell(R.string.insights_tile_captured), "Captured stat", E2eUi.CAPTURE_TIMEOUT_MS)
         ui.require(ui.text(R.string.inbox_title), "Inbox screen")
     }
 
     /** Insights tab, then the "Values" stat: the Data tab. */
     fun openDataBrowser() {
         openTab(R.string.insights_title)
-        ui.click(statCell(R.string.insights_tile_values_extracted), "Values stat")
+        ui.click(statCell(R.string.insights_tile_values_extracted), "Values stat", E2eUi.CAPTURE_TIMEOUT_MS)
         ui.require(ui.text(R.string.data_title), "Extracted data screen")
     }
 

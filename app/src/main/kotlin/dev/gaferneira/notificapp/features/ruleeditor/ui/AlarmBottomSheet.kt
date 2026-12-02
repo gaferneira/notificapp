@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,15 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmRequest
 import dev.gaferneira.notificapp.core.notification.action.alarm.AlarmRingOptions
@@ -56,7 +53,6 @@ import dev.gaferneira.notificapp.features.alarm.ui.AlarmActivity
 import dev.gaferneira.notificapp.features.ruleeditor.contract.AlarmContract
 import dev.gaferneira.notificapp.features.ruleeditor.domain.AlarmOptions
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionConfigSheet
-import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionSheetDescription
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.AdvancedSettingsSection
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.AlarmBackgroundSection
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.AlarmNotificationPermissionGate
@@ -64,6 +60,7 @@ import dev.gaferneira.notificapp.features.ruleeditor.ui.components.AlarmToggleRo
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.CooldownSecondsSelector
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.FullScreenIntentPermissionHint
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.RepeatRow
+import dev.gaferneira.notificapp.features.ruleeditor.ui.components.SettingLabel
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.SnoozeRow
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.SoundRow
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.VibrationRow
@@ -120,19 +117,19 @@ fun AlarmBottomSheet(
         title = stringResource(R.string.action_type_create_alarm_label),
         confirmLabel = confirmLabelFor(isEdit = initial != null),
         onConfirm = { viewModel.onEvent(AlarmContract.UiEvent.OnConfirmClicked) },
+        description = stringResource(ActionType.CREATE_ALARM.ui().descriptionRes),
         onDismiss = {
             viewModel.onEvent(AlarmContract.UiEvent.OnSheetDismissed)
             onDismiss()
         },
     ) {
-        ActionSheetDescription(stringResource(ActionType.CREATE_ALARM.ui().descriptionRes))
         AlarmOptionsSelector(
             options = uiState.toOptions(),
             onEvent = viewModel::onEvent,
             onChooseImageClicked = { imagePickerLauncher.launch(arrayOf("image/*")) },
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(NotificappTheme.tokens.spacing.lg))
 
         val simulateTitle = stringResource(R.string.alarm_simulate_title)
         val simulateText = stringResource(R.string.alarm_simulate_text)
@@ -214,24 +211,12 @@ fun AlarmOptionsSelector(
     onChooseImageClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(16.dp),
-                )
-                .padding(16.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.alarm_options_title),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+    val spacing = NotificappTheme.tokens.spacing
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        NotificappCard {
+            SettingLabel(text = stringResource(R.string.alarm_options_title))
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             if (LocalInspectionMode.current.not()) {
                 AlarmNotificationPermissionGate()
@@ -239,15 +224,15 @@ fun AlarmOptionsSelector(
 
             SoundRow(options = options, onEvent = onEvent)
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            OptionDivider()
 
             VibrationRow(options = options, onEvent = onEvent)
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            OptionDivider()
 
             RepeatRow(options = options, onEvent = onEvent)
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            OptionDivider()
 
             AlarmToggleRow(
                 label = stringResource(R.string.alarm_fullscreen_toggle_label),
@@ -266,12 +251,10 @@ fun AlarmOptionsSelector(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
         AdvancedSettingsSection {
             SnoozeRow(options = options, onEvent = onEvent)
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            OptionDivider()
 
             CooldownSecondsSelector(
                 selectedSeconds = options.cooldownSeconds,
@@ -279,6 +262,12 @@ fun AlarmOptionsSelector(
             )
         }
     }
+}
+
+@Composable
+private fun OptionDivider() {
+    val tokens = NotificappTheme.tokens
+    HorizontalDivider(modifier = Modifier.padding(vertical = tokens.spacing.sm), color = tokens.colors.hairline)
 }
 
 /**
@@ -349,7 +338,7 @@ private fun AlarmOptionsSelectorPreview() {
             ).toOptions(),
             onEvent = {},
             onChooseImageClicked = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -364,7 +353,7 @@ private fun AlarmOptionsSelectorPulsePreview() {
             ).toOptions(),
             onEvent = {},
             onChooseImageClicked = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }

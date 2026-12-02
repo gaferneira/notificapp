@@ -1,36 +1,27 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,10 +37,15 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.CheckboxRow
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.SegmentedTabs
+import dev.gaferneira.notificapp.core.designsystem.component.SheetAction
+import dev.gaferneira.notificapp.core.designsystem.component.SheetScaffold
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
@@ -66,7 +62,6 @@ import dev.gaferneira.notificapp.features.ruleeditor.contract.WebhookConfigContr
 import dev.gaferneira.notificapp.features.ruleeditor.contract.WebhookConfigContract.UiState
 import dev.gaferneira.notificapp.features.ruleeditor.domain.WebhookConfigUiModel
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionConfigSheet
-import dev.gaferneira.notificapp.features.ruleeditor.ui.components.ActionSheetDescription
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.TemplateFieldChipRow
 import dev.gaferneira.notificapp.features.ruleeditor.ui.components.confirmLabelFor
 import dev.gaferneira.notificapp.features.ruleeditor.viewmodel.WebhookConfigViewModel
@@ -103,6 +98,7 @@ fun WebhookConfigBottomSheet(
 
     ActionConfigSheet(
         title = stringResource(R.string.action_type_webhook_label),
+        description = stringResource(ActionType.SEND_WEBHOOK.ui().descriptionRes),
         confirmLabel = confirmLabelFor(isEdit = initial != null),
         onConfirm = if (uiState.canConfirm) {
             { viewModel.onEvent(UiEvent.OnConfirmClicked) }
@@ -125,30 +121,22 @@ private fun WebhookConfigSheetBody(
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        ActionSheetDescription(stringResource(ActionType.SEND_WEBHOOK.ui().descriptionRes))
-
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.lg)) {
         WebhookPickerSection(uiState = uiState, onEvent = onEvent)
-
-        Spacer(modifier = Modifier.height(20.dp))
 
         if (uiState.selectedWebhookMethod == HttpMethod.GET) {
             Text(
                 text = stringResource(R.string.webhook_get_notice),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = NotificappTheme.tokens.colors.textSecondary,
             )
         } else {
             PayloadModeToggle(mode = uiState.config.mode, onEvent = onEvent)
-
-            Spacer(modifier = Modifier.height(16.dp))
 
             when (uiState.config.mode) {
                 WebhookPayloadMode.FIELDS -> FieldChecklistSection(uiState = uiState, onEvent = onEvent)
                 WebhookPayloadMode.TEMPLATE -> TemplateEditorSection(uiState = uiState, onEvent = onEvent)
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
 
             PreviewSection(uiState = uiState, onEvent = onEvent)
         }
@@ -162,13 +150,9 @@ private fun WebhookPickerSection(
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.webhook_section_title),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs)) {
+        SectionLabel(text = stringResource(R.string.webhook_section_title))
 
         uiState.webhooks.forEach { webhook ->
             WebhookPickerRow(
@@ -183,7 +167,7 @@ private fun WebhookPickerSection(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(tokens.spacing.sm))
             Text(stringResource(R.string.webhook_new))
         }
     }
@@ -195,50 +179,40 @@ private fun WebhookPickerRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = NotificappTheme.tokens
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = tokens.sizes.minTouchTarget)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(vertical = tokens.spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null)
         Column {
-            Text(text = webhook.name, style = MaterialTheme.typography.bodyLarge)
+            Text(text = webhook.name, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
             Text(
                 text = webhook.url,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.colors.textSecondary,
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PayloadModeToggle(
     mode: WebhookPayloadMode,
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        SegmentedButton(
-            selected = mode == WebhookPayloadMode.FIELDS,
-            onClick = { onEvent(UiEvent.OnModeChanged(WebhookPayloadMode.FIELDS)) },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-        ) {
-            Text(stringResource(R.string.webhook_mode_fields))
-        }
-        SegmentedButton(
-            selected = mode == WebhookPayloadMode.TEMPLATE,
-            onClick = { onEvent(UiEvent.OnModeChanged(WebhookPayloadMode.TEMPLATE)) },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-        ) {
-            Text(stringResource(R.string.webhook_mode_template))
-        }
-    }
+    SegmentedTabs(
+        labels = listOf(stringResource(R.string.webhook_mode_fields), stringResource(R.string.webhook_mode_template)),
+        selectedIndex = if (mode == WebhookPayloadMode.FIELDS) 0 else 1,
+        onSelect = { onEvent(UiEvent.OnModeChanged(if (it == 0) WebhookPayloadMode.FIELDS else WebhookPayloadMode.TEMPLATE)) },
+        modifier = modifier,
+    )
 }
 
 /** FIELDS-mode checklist: built-in tokens plus the rule's extraction fields (or an empty-state hint). */
@@ -248,63 +222,50 @@ private fun FieldChecklistSection(
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.webhook_notification_fields),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        WEBHOOK_ALL_BUILTINS.forEach { token ->
-            ChecklistRow(
-                label = token,
-                checked = token in uiState.config.selectedBuiltins,
-                onCheckedChange = { checked -> onEvent(UiEvent.OnBuiltinToggled(token, checked)) },
-            )
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(tokens.spacing.md)) {
+        Column {
+            SectionLabel(text = stringResource(R.string.webhook_notification_fields))
+            WEBHOOK_ALL_BUILTINS.forEach { token ->
+                CheckboxRow(
+                    label = token,
+                    checked = token in uiState.config.selectedBuiltins,
+                    onCheckedChange = { checked -> onEvent(UiEvent.OnBuiltinToggled(token, checked)) },
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = stringResource(R.string.webhook_extracted_fields),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        if (uiState.ruleFields.isEmpty()) {
-            Text(
-                text = stringResource(R.string.webhook_no_extracted_fields),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        } else {
-            uiState.ruleFields.forEach { field ->
-                ChecklistRow(
-                    label = field.name,
-                    checked = field.id in uiState.config.selectedFieldIds,
-                    onCheckedChange = { checked -> onEvent(UiEvent.OnFieldToggled(field.id, checked)) },
+        Column {
+            SectionLabel(text = stringResource(R.string.webhook_extracted_fields))
+            if (uiState.ruleFields.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.webhook_no_extracted_fields),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                    modifier = Modifier.padding(top = tokens.spacing.xs),
                 )
+            } else {
+                uiState.ruleFields.forEach { field ->
+                    CheckboxRow(
+                        label = field.name,
+                        checked = field.id in uiState.config.selectedFieldIds,
+                        onCheckedChange = { checked -> onEvent(UiEvent.OnFieldToggled(field.id, checked)) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ChecklistRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(text = label, style = MaterialTheme.typography.bodyMedium)
-    }
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = NotificappTheme.tokens.colors.textSecondary,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -322,26 +283,20 @@ private fun TemplateEditorSection(
         mutableStateOf(TextFieldValue(text = text, selection = TextRange(text.length)))
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.rule_editor_insert_field),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-
-        TemplateFieldChipRow(
-            ruleFields = uiState.ruleFields,
-            onTokenSelected = { token ->
-                val insertion = "{{$token}}"
-                val selection = fieldValue.selection
-                val newText = fieldValue.text.replaceRange(selection.start, selection.end, insertion)
-                fieldValue = TextFieldValue(text = newText, selection = TextRange(selection.start + insertion.length))
-                onEvent(UiEvent.OnTemplateChanged(newText))
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
+        Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs)) {
+            SectionLabel(text = stringResource(R.string.rule_editor_insert_field))
+            TemplateFieldChipRow(
+                ruleFields = uiState.ruleFields,
+                onTokenSelected = { token ->
+                    val insertion = "{{$token}}"
+                    val selection = fieldValue.selection
+                    val newText = fieldValue.text.replaceRange(selection.start, selection.end, insertion)
+                    fieldValue = TextFieldValue(text = newText, selection = TextRange(selection.start + insertion.length))
+                    onEvent(UiEvent.OnTemplateChanged(newText))
+                },
+            )
+        }
 
         OutlinedTextField(
             value = fieldValue,
@@ -364,53 +319,48 @@ private fun PreviewSection(
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
         OutlinedButton(
             onClick = { onEvent(UiEvent.OnPreviewClicked) },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(imageVector = Icons.Default.Check, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(tokens.spacing.sm))
             Text(stringResource(R.string.webhook_preview_payload))
         }
 
         val previewJson = uiState.previewJson
         if (previewJson != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+            NotificappCard(style = NotificappStyles.innerPanelStyle) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.webhook_payload_preview_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.colors.textPrimary,
+                    )
+                    IconButton(
+                        onClick = { onEvent(UiEvent.OnDismissPreview) },
+                        modifier = Modifier.size(tokens.sizes.iconSmall),
                     ) {
-                        Text(
-                            text = stringResource(R.string.webhook_payload_preview_title),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        IconButton(
-                            onClick = { onEvent(UiEvent.OnDismissPreview) },
-                            modifier = Modifier.size(20.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.webhook_dismiss_preview_cd),
-                            )
-                        }
-                    }
-                    Text(text = previewJson, style = MaterialTheme.typography.bodySmall)
-                    uiState.previewWarning?.let { warning ->
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = warning.asString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.webhook_dismiss_preview_cd),
                         )
                     }
+                }
+                Text(text = previewJson, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textPrimary)
+                uiState.previewWarning?.let { warning ->
+                    Text(
+                        text = warning.asString(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colorScheme.error,
+                        modifier = Modifier.padding(top = tokens.spacing.sm),
+                    )
                 }
             }
         }
@@ -428,7 +378,7 @@ private fun WebhookPickerSectionPreview() {
                 ),
             ),
             onEvent = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -440,7 +390,7 @@ private fun FieldChecklistSectionEmptyPreview() {
         FieldChecklistSection(
             uiState = UiState(),
             onEvent = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -457,7 +407,7 @@ private fun FieldChecklistSectionPreview() {
                 ),
             ),
             onEvent = {},
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -475,34 +425,25 @@ private fun previewSheetUiState() = UiState(
     ),
 )
 
-@Preview(showBackground = true, name = "Send webhook sheet")
 @Composable
-private fun WebhookConfigBottomSheetPreview() {
+private fun WebhookConfigBottomSheetPreviewContent() {
     NotificappTheme {
-        ActionConfigSheet(
-            modifier = Modifier.fillMaxWidth(),
-            title = "Send webhook",
-            confirmLabel = confirmLabelFor(isEdit = false),
-            onConfirm = {},
-            onDismiss = {},
+        SheetScaffold(
+            title = stringResource(R.string.action_type_webhook_label),
+            subtitle = stringResource(ActionType.SEND_WEBHOOK.ui().descriptionRes),
+            primaryAction = SheetAction(label = confirmLabelFor(isEdit = false), onClick = {}),
+            secondaryAction = SheetAction(label = stringResource(R.string.rule_editor_action_cancel), onClick = {}),
+            modifier = Modifier.background(NotificappTheme.tokens.colorScheme.surfaceContainerLow),
         ) {
             WebhookConfigSheetBody(uiState = previewSheetUiState(), onEvent = {})
         }
     }
 }
 
+@Preview(showBackground = true, name = "Send webhook sheet")
+@Composable
+private fun WebhookConfigBottomSheetPreview() = WebhookConfigBottomSheetPreviewContent()
+
 @Preview(showBackground = true, name = "Send webhook sheet - Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun WebhookConfigBottomSheetPreviewDark() {
-    NotificappTheme {
-        ActionConfigSheet(
-            modifier = Modifier.fillMaxWidth(),
-            title = "Send webhook",
-            confirmLabel = confirmLabelFor(isEdit = false),
-            onConfirm = {},
-            onDismiss = {},
-        ) {
-            WebhookConfigSheetBody(uiState = previewSheetUiState(), onEvent = {})
-        }
-    }
-}
+private fun WebhookConfigBottomSheetPreviewDark() = WebhookConfigBottomSheetPreviewContent()

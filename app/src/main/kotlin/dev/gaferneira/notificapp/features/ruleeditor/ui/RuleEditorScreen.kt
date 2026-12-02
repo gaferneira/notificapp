@@ -29,14 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplates
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.EditorMode
@@ -137,12 +138,23 @@ internal fun RuleEditorScreenContent(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .imePadding(),
+            .imePadding()
+            .testTag(RuleEditorTestTags.SCREEN),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = { EditorTopBar(uiState = uiState, onEvent = onEvent) },
+        topBar = {
+            EditorTopBar(
+                uiState = uiState,
+                onEvent = onEvent,
+                modifier = Modifier.testTag(RuleEditorTestTags.TOP_BAR),
+            )
+        },
         bottomBar = {
             if (showBottomBar) {
-                EditorBottomBar(uiState = uiState, onEvent = onEvent)
+                EditorBottomBar(
+                    uiState = uiState,
+                    onEvent = onEvent,
+                    modifier = Modifier.testTag(RuleEditorTestTags.BOTTOM_BAR),
+                )
             }
         },
     ) { paddingValues ->
@@ -192,15 +204,16 @@ private fun LoadErrorState(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier.padding(tokens.spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
     ) {
         Text(
             text = error.message.asString(),
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
+            color = tokens.colorScheme.error,
             textAlign = TextAlign.Center,
         )
         if (error.canRetry) {

@@ -28,14 +28,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,11 +58,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
 import coil.compose.SubcomposeAsyncImage
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.CheckboxRow
+import dev.gaferneira.notificapp.core.designsystem.component.QuickFilterChip
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.toBrush
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundPreset
 import dev.gaferneira.notificapp.domain.model.AlarmBackgroundType
@@ -166,15 +167,16 @@ internal fun RepeatRow(
 
         if (enabled) {
             FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = NotificappTheme.tokens.spacing.sm).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
             ) {
                 REPEAT_INTERVAL_PRESETS_SECONDS.forEach { preset ->
-                    FilterChip(
+                    QuickFilterChip(
+                        label = formatDurationSeconds(preset),
                         selected = options.repeatIntervalSeconds == preset,
                         onClick = { onEvent(AlarmContract.UiEvent.OnRepeatIntervalChange(preset)) },
-                        label = { Text(formatDurationSeconds(preset)) },
+                        role = Role.RadioButton,
                     )
                 }
             }
@@ -260,13 +262,13 @@ private fun VibrationPatternPickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = NotificappTheme.tokens.sizes.minTouchTarget)
                             .selectable(selected = pattern == selected, role = Role.RadioButton, onClick = { onSelect(pattern) })
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = NotificappTheme.tokens.spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = pattern == selected, onClick = null)
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(NotificappTheme.tokens.spacing.sm))
                         Text(pattern.displayName())
                     }
                 }
@@ -284,7 +286,7 @@ private fun SnoozeSteppers(
     onEvent: (AlarmContract.UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = NotificappTheme.tokens.spacing.sm)) {
         NumberStepper(
             label = stringResource(R.string.alarm_snooze_delay_label),
             valueLabel = stringResource(R.string.alarm_snooze_delay_value, options.snoozeDurationMinutes),
@@ -303,7 +305,7 @@ private fun SnoozeSteppers(
                 )
             },
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(NotificappTheme.tokens.spacing.xs))
         NumberStepper(
             label = stringResource(R.string.alarm_snooze_max_count_label),
             valueLabel = "${options.snoozeMaxCount}",
@@ -338,7 +340,7 @@ private fun NumberStepper(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = NotificappTheme.tokens.colors.textPrimary)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDecrement) {
                 Icon(imageVector = Icons.Default.Remove, contentDescription = stringResource(R.string.alarm_stepper_decrease_cd, label))
@@ -347,7 +349,7 @@ private fun NumberStepper(
                 text = valueLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.width(56.dp),
+                modifier = Modifier.width(NotificappTheme.tokens.sizes.minTouchTarget),
             )
             IconButton(onClick = onIncrement) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.alarm_stepper_increase_cd, label))
@@ -378,19 +380,19 @@ fun AlarmBackgroundSection(
         null
     }
 
-    Column(modifier = modifier.fillMaxWidth().padding(top = 12.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = NotificappTheme.tokens.spacing.md)) {
         Text(
             text = stringResource(R.string.alarm_background_label),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = NotificappTheme.tokens.colors.textPrimary,
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(NotificappTheme.tokens.spacing.sm))
 
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md),
         ) {
             AlarmBackgroundPreset.entries.forEach { preset ->
                 AlarmPresetSwatch(
@@ -409,14 +411,13 @@ fun AlarmBackgroundSection(
 
         if (options.backgroundType == AlarmBackgroundType.IMAGE) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = NotificappTheme.tokens.spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(checked = options.backgroundImageIsDark, onCheckedChange = onImageIsDarkToggle)
-                Text(
-                    text = stringResource(R.string.alarm_background_image_dark_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                CheckboxRow(
+                    label = stringResource(R.string.alarm_background_image_dark_label),
+                    checked = options.backgroundImageIsDark,
+                    onCheckedChange = onImageIsDarkToggle,
                 )
             }
         }
@@ -434,18 +435,19 @@ private fun AlarmImagePickerSwatch(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     val borderModifier = if (isSelected) {
-        Modifier.background(MaterialTheme.colorScheme.primary, CircleShape).padding(3.dp)
+        Modifier.background(NotificappTheme.tokens.colorScheme.primary, CircleShape).padding(NotificappTheme.tokens.spacing.xxs)
     } else {
         Modifier
     }
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .size(if (isSelected) 42.dp else 36.dp)
+            .size(if (isSelected) tokens.sizes.appIcon + tokens.spacing.xs else tokens.sizes.appIcon)
             .then(borderModifier)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(NotificappTheme.tokens.colors.tile)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -460,7 +462,7 @@ private fun AlarmImagePickerSwatch(
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = stringResource(R.string.alarm_background_choose_image_cd),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = NotificappTheme.tokens.colors.textSecondary,
             )
         }
     }
@@ -483,8 +485,9 @@ private fun AlarmPresetSwatch(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     val borderModifier = if (isSelected) {
-        Modifier.background(MaterialTheme.colorScheme.primary, CircleShape).padding(3.dp)
+        Modifier.background(NotificappTheme.tokens.colorScheme.primary, CircleShape).padding(NotificappTheme.tokens.spacing.xxs)
     } else {
         Modifier
     }
@@ -492,7 +495,7 @@ private fun AlarmPresetSwatch(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .size(if (isSelected) 42.dp else 36.dp)
+            .size(if (isSelected) tokens.sizes.appIcon + tokens.spacing.xs else tokens.sizes.appIcon)
             .then(borderModifier)
             .clip(CircleShape)
             .background(preset.toBrush())
@@ -514,11 +517,11 @@ internal fun FullScreenIntentPermissionHint(modifier: Modifier = Modifier) {
     val notificationManager = context.getSystemService(NotificationManager::class.java)
     if (notificationManager?.canUseFullScreenIntent() == true) return
 
-    Column(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = NotificappTheme.tokens.spacing.sm)) {
         Text(
             text = stringResource(R.string.alarm_fullscreen_permission_warning),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            color = NotificappTheme.tokens.colorScheme.error,
         )
         TextButton(
             onClick = {
@@ -546,7 +549,7 @@ internal fun AlarmToggleRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = NotificappTheme.tokens.sizes.minTouchTarget)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -554,7 +557,7 @@ internal fun AlarmToggleRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = NotificappTheme.tokens.colors.textPrimary,
         )
         Switch(
             checked = checked,
@@ -586,8 +589,8 @@ private fun AlarmValueRow(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 48.dp)
-            .padding(vertical = 4.dp),
+            .heightIn(min = NotificappTheme.tokens.sizes.minTouchTarget)
+            .padding(vertical = NotificappTheme.tokens.spacing.xs),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -596,12 +599,12 @@ private fun AlarmValueRow(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = NotificappTheme.tokens.colors.textPrimary,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = NotificappTheme.tokens.colorScheme.primary,
             )
         }
         Switch(
@@ -633,11 +636,11 @@ internal fun AlarmNotificationPermissionGate(modifier: Modifier = Modifier) {
 
     if (notificationsEnabled) return
 
-    Column(modifier = modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = NotificappTheme.tokens.spacing.md)) {
         Text(
             text = stringResource(R.string.alarm_permission_warning),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            color = NotificappTheme.tokens.colorScheme.error,
         )
         TextButton(
             onClick = {

@@ -3,9 +3,7 @@ package dev.gaferneira.notificapp.features.ruleeditor.ui.extractdata
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -25,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.text.displayName
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.ValueComparator
@@ -50,16 +48,17 @@ internal fun ExtractedValueModeContent(
 ) {
     val field = uiState.extractedField
     val comparator = uiState.extractedComparator
-    Column(modifier = modifier.fillMaxWidth()) {
+    val tokens = NotificappTheme.tokens
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(tokens.spacing.lg)) {
         if (uiState.availableFields.isEmpty()) {
             Text(
                 text = stringResource(R.string.matching_logic_no_fields),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.colors.textSecondary,
             )
             return@Column
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md), modifier = Modifier.fillMaxWidth()) {
             MatchingDropdown(
                 label = stringResource(R.string.matching_logic_field_label),
                 selected = field ?: uiState.availableFields.first(),
@@ -80,10 +79,8 @@ internal fun ExtractedValueModeContent(
             }
         }
         if (field != null && comparator != null && comparator.needsValue) {
-            Spacer(modifier = Modifier.height(16.dp))
             ExtractedOperandInput(field = field, comparator = comparator, uiState = uiState, onEvent = onEvent)
         }
-        Spacer(modifier = Modifier.height(8.dp))
         NegateSwitch(
             negate = uiState.extractedNegate,
             onNegateChange = { onEvent(MatchingLogicContract.UiEvent.OnExtractedNegateChange(it)) },
@@ -149,12 +146,12 @@ private fun OperandTextField(
 @Composable
 private fun DateOperandInput(value: String, error: String?, onValueChange: (String) -> Unit) {
     var showPicker by remember { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs)) {
         OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
             Text(value.ifBlank { stringResource(R.string.matching_logic_pick_date) })
         }
         error?.let {
-            Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Text(text = it, style = MaterialTheme.typography.bodySmall, color = NotificappTheme.tokens.colorScheme.error)
         }
     }
     if (showPicker) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
@@ -24,14 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mapping.availableActionTypes
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
@@ -50,26 +50,6 @@ import dev.gaferneira.notificapp.features.ruleeditor.ui.components.rememberClear
  * the same composables over the same UiState/UiEvent, only the surrounding layout differs.
  */
 
-/** Title + one-line help above a section's content (guided steps). */
-@Composable
-internal fun SectionHeader(title: String, description: String?, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (description != null) {
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
 /** A titled card holding one section of the single-page editor. */
 @Composable
 internal fun EditorSectionCard(
@@ -79,8 +59,8 @@ internal fun EditorSectionCard(
     content: @Composable () -> Unit,
 ) {
     NotificappCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            SectionHeader(title = title, description = description)
+        Column(verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md), modifier = Modifier.fillMaxWidth()) {
+            SectionHeader(title = title, subtitle = description)
             content()
         }
     }
@@ -89,7 +69,10 @@ internal fun EditorSectionCard(
 /** Apps scope, conditions, match logic and the history test. */
 @Composable
 internal fun WhenEditor(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth().testTag(RuleEditorTestTags.WHEN_SECTION),
+        verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md),
+    ) {
         WhenSection(
             targetApps = uiState.rule.targetApps,
             isIncludeMode = uiState.rule.isIncludeMode,
@@ -106,6 +89,7 @@ internal fun WhenEditor(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: 
         AddButton(
             text = stringResource(R.string.rule_editor_add_condition),
             onClick = { onEvent(UiEvent.OnAddConditionClicked) },
+            modifier = Modifier.testTag(RuleEditorTestTags.ADD_CONDITION),
         )
         TestAgainstHistoryButton(uiState = uiState, onEvent = onEvent)
     }
@@ -114,7 +98,10 @@ internal fun WhenEditor(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: 
 /** Actions list (Extract data lives here as an action) plus the add-action button. */
 @Composable
 internal fun DoEditor(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier.fillMaxWidth().testTag(RuleEditorTestTags.DO_SECTION),
+        verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md),
+    ) {
         DoSection(
             actions = uiState.rule.actions,
             extractDataFieldCount = uiState.rule.fields.size,
@@ -130,6 +117,7 @@ internal fun DoEditor(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
             AddButton(
                 text = stringResource(R.string.rule_editor_add_action),
                 onClick = { onEvent(UiEvent.OnAddActionClicked) },
+                modifier = Modifier.testTag(RuleEditorTestTags.ADD_ACTION),
             )
         }
     }
@@ -137,19 +125,19 @@ internal fun DoEditor(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Mo
 
 @Composable
 private fun TestAgainstHistoryButton(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.xs)) {
         OutlinedButton(
             onClick = { onEvent(UiEvent.OnTestAgainstHistoryClicked) },
             enabled = !uiState.isBacktesting && uiState.canTestAgainstHistory,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(NotificappTheme.tokens.radius.tile),
         ) {
             Icon(
                 imageVector = Icons.Default.History,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(NotificappTheme.tokens.sizes.iconSmall),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(NotificappTheme.tokens.spacing.sm))
             Text(
                 stringResource(
                     if (uiState.isBacktesting) R.string.rule_editor_test_history_running else R.string.rule_editor_test_history,
@@ -160,7 +148,7 @@ private fun TestAgainstHistoryButton(uiState: UiState, onEvent: (UiEvent) -> Uni
             Text(
                 text = stringResource(R.string.rule_editor_test_history_disabled_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = NotificappTheme.tokens.colors.textSecondary,
             )
         }
     }
@@ -178,7 +166,7 @@ internal fun NameFields(
     val descriptionFocusRequester = remember { FocusRequester() }
     val categoryFocusRequester = remember { FocusRequester() }
     val nextField = nameNextField(uiState.showDescription, uiState.showCategory)
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         val nameError = uiState.validationErrors["name"]
         OutlinedTextField(
             value = uiState.rule.name,
@@ -197,6 +185,7 @@ internal fun NameFields(
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .testTag(RuleEditorTestTags.NAME_FIELD)
                 .focusRequester(nameFocusRequester),
             singleLine = true,
             keyboardOptions = proseKeyboardOptions(if (nextField == NameNextField.NONE) ImeAction.Done else ImeAction.Next),
@@ -238,7 +227,7 @@ private fun OptionalFields(
     if (!uiState.showDescription || !uiState.showCategory) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md),
         ) {
             if (!uiState.showDescription) {
                 OptionalFieldChip(
@@ -290,9 +279,9 @@ private fun OptionalFields(
 private fun OptionalFieldChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(24.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = modifier.heightIn(min = NotificappTheme.tokens.sizes.minTouchTarget),
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = NotificappTheme.tokens.spacing.lg),
     ) {
         Text(text)
     }

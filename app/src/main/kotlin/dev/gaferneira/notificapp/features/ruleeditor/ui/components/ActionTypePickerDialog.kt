@@ -4,20 +4,15 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,10 +26,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.BetaBadge
+import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.BetaBadge
 import dev.gaferneira.notificapp.core.ui.mapping.ActionTypeUi
 import dev.gaferneira.notificapp.core.ui.mapping.availableActionTypes
 import dev.gaferneira.notificapp.core.ui.mapping.ui
@@ -61,7 +56,7 @@ fun ActionTypePickerDialog(
             // Scrolls inside the dialog's bounded text slot so up to 8 rows never clip (landscape, large fonts).
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm),
             ) {
                 availableTypes.forEach { type ->
                     ActionTypeRow(
@@ -86,81 +81,69 @@ private fun ActionTypeRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(tokens.radius.tile))
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(vertical = 8.dp),
+            .heightIn(min = tokens.sizes.minTouchTarget)
+            .padding(vertical = tokens.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = meta.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
+        IconBadge(icon = meta.icon, iconTint = tokens.colorScheme.primary, iconSize = tokens.sizes.icon)
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
                 Text(
                     text = stringResource(meta.labelRes),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
+                    color = tokens.colors.textPrimary,
                 )
                 if (meta.type.isBeta) {
-                    Spacer(modifier = Modifier.width(6.dp))
                     BetaBadge()
                 }
             }
             Text(
                 text = stringResource(meta.descriptionRes),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.colors.textSecondary,
             )
         }
     }
 }
 
-@Preview(showBackground = true, name = "ActionTypePickerDialog Light")
-@Preview(showBackground = true, name = "ActionTypePickerDialog Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun ActionTypePickerDialogPreview() {
+private fun ActionTypeRowsPreview(types: List<ActionType>) {
     NotificappTheme {
+        val tokens = NotificappTheme.tokens
         // Preview the row list directly (AlertDialog can't render standalone in previews cleanly)
         Column(
             modifier = Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .background(tokens.colorScheme.surfaceContainerHigh)
+                .padding(tokens.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
         ) {
-            availableActionTypes(configured = listOf(ActionType.SAVE_DATA)).forEach { type ->
-                ActionTypeRow(meta = type.ui(), onClick = {})
-            }
+            types.forEach { type -> ActionTypeRow(meta = type.ui(), onClick = {}) }
         }
     }
+}
+
+@Preview(showBackground = true, name = "ActionTypePickerDialog Light")
+@Composable
+private fun ActionTypePickerDialogPreview() {
+    ActionTypeRowsPreview(availableActionTypes(configured = listOf(ActionType.SAVE_DATA)))
+}
+
+@Preview(showBackground = true, name = "ActionTypePickerDialog Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ActionTypePickerDialogPreviewDark() {
+    ActionTypeRowsPreview(availableActionTypes(configured = listOf(ActionType.SAVE_DATA)))
 }
 
 @Preview(showBackground = true, name = "ActionTypePickerDialog Font 2x", fontScale = 2f, heightDp = 480)
 @Composable
 private fun ActionTypePickerDialogLargeFontPreview() {
-    NotificappTheme {
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            availableActionTypes(configured = emptyList()).take(3).forEach { type ->
-                ActionTypeRow(meta = type.ui(), onClick = {})
-            }
-        }
-    }
+    ActionTypeRowsPreview(availableActionTypes(configured = emptyList()).take(3))
 }

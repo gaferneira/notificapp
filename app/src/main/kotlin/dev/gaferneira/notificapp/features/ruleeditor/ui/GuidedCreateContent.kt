@@ -20,9 +20,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
 import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorStep
@@ -35,6 +37,7 @@ import dev.gaferneira.notificapp.features.ruleeditor.ui.components.StepIndicator
  */
 @Composable
 internal fun GuidedCreateContent(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
+    val tokens = NotificappTheme.tokens
     val scrollStates = EditorStep.entries.associateWith { rememberScrollState() }
     val stepLabels = listOf(
         stringResource(R.string.rule_editor_step_when),
@@ -47,7 +50,9 @@ internal fun GuidedCreateContent(uiState: UiState, onEvent: (UiEvent) -> Unit, m
             currentStep = uiState.currentStep.ordinal + 1,
             stepLabels = stepLabels,
             onStepClick = { step -> onEvent(UiEvent.OnStepSelected(EditorStep.entries[step - 1])) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier
+                .padding(horizontal = tokens.spacing.gutter, vertical = tokens.spacing.sm)
+                .testTag(RuleEditorTestTags.STEP_INDICATOR),
         )
 
         AnimatedContent(
@@ -79,12 +84,13 @@ private fun StepPage(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val tokens = NotificappTheme.tokens
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(tokens.spacing.gutter),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.lg),
     ) {
         content()
     }
@@ -94,7 +100,7 @@ private fun StepPage(
 private fun WhenStep(uiState: UiState, onEvent: (UiEvent) -> Unit) {
     SectionHeader(
         title = stringResource(R.string.rule_editor_section_when),
-        description = stringResource(R.string.rule_editor_section_when_help),
+        subtitle = stringResource(R.string.rule_editor_section_when_help),
     )
     WhenEditor(uiState = uiState, onEvent = onEvent)
 }
@@ -103,7 +109,7 @@ private fun WhenStep(uiState: UiState, onEvent: (UiEvent) -> Unit) {
 private fun DoStep(uiState: UiState, onEvent: (UiEvent) -> Unit) {
     SectionHeader(
         title = stringResource(R.string.rule_editor_section_do),
-        description = stringResource(R.string.rule_editor_section_do_help),
+        subtitle = stringResource(R.string.rule_editor_section_do_help),
     )
     DoEditor(uiState = uiState, onEvent = onEvent)
 }
@@ -120,7 +126,7 @@ private fun ReviewStep(uiState: UiState, onEvent: (UiEvent) -> Unit) {
     }
     SectionHeader(
         title = stringResource(R.string.rule_editor_section_name),
-        description = stringResource(R.string.rule_editor_section_name_help),
+        subtitle = stringResource(R.string.rule_editor_section_name_help),
     )
     // Entering Review with an empty name puts the cursor in the field (and the keyboard up). The flag
     // survives rotation, and a name that already has content never triggers it.

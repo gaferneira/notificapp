@@ -14,11 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionType
@@ -43,7 +43,7 @@ internal fun SettingsSection(uiState: UiState, onEvent: (UiEvent) -> Unit, modif
     val rule = uiState.rule
     val showRaw = uiState.showDeleteRawContentToggle
     AdvancedSettingsSection(
-        modifier = modifier,
+        modifier = modifier.testTag(RuleEditorTestTags.ADVANCED_SECTION),
         summary = advancedStateSummary(rule.isDryRun, showRaw, rule.deleteRawContentAfterExtraction).summaryText(),
         expandInitially = shouldExpandAdvancedInitially(rule.isDryRun, showRaw, rule.deleteRawContentAfterExtraction),
     ) {
@@ -64,7 +64,7 @@ private fun List<AdvancedStateItem>.summaryText(): String = map { item ->
 
 @Composable
 internal fun AdvancedSettingsContent(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.sm)) {
         SettingToggleRow(
             title = stringResource(R.string.rule_editor_dry_run_title),
             description = stringResource(R.string.rule_editor_dry_run_description),
@@ -91,13 +91,14 @@ private fun SettingToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = tokens.sizes.minTouchTarget)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(vertical = tokens.spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -105,12 +106,12 @@ private fun SettingToggleRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = tokens.colors.textPrimary,
             )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.colors.textSecondary,
             )
         }
         Switch(checked = checked, onCheckedChange = null)
@@ -122,7 +123,7 @@ private val previewExtractAction = RuleAction(id = "1", type = ActionType.SAVE_D
 @Composable
 private fun AdvancedPreviewHost(rule: RuleUiModel) {
     NotificappTheme {
-        SettingsSection(uiState = UiState(rule = rule), onEvent = {}, modifier = Modifier.padding(16.dp))
+        SettingsSection(uiState = UiState(rule = rule), onEvent = {}, modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg))
     }
 }
 

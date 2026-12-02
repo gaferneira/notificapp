@@ -17,8 +17,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.EditorMode
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
@@ -29,13 +32,16 @@ import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EditorTopBar(uiState: UiState, onEvent: (UiEvent) -> Unit) {
+internal fun EditorTopBar(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
     TopAppBar(
+        modifier = modifier,
         title = {
             Text(
-                stringResource(
+                text = stringResource(
                     if (uiState.isExistingRule) R.string.rule_editor_title_edit else R.string.rule_editor_title_new,
                 ),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
             )
         },
         navigationIcon = {
@@ -69,7 +75,7 @@ private fun OverflowMenu(enabled: Boolean, onDelete: () -> Unit) {
                 text = {
                     Text(
                         text = stringResource(R.string.rule_editor_menu_delete),
-                        color = MaterialTheme.colorScheme.error,
+                        color = NotificappTheme.tokens.colorScheme.error,
                     )
                 },
                 onClick = {

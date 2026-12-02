@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -17,12 +19,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.EditorMode
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiEvent
 import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract.UiState
@@ -70,26 +73,54 @@ private fun ActionBar(
     modifier: Modifier = Modifier,
     supportingText: String? = null,
 ) {
-    Surface(modifier = modifier.fillMaxWidth(), tonalElevation = 3.dp, shadowElevation = 3.dp) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Explains a disabled primary action so it is never a silent dead end.
-            if (supportingText != null) {
-                Text(
-                    text = supportingText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // Announced politely when the reason appears or changes, so a disabled Next is never silent.
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            ActionRow(primaryLabel, primaryEnabled, onPrimary, secondaryLabel, onSecondary)
+    val tokens = NotificappTheme.tokens
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = tokens.colors.card,
+        tonalElevation = tokens.elevation.none,
+        shadowElevation = tokens.elevation.none,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+            HorizontalDivider(thickness = tokens.border.hairline, color = tokens.colors.hairline)
+            ActionBarContent(
+                primaryLabel = primaryLabel,
+                primaryEnabled = primaryEnabled,
+                onPrimary = onPrimary,
+                secondaryLabel = secondaryLabel,
+                onSecondary = onSecondary,
+                supportingText = supportingText,
+            )
         }
+    }
+}
+
+@Composable
+private fun ActionBarContent(
+    primaryLabel: String,
+    primaryEnabled: Boolean,
+    onPrimary: () -> Unit,
+    secondaryLabel: String?,
+    onSecondary: () -> Unit,
+    supportingText: String?,
+) {
+    val tokens = NotificappTheme.tokens
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = tokens.spacing.gutter, vertical = tokens.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
+    ) {
+        // Explains a disabled primary action so it is never a silent dead end.
+        if (supportingText != null) {
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textSecondary,
+                // Announced politely when the reason appears or changes, so a disabled Next is never silent.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        ActionRow(primaryLabel, primaryEnabled, onPrimary, secondaryLabel, onSecondary)
     }
 }
 
@@ -101,13 +132,19 @@ private fun ActionRow(
     secondaryLabel: String?,
     onSecondary: () -> Unit,
 ) {
+    val tokens = NotificappTheme.tokens
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (secondaryLabel != null) {
-            TextButton(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(
+                onClick = onSecondary,
+                modifier = Modifier
+                    .heightIn(min = tokens.sizes.minTouchTarget)
+                    .testTag(RuleEditorTestTags.SECONDARY_ACTION),
+            ) {
                 Text(secondaryLabel)
             }
         }
@@ -116,7 +153,9 @@ private fun ActionRow(
             enabled = primaryEnabled,
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 48.dp),
+                .heightIn(min = tokens.sizes.minTouchTarget)
+                .testTag(RuleEditorTestTags.PRIMARY_ACTION),
+            shape = RoundedCornerShape(tokens.radius.tile),
         ) {
             Text(primaryLabel)
         }

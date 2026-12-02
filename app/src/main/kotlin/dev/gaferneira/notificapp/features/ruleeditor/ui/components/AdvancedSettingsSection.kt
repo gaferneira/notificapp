@@ -1,13 +1,10 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,9 +13,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.ui.components.ExpandableHeader
+import dev.gaferneira.notificapp.core.designsystem.component.ExpandableHeader
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /**
  * Collapsible card for options that most users don't need to touch (e.g. cooldown, test mode).
@@ -44,15 +42,7 @@ fun AdvancedSettingsSection(
     LaunchedEffect(expandInitially) { if (expandInitially) autoExpanded = true }
     val expanded = userExpanded ?: autoExpanded
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
-            )
-            .padding(16.dp),
-    ) {
+    NotificappCard(modifier = modifier) {
         ExpandableHeader(
             title = stringResource(R.string.advanced_settings_title),
             summary = summary,
@@ -64,7 +54,7 @@ fun AdvancedSettingsSection(
         )
 
         AnimatedVisibility(visible = expanded) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = NotificappTheme.tokens.spacing.md)) {
                 content()
             }
         }

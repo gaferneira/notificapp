@@ -1,7 +1,6 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui.components
 
 import android.content.res.Configuration
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,14 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,10 +32,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.BetaBadge
+import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
+import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.BetaBadge
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.RuleAction
@@ -66,7 +63,7 @@ fun DoSection(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md),
     ) {
         // The heading and its help text are rendered by the host SectionHeader.
         // Action cards
@@ -124,20 +121,13 @@ private fun ActionCard(
 ) {
     val actionLabel = stringResource(action.type.ui().labelRes)
     val configureLabel = stringResource(R.string.rule_editor_a11y_configure_action, actionLabel)
-    Card(
+    NotificappCard(
         modifier = Modifier
-            .fillMaxWidth()
+            .clip(RoundedCornerShape(NotificappTheme.tokens.radius.card))
             .clickable(onClickLabel = configureLabel, role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -163,27 +153,14 @@ private fun ActionCardLabel(
     subtitle: String?,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NotificappTheme.tokens
     val meta = action.type.ui()
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
         modifier = modifier,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = meta.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
+        IconBadge(icon = meta.icon, iconTint = tokens.colorScheme.primary, iconSize = tokens.sizes.icon)
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,9 +168,10 @@ private fun ActionCardLabel(
                     text = stringResource(meta.labelRes),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
+                    color = tokens.colors.textPrimary,
                 )
                 if (action.type.isBeta) {
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(tokens.spacing.sm))
                     BetaBadge()
                 }
             }
@@ -201,7 +179,7 @@ private fun ActionCardLabel(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.colors.textSecondary,
                 )
             }
         }
@@ -238,7 +216,7 @@ private fun ActionCardControls(
             Icon(
                 imageVector = Icons.Default.Delete,
                 contentDescription = stringResource(R.string.rule_editor_a11y_remove_action, actionLabel),
-                tint = MaterialTheme.colorScheme.error,
+                tint = NotificappTheme.tokens.colorScheme.error,
             )
         }
     }
@@ -268,7 +246,7 @@ private fun DoSectionPreview() {
                 onRemove = {},
                 onEdit = {},
             ),
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -285,7 +263,7 @@ private fun DoSectionEmptyPreview() {
                 onRemove = {},
                 onEdit = {},
             ),
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }
@@ -313,7 +291,7 @@ private fun DoSectionWithSnoozePreview() {
                 onRemove = {},
                 onEdit = {},
             ),
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg),
         )
     }
 }

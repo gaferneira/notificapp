@@ -1,12 +1,12 @@
 package dev.gaferneira.notificapp.features.ruleeditor.ui
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mapping.availableActionTypes
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.RuleAction
@@ -35,7 +35,7 @@ internal fun RuleEditorDialogs(
             text = { Text(stringResource(R.string.rule_editor_delete_message)) },
             confirmButton = {
                 TextButton(onClick = { onEvent(UiEvent.OnDeleteConfirmed) }) {
-                    Text(stringResource(R.string.rule_editor_delete_confirm), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.rule_editor_delete_confirm), color = NotificappTheme.tokens.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -53,7 +53,7 @@ internal fun RuleEditorDialogs(
             text = { Text(stringResource(R.string.rule_editor_discard_message)) },
             confirmButton = {
                 TextButton(onClick = { onEvent(UiEvent.OnDiscardConfirmed) }) {
-                    Text(stringResource(R.string.rule_editor_discard_confirm), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.rule_editor_discard_confirm), color = NotificappTheme.tokens.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -200,7 +200,7 @@ private fun ExtractDataRemovalDialog(
         text = { Text(stringResource(R.string.rule_editor_remove_extract_message)) },
         confirmButton = {
             TextButton(onClick = { onEvent(UiEvent.OnConfirmExtractDataRemoval) }) {
-                Text(stringResource(R.string.rule_editor_remove_extract_confirm), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.rule_editor_remove_extract_confirm), color = NotificappTheme.tokens.colorScheme.error)
             }
         },
         dismissButton = {

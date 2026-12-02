@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.BetaBadge
 import dev.gaferneira.notificapp.core.designsystem.component.BrandHeroContainer
 import dev.gaferneira.notificapp.core.designsystem.component.FlowStepRow
 import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
@@ -41,7 +42,6 @@ import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.component.rememberFlowChipWidth
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.BetaBadge
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.BETA_ACTION_TYPES
