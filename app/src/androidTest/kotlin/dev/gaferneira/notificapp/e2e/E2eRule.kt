@@ -28,7 +28,12 @@ internal class E2eRule : TestRule {
         override fun evaluate() {
             fixture.assumeInstalled()
             fixture.provision()
-            resetState()
+            try {
+                resetState()
+            } catch (t: Throwable) {
+                saveScreenshot(description)
+                throw t
+            }
             try {
                 base.evaluate()
             } catch (e: AssumptionViolatedException) {

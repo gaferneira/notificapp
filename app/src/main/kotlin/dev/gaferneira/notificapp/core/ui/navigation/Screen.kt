@@ -116,6 +116,24 @@ sealed class Screen : NavKey {
     data object Backup : Screen()
 
     /**
+     * Data & storage sub-screen of Settings - storage overview, retention, backup and clear data.
+     */
+    @Serializable
+    data object DataStorage : Screen()
+
+    /**
+     * About sub-screen of Settings - app identity, privacy policy, licenses and crash report.
+     */
+    @Serializable
+    data object About : Screen()
+
+    /**
+     * Open-source licenses screen, reached from About.
+     */
+    @Serializable
+    data object OpenSourceLicenses : Screen()
+
+    /**
      * Webhook list screen - view, edit, and delete user-defined webhooks.
      */
     @Serializable

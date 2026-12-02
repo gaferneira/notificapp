@@ -77,7 +77,10 @@ import dev.gaferneira.notificapp.features.ruledetails.ui.RuleDetailsScreen
 import dev.gaferneira.notificapp.features.ruleeditor.ui.RuleEditorScreen
 import dev.gaferneira.notificapp.features.rules.ui.RulesScreen
 import dev.gaferneira.notificapp.features.ruletemplates.ui.RuleTemplatesScreen
+import dev.gaferneira.notificapp.features.settings.ui.AboutScreen
+import dev.gaferneira.notificapp.features.settings.ui.DataStorageScreen
 import dev.gaferneira.notificapp.features.settings.ui.SettingsScreen
+import dev.gaferneira.notificapp.features.settings.ui.licenses.OpenSourceLicensesScreen
 import dev.gaferneira.notificapp.features.webhook.ui.WebhookEditorScreen
 import dev.gaferneira.notificapp.features.webhook.ui.WebhookListScreen
 import dev.gaferneira.notificapp.util.isNotificationListenerEnabled
@@ -323,6 +326,7 @@ private fun notificappEntryProvider(navigator: Navigator, context: Context): (Na
     }
 
     mainTabEntries(navigator)
+    settingsEntries(navigator)
 
     // Detail screens with slide transitions
     entry<Screen.NotificationDetails> { screen ->
@@ -374,6 +378,29 @@ private fun notificappEntryProvider(navigator: Navigator, context: Context): (Na
     entry<Screen.WebhookEditor> { screen ->
         WebhookEditorScreen(
             webhookId = screen.webhookId,
+            onBackClick = navigator::goBack,
+        )
+    }
+}
+
+/** Entries for the Settings sub-screens (reached from the Settings hub, no bottom navigation). */
+private fun EntryProviderScope<NavKey>.settingsEntries(navigator: Navigator) {
+    entry<Screen.DataStorage> {
+        DataStorageScreen(
+            onBackClick = navigator::goBack,
+            navigateTo = navigator::navigate,
+        )
+    }
+
+    entry<Screen.About> {
+        AboutScreen(
+            onBackClick = navigator::goBack,
+            navigateTo = navigator::navigate,
+        )
+    }
+
+    entry<Screen.OpenSourceLicenses> {
+        OpenSourceLicensesScreen(
             onBackClick = navigator::goBack,
         )
     }

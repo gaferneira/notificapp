@@ -111,6 +111,21 @@ object Routes {
     fun onboarding(): Screen = Screen.Onboarding
 
     /**
+     * Data & storage sub-screen of Settings.
+     */
+    fun dataStorage(): Screen = Screen.DataStorage
+
+    /**
+     * About sub-screen of Settings.
+     */
+    fun about(): Screen = Screen.About
+
+    /**
+     * Open-source licenses screen.
+     */
+    fun openSourceLicenses(): Screen = Screen.OpenSourceLicenses
+
+    /**
      * Webhook list screen - view, edit, and delete user-defined webhooks.
      */
     fun webhookList(): Screen = Screen.WebhookList

@@ -1343,48 +1343,27 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_subtitle">Manage your app preferences</string>
-    <string name="settings_section_monitoring">Monitoring</string>
-    <string name="settings_section_integrations">Integrations</string>
-    <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_data">Data</string>
-    <string name="settings_section_about">About</string>
-    <string name="settings_pause_title">Pause monitoring</string>
-    <string name="settings_pause_subtitle">Stop capturing and processing new notifications</string>
-    <string name="settings_access_active">Notification access active</string>
-    <string name="settings_access_disabled">Notification access disabled</string>
-    <string name="settings_access_disabled_hint">Notificapp can\'t see notifications until this is re-enabled.</string>
-    <string name="settings_access_enable">Enable</string>
     <string name="settings_apps_none">No apps monitored</string>
     <plurals name="settings_apps_monitored">
         <item quantity="one">%d app monitored</item>
         <item quantity="other">%d apps monitored</item>
     </plurals>
-    <string name="settings_apps_select_hint">Select apps to start</string>
-    <string name="settings_apps_manage_hint">Tap to manage apps</string>
-    <string name="settings_webhooks_title">Manage webhooks</string>
-    <string name="settings_webhooks_subtitle">Send extracted data to your own services</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_system">System default</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_battery_title">Battery optimization</string>
-    <string name="settings_battery_subtitle_restricted">Android may stop Notificapp in the background. Tap to allow unrestricted use.</string>
-    <string name="settings_battery_subtitle_unrestricted">Unrestricted — Notificapp can run in the background</string>
     <string name="settings_retention_title">Notification retention</string>
     <string name="settings_retention_subtitle">How long to keep notifications. Extracted data and history are kept.</string>
     <string name="settings_retention_30_days">30 days</string>
     <string name="settings_retention_90_days">90 days</string>
     <string name="settings_retention_forever">Forever</string>
-    <string name="settings_close">Close</string>
-    <string name="settings_storage_title">Storage usage</string>
     <string name="settings_storage_subtitle">Database size and row counts</string>
     <string name="settings_storage_database_size">Database size</string>
     <string name="settings_storage_notifications">Notifications</string>
     <string name="settings_storage_rules">Rules</string>
     <string name="settings_storage_rule_executions">Rule executions</string>
     <string name="settings_storage_extracted_values">Extracted values</string>
-    <string name="settings_storage_monitored_apps">Monitored apps</string>
     <string name="settings_storage_unavailable">—</string>
     <string name="settings_clear_data_title">Clear all data</string>
     <string name="settings_clear_data_subtitle">Delete notifications, rules and extracted values</string>
@@ -1405,6 +1384,36 @@
     <string name="settings_crash_report_share">Share</string>
     <string name="settings_crash_report_delete">Delete</string>
     <string name="settings_retry">Retry</string>
+    <plurals name="settings_licenses_count">
+        <item quantity="one">%d library</item>
+        <item quantity="other">%d libraries</item>
+    </plurals>
+    <string name="settings_licenses_error_title">Couldn\'t load the licenses</string>
+    <string name="settings_license_website">Open website</string>
+    <string name="settings_license_view">View %1$s</string>
+    <string name="settings_status_active">Monitoring active</string>
+    <string name="settings_status_paused">Monitoring paused</string>
+    <string name="settings_status_no_access">No notification access</string>
+    <string name="settings_attention_access">Notification access is off. Tap to enable it</string>
+    <string name="settings_attention_battery">Battery optimization may stop monitoring</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_section_more">More</string>
+    <string name="settings_monitored_apps_title">Monitored apps</string>
+    <plurals name="settings_apps_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="settings_apps_value_none">None</string>
+    <string name="settings_data_storage_title">Data &amp; storage</string>
+    <string name="settings_data_storage_subtitle">%1$s · %2$s</string>
+    <string name="settings_webhooks_row_title">Webhooks</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_crash_indicator_cd">Crash report available</string>
+    <string name="settings_loading_description">Loading settings</string>
+    <string name="settings_load_error_title">Couldn\'t load settings</string>
+    <string name="settings_load_error_message">Your data is safe on this device. Try again in a moment.</string>
+    <string name="settings_storage_overview_title">Storage</string>
+    <string name="settings_retention_sheet_title">Keep notifications for</string>
     <string name="home_banner_monitoring_paused">Monitoring paused</string>
     <string name="home_banner_monitoring_paused_resume">Resume</string>
     <!-- Insights -->

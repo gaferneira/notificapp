@@ -1,8 +1,12 @@
+@file:Suppress("MatchingDeclarationName") // Compose component file; the composable shares the file with its small tone enum
+
 package dev.gaferneira.notificapp.core.designsystem.component
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.style.MutableStyleState
 import androidx.compose.foundation.style.Style
@@ -22,10 +26,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.designsystem.theme.tokens
+
+/** Semantic tone of a [StatusPill]; [Neutral] is the default grey look. */
+enum class StatusPillTone { Neutral, Positive, Warning, Error }
+
+private val positivePillStyle = Style { background(tokens.colors.successContainer) }
+private val warningPillStyle = Style { background(tokens.colors.warningContainer) }
+private val errorPillStyle = Style { background(tokens.colorScheme.errorContainer) }
 
 /**
  * A small icon + label pill used for non-interactive status readouts (e.g. "Enabled in system
- * settings"), replacing the repeated `Surface(shape = RoundedCornerShape(...))` + `Row` pattern.
+ * settings"), optionally toned ([tone]) green, amber or red, replacing the repeated `Surface(shape = RoundedCornerShape(...))` + `Row` pattern.
  */
 @Composable
 fun StatusPill(
@@ -33,23 +45,37 @@ fun StatusPill(
     text: String,
     modifier: Modifier = Modifier,
     style: Style = Style,
+    tone: StatusPillTone = StatusPillTone.Neutral,
 ) {
+    val tokens = NotificappTheme.tokens
+    val toneStyle = when (tone) {
+        StatusPillTone.Neutral -> Style
+        StatusPillTone.Positive -> positivePillStyle
+        StatusPillTone.Warning -> warningPillStyle
+        StatusPillTone.Error -> errorPillStyle
+    }
+    val contentColor = when (tone) {
+        StatusPillTone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
+        StatusPillTone.Positive -> tokens.colors.onSuccessContainer
+        StatusPillTone.Warning -> tokens.colors.onWarningContainer
+        StatusPillTone.Error -> MaterialTheme.colorScheme.onErrorContainer
+    }
     val styleState = remember { MutableStyleState(null) }
     Row(
-        modifier = modifier.styleable(styleState, NotificappStyles.statusPillStyle then style),
+        modifier = modifier.styleable(styleState, NotificappStyles.statusPillStyle then toneStyle then style),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = contentColor,
             modifier = Modifier.size(14.dp),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = contentColor,
         )
     }
 }
@@ -58,7 +84,12 @@ fun StatusPill(
 @Composable
 private fun StatusPillPreview() {
     NotificappTheme {
-        StatusPill(icon = Icons.Default.Settings, text = "Enabled")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(8.dp)) {
+            StatusPill(icon = Icons.Default.Settings, text = "Enabled")
+            StatusPill(icon = Icons.Default.Settings, text = "Active", tone = StatusPillTone.Positive)
+            StatusPill(icon = Icons.Default.Settings, text = "Paused", tone = StatusPillTone.Warning)
+            StatusPill(icon = Icons.Default.Settings, text = "No access", tone = StatusPillTone.Error)
+        }
     }
 }
 

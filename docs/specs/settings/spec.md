@@ -2,52 +2,66 @@
 
 ## Purpose
 
-Defines the Settings screen: a sectioned surface for monitoring controls, integrations, appearance, data management, and app information.
+Defines Settings: a no-scroll hub (a bottom-nav tab) plus the Data & storage, About and Open-source licenses sub-screens.
 
 ## Requirements
 
-### Requirement: Sectioned layout
+### Requirement: Settings hub layout
 
-Settings SHALL group its content into the sections Monitoring, Integrations, Appearance, Data, and About, in that order, each with an accessibility heading. All user-visible text SHALL come from string resources (en + es).
+The Settings hub SHALL fit a Pixel 7 at the default font scale without scrolling (it stays scrollable for larger fonts) and SHALL show, top to bottom: a monitoring status card; a "General" grouped card (Monitored apps, Theme, Language); a "More" grouped card (Data & storage, Webhooks, About). Group headers SHALL be announced as headings. All user-visible text SHALL come from string resources (en + es). While loading the hub SHALL show a layout-matched skeleton; on failure it SHALL show the shared error card with a Retry action.
 
 ### Requirement: Pause monitoring
 
-The Monitoring section SHALL include a "Pause monitoring" switch bound to the persisted global `monitoringPaused` preference, the same state controlled by the Quick Settings tile and the Home banner. While paused, new notifications SHALL NOT be captured, processed, or acted on.
+The status card SHALL be a single toggle row (the whole row toggles, `Role.Switch`) whose switch means "monitoring on" (checked when active, unchecked when paused; green track when on, amber when paused) and is bound, inverted, to the persisted global `monitoringPaused` preference, the same state controlled by the Quick Settings tile and the Home banner. While paused, new notifications SHALL NOT be captured, processed, or acted on.
 
 #### Scenario: Pausing from Settings stops capture
 - GIVEN monitoring is active
-- WHEN the user turns the switch on
+- WHEN the user turns the switch off
 - THEN `monitoringPaused` is persisted as true and freshly posted notifications are not saved or processed
 
 #### Scenario: State stays in sync across surfaces
 - GIVEN monitoring is paused from the Quick Settings tile
 - WHEN Settings or Home is shown
-- THEN the switch is on and Home shows the paused banner
+- THEN the switch is off and Home shows the paused banner
 
-### Requirement: Monitoring status rows
+### Requirement: Monitoring status
 
-The Monitoring section SHALL show notification-access status (with an enable action when revoked), a battery-optimization row (opening the system exemption settings, status refreshed on resume), and the monitored-apps summary linking to app selection.
+The status card row SHALL show a toned status icon and title (Active green / Paused amber / No access red) with the monitored-apps count as subtitle; the switch stays usable in the No access state. Attention rows SHALL appear below it only when actionable: notification access revoked (opens the system notification-access settings) and battery optimization restricted (opens the system exemption settings). Both are re-evaluated on resume; when nothing needs fixing no attention row is shown.
 
-### Requirement: Appearance
+#### Scenario: Battery row only when restricted
+- GIVEN the system exempts the app from battery optimization
+- WHEN the hub is shown
+- THEN no battery attention row is displayed
 
-Settings SHALL offer Theme (System / Light / Dark) and Language (System / English / Spanish); both SHALL be persisted and applied live.
+#### Scenario: Revoked access
+- GIVEN notification access was revoked
+- WHEN the hub is shown
+- THEN the pill reads "No notification access" and an attention row opens the system settings
 
-### Requirement: Data management
+### Requirement: General preferences
 
-Settings SHALL offer notification retention (30 days / 90 days / Forever), enforced on app start and immediately when the setting changes (retention removes only the raw notifications; rule executions and extracted values stay until the user deletes them, see `data-deletion`); a "Backup & restore" row opening the encrypted backup screen (see `backup`); a storage usage summary; and "Clear all data" (see `data-deletion`).
+"Monitored apps" SHALL show the current count ("N apps" or "None") and open app selection. Theme (System / Light / Dark) and Language (System / English / Spanish) SHALL show their current value and open a bottom sheet listing the options with the current one marked selected; picking one persists it and applies it live, then closes the sheet.
 
-### Requirement: About
+### Requirement: Data & storage sub-screen
 
-Settings SHALL show the app version, a Privacy Policy link, and an open-source licenses link.
+"Data & storage" (subtitle: database size and retention, e.g. "2.4 MB · Forever") SHALL open a sub-screen (top app bar with back, no bottom navigation) with: a storage overview as stat tiles (database size, notifications, rules, rule executions, extracted values); notification retention (30 days / 90 days / Forever via a bottom sheet), enforced on app start and immediately when changed (retention removes only the raw notifications; rule executions and extracted values stay until the user deletes them, see `data-deletion`); a "Backup & restore" row opening the encrypted backup screen (see `backup`); and a destructive "Clear all data" row behind a confirmation dialog (see `data-deletion`). Clear success and failure are reported in a snackbar on this screen.
+
+### Requirement: About sub-screen
+
+"About" (subtitle: app version; with an indicator dot while a crash report exists) SHALL open a sub-screen with a brand hero (logo, app name, version, description, tagline), a Privacy Policy link (external URL) and an Open-source licenses row.
+
+### Requirement: In-app open-source licenses
+
+The Open-source licenses row SHALL open an in-app screen (back navigation) listing the app's dependencies and their licenses, generated at build time by the AboutLibraries Gradle plugin. The generated data SHALL be reproducible (no timestamps, no network access during the build) and the screen SHALL work offline.
 
 ### Requirement: Local crash report
 
-On an uncaught exception the app SHALL overwrite a single app-private file with a crash report (UTC timestamp, app versionName/versionCode, Android SDK, device manufacturer/model, thread name, stack trace) and then let the process die normally; it SHALL NOT include logs, rules, database data or notification content beyond what appears in the exception itself, and writing failures SHALL never throw from the handler. The About section SHALL show a "Last crash report" row only while a report exists, with a caption stating the report stays on the device and is shared only by choice, a "Share" action (system share sheet, `text/plain`, no hardcoded recipient) and a "Delete" action. Nothing is sent automatically; no permission or network code is involved.
+On an uncaught exception the app SHALL overwrite a single app-private file with a crash report (UTC timestamp, app versionName/versionCode, Android SDK, device manufacturer/model, thread name, stack trace) and then let the process die normally; it SHALL NOT include logs, rules, database data or notification content beyond what appears in the exception itself, and writing failures SHALL never throw from the handler. The About sub-screen SHALL show a "Last crash report" card only while a report exists, with a caption stating the report stays on the device and is shared only by choice, a "Share" action (system share sheet, `text/plain`, no hardcoded recipient) and a "Delete" action. Nothing is sent automatically; no permission or network code is involved.
 
-#### Scenario: No crash, no row
+#### Scenario: No crash, no card
 - GIVEN no crash report exists
-- WHEN Settings is shown
-- THEN the "Last crash report" row is not displayed
+- WHEN the About sub-screen is shown
+- THEN the "Last crash report" card is not displayed and the hub's About row has no indicator dot
 
 #### Scenario: Sharing a report
 - GIVEN a crash report exists
@@ -57,7 +71,7 @@ On an uncaught exception the app SHALL overwrite a single app-private file with 
 #### Scenario: Deleting a report
 - GIVEN a crash report exists
 - WHEN the user taps Delete
-- THEN the file is removed and the row disappears
+- THEN the file is removed and the card disappears
 
 #### Scenario: Writing fails
 - GIVEN the report file cannot be written

@@ -46,15 +46,35 @@ internal class NotificappRobot(
     /** Makes sure "Notificapp QA Fixture" is a monitored app, choosing it in the real app picker. Idempotent. */
     fun ensureFixtureMonitored() {
         openTab(R.string.settings_title)
-        val manageApps = ui.waitForAny(
-            "the monitored-apps row in Settings",
-            ui.text(R.string.settings_apps_manage_hint),
-            ui.text(R.string.settings_apps_select_hint),
-        )
-        val hint = if (manageApps == 0) R.string.settings_apps_manage_hint else R.string.settings_apps_select_hint
-        ui.click(ui.text(hint), "monitored-apps row")
+        ui.require(ui.text(R.string.settings_monitored_apps_title), "the monitored-apps row in Settings")
+        ui.click(ui.text(R.string.settings_monitored_apps_title), "monitored-apps row")
         selectFixtureInPicker()
-        ui.require(ui.text(R.string.settings_apps_manage_hint), "Settings showing the monitored apps after saving")
+        // Back on the hub, the row's value no longer reads "None" once an app is monitored.
+        ui.waitGone(ui.text(R.string.settings_apps_value_none), "Settings showing the monitored apps after saving")
+    }
+
+    /** Presses back and waits for [expected] (the screen being returned to), so the next step never races the transition. */
+    fun back(expected: BySelector, description: String) {
+        device.pressBack()
+        ui.require(expected, description)
+    }
+
+    /** Opens the Theme sheet from the hub's General card and waits for its options. */
+    fun openThemeSheet() {
+        ui.click(ui.text(R.string.settings_theme_title), "Theme row")
+        ui.require(ui.text(R.string.settings_theme_dark), "the theme sheet's Dark option")
+    }
+
+    /**
+     * Picks [option] in the open theme sheet and waits for it to close. "Light" is read nowhere on the hub except as
+     * the theme row's value, so the sheet is closed once Light is on screen only when it is the chosen option.
+     */
+    fun pickTheme(@StringRes option: Int) {
+        ui.click(ui.text(option), "theme option '${ui.str(option)}'")
+        val expectedLightNodes = if (option == R.string.settings_theme_light) 1 else 0
+        ui.poll("the theme sheet to close") {
+            ui.retryOnStale { device.findObjects(ui.text(R.string.settings_theme_light)).size == expectedLightNodes }
+        }
     }
 
     private fun selectFixtureInPicker() {
@@ -76,10 +96,17 @@ internal class NotificappRobot(
     }
 
     /** The selectable picker row containing the fixture's label (re-resolved: the list recomposes while filtering). */
-    private fun fixtureRow(): UiObject2 = ui.retryOnStale {
-        val centre = ui.require(By.text(QaFixture.FIXTURE_LABEL), "fixture in the app picker").visibleCenter
-        device.findObjects(By.checkable(true)).firstOrNull { it.visibleBounds.contains(centre.x, centre.y) }
-            ?: throw AssertionError("No selectable row around '${QaFixture.FIXTURE_LABEL}'")
+    private fun fixtureRow(): UiObject2 {
+        var row: UiObject2? = null
+        // The picker recomposes while filtering, so the selectable row can be briefly missing from the tree.
+        ui.poll("a selectable row around '${QaFixture.FIXTURE_LABEL}'") {
+            row = ui.retryOnStale {
+                val centre = ui.require(By.text(QaFixture.FIXTURE_LABEL), "fixture in the app picker").visibleCenter
+                device.findObjects(By.checkable(true)).firstOrNull { it.visibleBounds.contains(centre.x, centre.y) }
+            }
+            row != null
+        }
+        return row!!
     }
 
     private fun fixtureRowChecked(): Boolean = ui.retryOnStale { fixtureRow().isChecked }
@@ -198,8 +225,12 @@ internal class NotificappRobot(
         var deleted = 0
         openTab(R.string.rules_title)
         var anyRulesLeft = awaitRulesList("rules list")
+        if (anyRulesLeft) clearRuleCategoryFilters()
         while (anyRulesLeft) {
-            val rule = ui.scrollToOrNull(By.textStartsWith(RULE_NAME_PREFIX)) ?: break
+            // The search field shows before the rule cards are composed, so give a leftover rule a moment to appear.
+            val rule = ui.find(By.textStartsWith(RULE_NAME_PREFIX), RULES_SETTLE_MS)
+                ?: ui.scrollToOrNull(By.textStartsWith(RULE_NAME_PREFIX))
+                ?: break
             val name = rule.text
             rule.click()
             ui.require(By.desc(ui.str(R.string.rule_details_more_options)), "rule details screen")
@@ -246,6 +277,30 @@ internal class NotificappRobot(
         return deleted
     }
 
+    /**
+     * A persisted category quick filter (e.g. only "Finance") hides the uncategorized `QA E2E` rules from the sweep.
+     * Quick-filter chips report `checked` when selected; deselecting every checked chip that is not a status chip
+     * (All / Active / Dry run / Off) shows all categories again. Rule-row switches carry no label, so they never match.
+     */
+    private fun clearRuleCategoryFilters() {
+        val statusLabels = listOf(
+            R.string.status_all,
+            R.string.rules_quick_status_active,
+            R.string.status_dry_run,
+            R.string.rules_quick_status_off,
+        ).map(ui::str).toSet()
+        val checkedChip = By.checkable(true).checked(true).hasChild(By.clazz("android.widget.TextView"))
+        repeat(MAX_FILTER_CHIPS) {
+            val category = ui.retryOnStale {
+                device.findObjects(checkedChip).firstOrNull { chip ->
+                    chip.findObject(By.clazz("android.widget.TextView"))?.text?.let { it !in statusLabels } == true
+                }
+            } ?: return
+            ui.retryOnStale { category.click() }
+            device.waitForIdle()
+        }
+    }
+
     /** Inbox opened from Insights starts with a "since" filter; drop every active filter chip so older entries show. */
     private fun clearInboxFilters() {
         val removeChip = By.descStartsWith(ui.str(R.string.rules_filter_chip_remove_cd, ""))
@@ -261,8 +316,22 @@ internal class NotificappRobot(
         device.wait(Until.hasObject(By.text(MARKER_PATTERN)), FILTER_CHIP_TIMEOUT_MS)
     }
 
+    /**
+     * Opens the detail screen's overflow menu. After a long sweep the accessibility tree sometimes lags behind what is
+     * drawn and omits the toolbar's "More options" button for a while, so when it is not exposed the button is tapped
+     * where the toolbar draws it (top-right corner).
+     */
+    private fun openDetailOverflowMenu() {
+        val button = ui.find(By.desc(ui.str(R.string.notification_detail_more_options_cd)), MENU_TIMEOUT_MS)
+        if (button != null) {
+            ui.retryOnStale { button.click() }
+        } else {
+            device.click((device.displayWidth * OVERFLOW_X_FRACTION).toInt(), (device.displayHeight * OVERFLOW_Y_FRACTION).toInt())
+        }
+    }
+
     private fun deleteOpenNotification() {
-        ui.click(By.desc(ui.str(R.string.notification_detail_more_options_cd)), "notification detail menu")
+        openDetailOverflowMenu()
         ui.click(ui.text(R.string.notification_detail_menu_delete), "Delete in the notification menu")
         ui.require(ui.text(R.string.notification_detail_delete_title), "the delete confirmation")
         ui.click(ui.text(R.string.notification_detail_delete_confirm), "Delete in the confirmation dialog")
@@ -292,6 +361,10 @@ internal class NotificappRobot(
         private val MARKER_PATTERN: Pattern = Pattern.compile(".*\\bQA-[0-9A-F]{6}\\b.*")
         private const val MAX_NOTIFICATION_DELETIONS = 500
         private const val MAX_FILTER_CHIPS = 5
+        private const val MENU_TIMEOUT_MS = 3_000L
+        private const val RULES_SETTLE_MS = 3_000L
+        private const val OVERFLOW_X_FRACTION = 0.93
+        private const val OVERFLOW_Y_FRACTION = 0.092
         private const val FILTER_CHIP_TIMEOUT_MS = 3_000L
         private const val FIXTURE_SEARCH = "Notificapp QA"
     }

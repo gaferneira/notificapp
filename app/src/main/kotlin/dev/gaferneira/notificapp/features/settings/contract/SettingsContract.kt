@@ -34,7 +34,7 @@ object SettingsContract {
         val appLanguage: AppLanguage = AppLanguage.SYSTEM,
         /** One-shot storage usage snapshot; null until loaded */
         val storageStats: StorageStats? = null,
-        /** Whether a local crash report exists (shows the "Last crash report" row) */
+        /** Whether a local crash report exists (About card and the hub's indicator dot) */
         val hasCrashReport: Boolean = false,
         /** Whether the screen is loading */
         val isLoading: Boolean = true,
@@ -62,6 +62,15 @@ object SettingsContract {
 
         /** User clicked to manage webhooks */
         data object OnWebhooksClicked : UiEvent()
+
+        /** User opened the Data & storage sub-screen */
+        data object OnDataStorageClicked : UiEvent()
+
+        /** User opened the About sub-screen */
+        data object OnAboutClicked : UiEvent()
+
+        /** User opened the open-source licenses screen */
+        data object OnLicensesClicked : UiEvent()
 
         /** User toggled the global pause-monitoring switch */
         data class OnMonitoringPausedChanged(val paused: Boolean) : UiEvent()
@@ -109,6 +118,15 @@ object SettingsContract {
 
         /** Navigate to the webhook list screen */
         data object NavigateToWebhookList : UiEffect()
+
+        /** Navigate to the Data & storage sub-screen */
+        data object NavigateToDataStorage : UiEffect()
+
+        /** Navigate to the About sub-screen */
+        data object NavigateToAbout : UiEffect()
+
+        /** Navigate to the open-source licenses screen */
+        data object NavigateToLicenses : UiEffect()
 
         /** Open the system battery optimization settings (UI launches the platform intent) */
         data object OpenBatteryOptimizationSettings : UiEffect()

@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.room)
     alias(libs.plugins.spotless)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.aboutlibraries)
     id("architecture-check")
 }
 
@@ -51,6 +52,20 @@ val hasReleaseSigningCredentials =
         uploadStorePassword != null &&
         uploadKeyAlias != null &&
         uploadKeyPassword != null
+
+// Open-source licenses: the generated JSON must be byte-identical across builds (F-Droid reproducible
+// builds), so it carries no timestamp and the plugin never touches the network.
+aboutLibraries {
+    offlineMode = true
+    collect {
+        fetchRemoteLicense = false
+        fetchRemoteFunding = false
+    }
+    export {
+        excludeFields.addAll("generated")
+        prettyPrint = true
+    }
+}
 
 android {
     namespace = "dev.gaferneira.notificapp"
@@ -170,6 +185,9 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+
+    // Open-source licenses screen
+    implementation(libs.aboutlibraries.core)
 
     // Accompanist
     implementation(libs.accompanist.permissions)

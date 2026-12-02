@@ -52,18 +52,16 @@ class SettingsViewModel @Inject constructor(
 
     override fun onEvent(event: UiEvent) {
         when (event) {
-            is UiEvent.OnSelectAppsClicked -> {
-                sendEffect(UiEffect.NavigateToAppSelection)
-            }
-            is UiEvent.OnBackupClicked -> {
-                sendEffect(UiEffect.NavigateToBackup)
-            }
-            is UiEvent.OnWebhooksClicked -> {
-                sendEffect(UiEffect.NavigateToWebhookList)
-            }
+            is UiEvent.OnSelectAppsClicked,
+            is UiEvent.OnBackupClicked,
+            is UiEvent.OnWebhooksClicked,
+            is UiEvent.OnDataStorageClicked,
+            is UiEvent.OnAboutClicked,
+            is UiEvent.OnLicensesClicked,
+            is UiEvent.OnOpenBatterySettingsClicked,
+            -> sendEffect(event.toEffect())
             is UiEvent.OnMonitoringPausedChanged -> setMonitoringPaused(event.paused)
             is UiEvent.OnThemeChanged -> setTheme(event.theme)
-            is UiEvent.OnOpenBatterySettingsClicked -> sendEffect(UiEffect.OpenBatteryOptimizationSettings)
             is UiEvent.OnClearAllData -> clearAllData()
             is UiEvent.RetentionPeriodChanged -> setRetentionPeriod(event.period)
             is UiEvent.AppLanguageChanged -> setAppLanguage(event.language)
@@ -77,6 +75,18 @@ class SettingsViewModel @Inject constructor(
                 refreshCrashReport()
             }
         }
+    }
+
+    /** Maps the events that only navigate (or open a system screen) to their one-off effect. */
+    private fun UiEvent.toEffect(): UiEffect = when (this) {
+        is UiEvent.OnSelectAppsClicked -> UiEffect.NavigateToAppSelection
+        is UiEvent.OnBackupClicked -> UiEffect.NavigateToBackup
+        is UiEvent.OnWebhooksClicked -> UiEffect.NavigateToWebhookList
+        is UiEvent.OnDataStorageClicked -> UiEffect.NavigateToDataStorage
+        is UiEvent.OnAboutClicked -> UiEffect.NavigateToAbout
+        is UiEvent.OnLicensesClicked -> UiEffect.NavigateToLicenses
+        is UiEvent.OnOpenBatterySettingsClicked -> UiEffect.OpenBatteryOptimizationSettings
+        else -> error("Not a navigation event: $this")
     }
 
     /**

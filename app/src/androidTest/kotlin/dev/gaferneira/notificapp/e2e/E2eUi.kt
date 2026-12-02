@@ -124,19 +124,20 @@ internal class E2eUi(val device: UiDevice, val targetContext: Context) {
     fun scrollToOrNull(selector: BySelector, maxSwipes: Int = MAX_LIST_SWIPES): UiObject2? {
         var previous = visibleTexts()
         var swipes = 0
-        var match = device.findObjects(selector).firstOrNull()
+        var match = retryOnStale { device.findObjects(selector).firstOrNull() }
         while (match == null && swipes < maxSwipes) {
             swipeUp()
             swipes++
             val current = visibleTexts()
             if (current == previous) break
             previous = current
-            match = device.findObjects(selector).firstOrNull()
+            match = retryOnStale { device.findObjects(selector).firstOrNull() }
         }
         return match
     }
 
-    private fun visibleTexts(): List<String> = device.findObjects(By.text(Pattern.compile(".+"))).map { it.text }
+    /** Texts on screen; a node recycled mid-read is skipped (only used to detect that a swipe changed nothing). */
+    private fun visibleTexts(): List<String> = device.findObjects(By.text(Pattern.compile(".+"))).mapNotNull { runCatching { it.text }.getOrNull() }
 
     /** The bottom-most match, used for labels that appear both in a title and in the bottom navigation. */
     fun bottomMost(selector: BySelector, description: String): UiObject2 {

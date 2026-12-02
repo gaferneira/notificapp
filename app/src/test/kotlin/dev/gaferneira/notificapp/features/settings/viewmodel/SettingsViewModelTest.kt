@@ -178,6 +178,62 @@ class SettingsViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+        @Test
+        fun `webhooks clicked emits NavigateToWebhookList`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns MutableSharedFlow()
+            val viewModel = createViewModel()
+
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnWebhooksClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.NavigateToWebhookList
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `data and storage clicked emits NavigateToDataStorage`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns MutableSharedFlow()
+            val viewModel = createViewModel()
+
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnDataStorageClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.NavigateToDataStorage
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `about clicked emits NavigateToAbout`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns MutableSharedFlow()
+            val viewModel = createViewModel()
+
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnAboutClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.NavigateToAbout
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+        @Test
+        fun `licenses clicked emits NavigateToLicenses`() = runTest(testDispatcher) {
+            every { selectedAppRepository.observeEnabledApps() } returns MutableSharedFlow()
+            val viewModel = createViewModel()
+
+            viewModel.effect.test {
+                viewModel.onEvent(UiEvent.OnLicensesClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                awaitItem() shouldBe UiEffect.NavigateToLicenses
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
     }
 
     @Nested

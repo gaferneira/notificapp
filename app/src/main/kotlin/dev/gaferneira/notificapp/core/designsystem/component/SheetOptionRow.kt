@@ -5,12 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,14 +29,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
-/** A tappable option in an action sheet: icon badge, title, supporting text and a chevron. */
+/**
+ * A tappable option in a sheet: icon badge, title and optional supporting text.
+ *
+ * By default it is an action row (button, trailing chevron). Pass [selected] to make it one option
+ * of a single-choice picker instead: it is announced as a radio button, shows a primary-tinted check
+ * when selected and no chevron (the check's space is kept so titles stay aligned).
+ */
 @Composable
 fun SheetOptionRow(
     icon: ImageVector,
     title: String,
-    supportingText: String,
+    supportingText: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean? = null,
 ) {
     val tokens = NotificappTheme.tokens
     Row(
@@ -40,7 +51,13 @@ fun SheetOptionRow(
             .fillMaxWidth()
             .heightIn(min = tokens.sizes.minTouchTarget)
             .clip(RoundedCornerShape(tokens.radius.tile))
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(
+                if (selected == null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                },
+            )
             .padding(horizontal = tokens.spacing.md, vertical = tokens.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
@@ -54,19 +71,29 @@ fun SheetOptionRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = supportingText,
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textSecondary,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (supportingText != null) {
+                Text(
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = tokens.colors.textMuted,
-        )
+        when (selected) {
+            null -> Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = tokens.colors.textMuted,
+            )
+            true -> Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            false -> Spacer(modifier = Modifier.size(tokens.sizes.icon))
+        }
     }
 }
 
