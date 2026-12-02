@@ -88,6 +88,14 @@ object Routes {
     fun ruleDetails(ruleId: String): Screen = Screen.RuleDetails(ruleId)
 
     /**
+     * Rule trace screen - why a rule did or did not run on a stored notification.
+     *
+     * @param ruleId The rule to replay
+     * @param notificationId The stored notification to replay it against
+     */
+    fun ruleTrace(ruleId: String, notificationId: String): Screen = Screen.RuleTrace(ruleId, notificationId)
+
+    /**
      * Rule editor screen - create or edit extraction rules.
      *
      * @param ruleId The ID of the rule to edit (null for new rule)

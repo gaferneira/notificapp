@@ -11,12 +11,15 @@ import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleExecution
+import dev.gaferneira.notificapp.domain.model.appliesToPackage
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.LoadStatus
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.Message
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.PreviewFailure
+import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.RuleChoice
+import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.RulePicker
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.RuleRef
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiEffect
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiEvent
@@ -52,6 +55,7 @@ class NotificationDetailViewModel @Inject constructor(
     private var observeJob: Job? = null
     private var previewJob: Job? = null
     private var applyJob: Job? = null
+    private var pickerJob: Job? = null
 
     /** Set once the user's own delete is in flight, so the resulting "gone" emission is not shown as Deleted. */
     private var isDeletingByUser = false
@@ -79,7 +83,51 @@ class NotificationDetailViewModel @Inject constructor(
             is UiEvent.OnDeleteNotificationClicked -> deleteNotification()
             is UiEvent.OnOpenRuleClicked -> viewModelScope.launch { navigationHandler.navigate(Routes.ruleDetails(event.ruleId)) }
             is UiEvent.OnOpenSourceAppClicked -> uiState.value.sourcePackageName?.let { sendEffect(UiEffect.OpenApp(it)) }
+            is UiEvent.OnCheckRuleClicked,
+            is UiEvent.OnRuleChosen,
+            is UiEvent.OnRulePickerDismissed,
+            is UiEvent.OnOpenRuleTraceClicked,
+            -> onRuleCheckEvent(event)
         }
+    }
+
+    private fun onRuleCheckEvent(event: UiEvent) {
+        when (event) {
+            is UiEvent.OnCheckRuleClicked -> openRulePicker()
+            is UiEvent.OnRuleChosen -> openRuleTrace(event.ruleId, closePicker = true)
+            is UiEvent.OnRulePickerDismissed -> {
+                pickerJob?.cancel()
+                setState { copy(rulePicker = null) }
+            }
+            is UiEvent.OnOpenRuleTraceClicked -> openRuleTrace(event.ruleId, closePicker = false)
+            else -> Unit
+        }
+    }
+
+    /** Lists every rule, those whose app scope includes this notification's app first, then the others. */
+    private fun openRulePicker() {
+        val notification = uiState.value.notification ?: return
+        pickerJob?.cancel()
+        setState { copy(rulePicker = RulePicker()) }
+        pickerJob = viewModelScope.launch(ioDispatcher) {
+            ruleRepository.getAllRules()
+                .onSuccess { rules ->
+                    val choices = rules
+                        .map { RuleChoice(it.id, it.name, it.isActive, it.isDryRun, it.appliesToPackage(notification.packageName)) }
+                        .sortedWith(compareByDescending<RuleChoice> { it.appliesToApp }.thenBy { it.name.lowercase() })
+                    setState { copy(rulePicker = RulePicker(isLoading = false, rules = choices)) }
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to load rules for the rule picker")
+                    setState { copy(rulePicker = RulePicker(isLoading = false, failed = true)) }
+                }
+        }
+    }
+
+    private fun openRuleTrace(ruleId: String, closePicker: Boolean) {
+        val id = notificationId ?: return
+        if (closePicker) setState { copy(rulePicker = null) }
+        viewModelScope.launch { navigationHandler.navigate(Routes.ruleTrace(ruleId = ruleId, notificationId = id)) }
     }
 
     private fun retry() {

@@ -32,12 +32,13 @@ import dev.gaferneira.notificapp.core.designsystem.component.StatusToggleRow
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.utils.getCategoryIcon
 import dev.gaferneira.notificapp.domain.model.Rule
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthIssue
 
 private const val COLLAPSED_DESCRIPTION_LINES = 2
 
 /**
  * Top card of the details screen: name (+ dry-run badge), category, a two-line description that
- * expands on tap when it overflows, the status toggle row and, in dry run, the "Go live" row.
+ * expands on tap when it overflows, the status toggle row, the "Go live" row in dry run and the health attention rows.
  */
 @Composable
 internal fun RuleHero(
@@ -45,6 +46,8 @@ internal fun RuleHero(
     testModeMatches: Int,
     onToggleActive: () -> Unit,
     onGoLive: () -> Unit,
+    healthIssues: List<RuleHealthIssue>,
+    onHealthIssueClick: (RuleHealthIssue) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = NotificappTheme.tokens
@@ -94,6 +97,11 @@ internal fun RuleHero(
                     .testTag(RuleDetailsTestTags.GO_LIVE_ROW),
             )
         }
+        RuleHealthRows(
+            issues = healthIssues,
+            onIssueClick = onHealthIssueClick,
+            modifier = Modifier.padding(top = tokens.spacing.sm),
+        )
     }
 }
 

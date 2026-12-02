@@ -15,17 +15,28 @@ import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.model.Rule
+import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
+import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
+import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
+import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.NotificationPicker
+import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.PickableNotification
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEffect
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEvent
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiState
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthAction
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthChecker
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthInput
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthIssue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 /**
@@ -36,10 +47,14 @@ import javax.inject.Inject
  * [RuleExecutionRepository.observeRuleStats]. When the rule disappears (deleted here or from the editor
  * stacked above this screen) the screen pops itself.
  */
+@Suppress("LongParameterList") // Hilt constructor: lists its collaborators
 @HiltViewModel
 class RuleDetailsViewModel @Inject constructor(
     private val ruleRepository: RuleRepository,
     private val ruleExecutionRepository: RuleExecutionRepository,
+    private val notificationRepository: NotificationRepository,
+    private val selectedAppRepository: SelectedAppRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val ruleExporter: RuleExporter,
     private val ruleFileStore: RuleFileStore,
     private val navigationHandler: NavigationHandler,
@@ -49,6 +64,13 @@ class RuleDetailsViewModel @Inject constructor(
     private var ruleId: String? = null
     private var observeJob: Job? = null
     private var statsJob: Job? = null
+    private var pickerJob: Job? = null
+    private var healthJob: Job? = null
+    private var healthInputsJob: Job? = null
+
+    /** Health-check inputs that live outside the rule; null until loaded (the dependent check is skipped). */
+    private var monitoredPackages: Set<String>? = null
+    private var monitoringPaused = false
     private var hasExited = false
 
     /** Content waiting for the file picker to return a destination (Save to file flow). */
@@ -63,6 +85,7 @@ class RuleDetailsViewModel @Inject constructor(
         hasExited = false
         observeRule(id)
         observeStats(id)
+        observeHealthInputs()
     }
 
     override fun onEvent(event: UiEvent) {
@@ -80,13 +103,28 @@ class RuleDetailsViewModel @Inject constructor(
             UiEvent.OnDeleteClicked -> setState { copy(showDeleteConfirmation = true) }
             UiEvent.OnDeleteConfirmed -> onDeleteConfirmed()
             UiEvent.OnDeleteDismissed -> setState { copy(showDeleteConfirmation = false) }
-            UiEvent.OnGoLiveClicked -> setState { copy(showGoLiveConfirmation = true) }
-            UiEvent.OnGoLiveConfirmed -> onGoLiveConfirmed()
-            UiEvent.OnGoLiveDismissed -> setState { copy(showGoLiveConfirmation = false) }
+            UiEvent.OnGoLiveClicked,
+            UiEvent.OnGoLiveConfirmed,
+            UiEvent.OnGoLiveDismissed,
+            -> onGoLiveEvent(event)
+            UiEvent.OnTestAgainstNotificationClicked,
+            is UiEvent.OnNotificationChosen,
+            UiEvent.OnNotificationPickerDismissed,
+            -> onRuleCheckEvent(event)
+            is UiEvent.OnHealthIssueClicked -> onHealthIssueClicked(event.issue)
             UiEvent.OnRetryClicked -> ruleId?.let {
                 observeRule(it)
                 observeStats(it)
             }
+        }
+    }
+
+    private fun onGoLiveEvent(event: UiEvent) {
+        when (event) {
+            UiEvent.OnGoLiveClicked -> setState { copy(showGoLiveConfirmation = true) }
+            UiEvent.OnGoLiveConfirmed -> onGoLiveConfirmed()
+            UiEvent.OnGoLiveDismissed -> setState { copy(showGoLiveConfirmation = false) }
+            else -> Unit
         }
     }
 
@@ -116,6 +154,7 @@ class RuleDetailsViewModel @Inject constructor(
                         exit()
                     } else {
                         setState { copy(rule = rule, isLoading = false, error = null) }
+                        refreshHealth()
                     }
                 }
         }
@@ -133,7 +172,75 @@ class RuleDetailsViewModel @Inject constructor(
                     Timber.e(e, "Failed to observe stats for rule: $id")
                     setState { copy(stats = null) }
                 }
-                .collect { stats -> setState { copy(stats = stats) } }
+                .collect { stats ->
+                    setState { copy(stats = stats) }
+                    refreshHealth()
+                }
+        }
+    }
+
+    /** Monitored apps and the global pause flag feed the health checks; failures just skip those checks. */
+    private fun observeHealthInputs() {
+        healthInputsJob?.cancel()
+        healthInputsJob = viewModelScope.launch {
+            launch {
+                selectedAppRepository.observeEnabledApps()
+                    .catch { e -> Timber.e(e, "Failed to observe monitored apps") }
+                    .collect { apps ->
+                        monitoredPackages = apps.map { it.packageName }.toSet()
+                        refreshHealth()
+                    }
+            }
+            launch {
+                userPreferencesRepository.observeMonitoringPaused()
+                    .catch { e -> Timber.e(e, "Failed to observe monitoring paused") }
+                    .collect { paused ->
+                        monitoringPaused = paused
+                        refreshHealth()
+                    }
+            }
+        }
+    }
+
+    /** Recomputes [UiState.healthIssues]; the idle check only queries stored notifications when it could apply. */
+    private fun refreshHealth() {
+        val rule = uiState.value.rule ?: return
+        val matches30d = uiState.value.stats?.matchesLast30Days
+        healthJob?.cancel()
+        healthJob = viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val hasRecent = RuleHealthChecker.isIdleCandidate(rule, matches30d, now) && hasRecentScopeNotification(rule, now)
+            val issues = withContext(ioDispatcher) {
+                RuleHealthChecker.check(
+                    RuleHealthInput(
+                        rule = rule,
+                        monitoredPackages = monitoredPackages,
+                        monitoringPaused = monitoringPaused,
+                        matchesLast30Days = matches30d,
+                        hasRecentScopeNotifications = hasRecent,
+                        now = now,
+                    ),
+                )
+            }
+            setState { copy(healthIssues = issues) }
+        }
+    }
+
+    private suspend fun hasRecentScopeNotification(rule: Rule, now: Long): Boolean {
+        val since = now - TimeUnit.DAYS.toMillis(RuleHealthChecker.IDLE_WINDOW_DAYS)
+        return notificationRepository.getNotificationsForBacktest(
+            targetPackages = rule.targetApps?.map { it.packageName }?.takeIf { it.isNotEmpty() },
+            isIncludeMode = rule.isIncludeMode,
+            limit = 1,
+        ).getOrNull().orEmpty().any { it.timestamp >= since }
+    }
+
+    private fun onHealthIssueClicked(issue: RuleHealthIssue) {
+        when (issue.action) {
+            RuleHealthAction.OPEN_APP_SELECTION -> viewModelScope.launch { navigationHandler.navigate(Routes.appSelection(isInitialSetup = false)) }
+            RuleHealthAction.OPEN_SETTINGS -> viewModelScope.launch { navigationHandler.navigate(Routes.settings()) }
+            RuleHealthAction.EDIT_RULE -> onEditClicked()
+            RuleHealthAction.TEST_AGAINST_NOTIFICATION -> openNotificationPicker()
         }
     }
 
@@ -142,6 +249,48 @@ class RuleDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             navigationHandler.navigate(Routes.ruleEditor(ruleId = id))
         }
+    }
+
+    private fun onRuleCheckEvent(event: UiEvent) {
+        when (event) {
+            UiEvent.OnTestAgainstNotificationClicked -> openNotificationPicker()
+            is UiEvent.OnNotificationChosen -> openRuleTrace(event.notificationId)
+            UiEvent.OnNotificationPickerDismissed -> {
+                pickerJob?.cancel()
+                setState { copy(notificationPicker = null) }
+            }
+            else -> Unit
+        }
+    }
+
+    /** Recent stored notifications from the apps the rule's scope includes, newest first. */
+    private fun openNotificationPicker() {
+        val rule = uiState.value.rule ?: return
+        pickerJob?.cancel()
+        setState { copy(notificationPicker = NotificationPicker()) }
+        pickerJob = viewModelScope.launch {
+            notificationRepository.getNotificationsForBacktest(
+                targetPackages = rule.targetApps?.map { it.packageName }?.takeIf { it.isNotEmpty() },
+                isIncludeMode = rule.isIncludeMode,
+                limit = PICKER_NOTIFICATION_LIMIT,
+            )
+                .onSuccess { notifications ->
+                    val items = notifications
+                        .sortedByDescending { it.timestamp }
+                        .map { PickableNotification(it.id, it.packageName, it.appName, it.title, it.timestamp) }
+                    setState { copy(notificationPicker = NotificationPicker(isLoading = false, notifications = items)) }
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to load notifications for the rule check picker")
+                    setState { copy(notificationPicker = NotificationPicker(isLoading = false, failed = true)) }
+                }
+        }
+    }
+
+    private fun openRuleTrace(notificationId: String) {
+        val id = ruleId ?: return
+        setState { copy(notificationPicker = null) }
+        viewModelScope.launch { navigationHandler.navigate(Routes.ruleTrace(ruleId = id, notificationId = notificationId)) }
     }
 
     private fun onToggleActiveClicked() {
@@ -267,5 +416,10 @@ class RuleDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             navigationHandler.goBack()
         }
+    }
+
+    private companion object {
+        /** How many recent notifications the "Test against a notification" picker offers. */
+        const val PICKER_NOTIFICATION_LIMIT = 30
     }
 }

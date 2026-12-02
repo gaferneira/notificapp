@@ -68,8 +68,4 @@ fun Rule.saveDataFields(): ImmutableList<RuleField> = actions.firstOrNull { it.t
  * - Include mode → applies only to listed packages.
  * - Exclude mode → applies to every package NOT listed.
  */
-fun Rule.appliesToPackage(pkg: String): Boolean = when {
-    targetApps.isNullOrEmpty() -> true
-    isIncludeMode -> targetApps.any { it.packageName == pkg }
-    else -> targetApps.none { it.packageName == pkg }
-}
+fun Rule.appliesToPackage(pkg: String): Boolean = appScope().includes(pkg)

@@ -84,8 +84,16 @@ A "Test current rules" button SHALL run the read-only preview, showing inline pr
 - WHEN the user taps "Update extracted data" and confirms
 - THEN the confirmation said two values would be replaced and no actions run, and the stored values are updated
 
+### Requirement: Check a rule
+The overflow menu SHALL offer "Check a rule", which opens a sheet listing every rule: those whose app scope includes this notification's app first (headed "Apply to <app>"), then "Other rules", each with its status (On, Off, On, dry run). Loading, empty ("You don't have any rules yet.") and failed (with Retry) states SHALL be shown. Choosing a rule sends `OnRuleChosen`, closes the sheet and opens the rule check (see `rule-debugger`). Each matched-rule card that still has its rule SHALL offer "Why did it run?" (`OnOpenRuleTraceClicked`); a card of a deleted rule SHALL NOT.
+
+#### Scenario: Pick a rule
+- **GIVEN** the open picker
+- **WHEN** the user taps a rule
+- **THEN** `OnRuleChosen(ruleId)` is sent
+
 ### Requirement: Top bar menu and effects
-The top bar SHALL have a back button and an overflow menu with "Open app" (only when the source app has a launcher activity) and "Delete notification" (confirmation dialog; on success the screen navigates back). Open-app failure and update/delete failures SHALL be reported with a localized snackbar. Touch targets SHALL be at least 48dp and icons SHALL have content descriptions where they carry meaning.
+The top bar SHALL have a back button and an overflow menu with "Open app" (only when the source app has a launcher activity), "Check a rule" and "Delete notification" (confirmation dialog; on success the screen navigates back). Open-app failure and update/delete failures SHALL be reported with a localized snackbar. Touch targets SHALL be at least 48dp and icons SHALL have content descriptions where they carry meaning.
 
 #### Scenario: Delete
 - GIVEN the overflow menu

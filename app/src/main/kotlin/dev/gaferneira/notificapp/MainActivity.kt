@@ -77,6 +77,7 @@ import dev.gaferneira.notificapp.features.ruledetails.ui.RuleDetailsScreen
 import dev.gaferneira.notificapp.features.ruleeditor.ui.RuleEditorScreen
 import dev.gaferneira.notificapp.features.rules.ui.RulesScreen
 import dev.gaferneira.notificapp.features.ruletemplates.ui.RuleTemplatesScreen
+import dev.gaferneira.notificapp.features.ruletrace.ui.RuleTraceScreen
 import dev.gaferneira.notificapp.features.settings.ui.AboutScreen
 import dev.gaferneira.notificapp.features.settings.ui.DataStorageScreen
 import dev.gaferneira.notificapp.features.settings.ui.SettingsScreen
@@ -327,6 +328,7 @@ private fun notificappEntryProvider(navigator: Navigator, context: Context): (Na
 
     mainTabEntries(navigator)
     settingsEntries(navigator)
+    ruleEntries(navigator)
 
     // Detail screens with slide transitions
     entry<Screen.NotificationDetails> { screen ->
@@ -344,9 +346,36 @@ private fun notificappEntryProvider(navigator: Navigator, context: Context): (Na
         )
     }
 
+    entry<Screen.Backup> {
+        BackupScreen()
+    }
+
+    entry<Screen.WebhookList> {
+        WebhookListScreen(
+            onBackClick = navigator::goBack,
+        )
+    }
+
+    entry<Screen.WebhookEditor> { screen ->
+        WebhookEditorScreen(
+            webhookId = screen.webhookId,
+            onBackClick = navigator::goBack,
+        )
+    }
+}
+
+/** Entries for the rule screens: details, trace, editor and the template gallery. */
+private fun EntryProviderScope<NavKey>.ruleEntries(navigator: Navigator) {
     entry<Screen.RuleDetails> { screen ->
         RuleDetailsScreen(
             ruleId = screen.ruleId,
+        )
+    }
+
+    entry<Screen.RuleTrace> { screen ->
+        RuleTraceScreen(
+            ruleId = screen.ruleId,
+            notificationId = screen.notificationId,
         )
     }
 
@@ -362,23 +391,6 @@ private fun notificappEntryProvider(navigator: Navigator, context: Context): (Na
         RuleTemplatesScreen(
             navigateTo = navigator::navigate,
             navigateBack = navigator::goBack,
-        )
-    }
-
-    entry<Screen.Backup> {
-        BackupScreen()
-    }
-
-    entry<Screen.WebhookList> {
-        WebhookListScreen(
-            onBackClick = navigator::goBack,
-        )
-    }
-
-    entry<Screen.WebhookEditor> { screen ->
-        WebhookEditorScreen(
-            webhookId = screen.webhookId,
-            onBackClick = navigator::goBack,
         )
     }
 }

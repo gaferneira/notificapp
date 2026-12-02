@@ -1,6 +1,6 @@
 # Android QA automation plan
 
-**Status: first slice implemented.** The notification fixture ([`qa-fixture/`](../../qa-fixture/README.md)) and the three end-to-end checks below run on a local emulator. The Gradle-managed emulator and CI job are not set up yet. See [manual QA](manual-qa.md) for the current release checklist.
+**Status: first slice implemented.** The notification fixture ([`qa-fixture/`](../../qa-fixture/README.md)) and the four end-to-end checks below run on a local emulator. The Gradle-managed emulator and CI job are not set up yet. See [manual QA](manual-qa.md) for the current release checklist.
 
 ## Use a real notification fixture
 
@@ -39,5 +39,7 @@ Other rules on the device that match the fixture's alerts still run. The asserti
 2. **Dismiss with evidence.** Post a matching alert and a non-matching control with distinct markers. Verify that only the matching alert is absent from the shade, and that Notificapp records its dismiss outcome. Check the control remains visible so a notification-permission or posting failure can't make the test pass.
 
 3. **Settings navigation.** Open the Settings hub and assert the status card, General and More cards, with the About row visible without scrolling. Open Data & storage (loaded stats and the Backup row), then About, Open-source licenses (a known library listed, its license sheet opens) and back to the hub. Switch the theme through its sheet, check the row value follows, and restore the original theme so the device is left as found.
+
+4. **Rule check (rule debugger).** Create a `QA E2E` rule from a bank alert (its seeded title condition is scoped to the fixture app), then post a non-matching control alert and open it in the Inbox. Use "Check a rule" and pick the QA rule. Assert the rule check screen says it stopped at Conditions, names the rule and app in the subtitle, and that the failing condition shows what the notification had (`Saw: "QA Weather"`).
 
 Wait for observable state with a bounded timeout rather than fixed sleeps. Clear fixture notifications and isolate test rules and data between runs. On failures, keep screenshots or targeted logs from the synthetic-only environment. Use the same fixture for the synthetic notifications in the [manual release checklist](manual-qa.md).

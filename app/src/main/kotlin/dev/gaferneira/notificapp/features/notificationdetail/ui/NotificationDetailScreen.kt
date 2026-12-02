@@ -60,6 +60,7 @@ import dev.gaferneira.notificapp.features.notificationdetail.ui.components.Loadi
 import dev.gaferneira.notificapp.features.notificationdetail.ui.components.MatchedRulesHeader
 import dev.gaferneira.notificapp.features.notificationdetail.ui.components.MessageState
 import dev.gaferneira.notificapp.features.notificationdetail.ui.components.NotificationCard
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.RulePickerSheet
 import dev.gaferneira.notificapp.features.notificationdetail.ui.components.TestRulesPreviewSheet
 import dev.gaferneira.notificapp.features.notificationdetail.viewmodel.NotificationDetailViewModel
 
@@ -157,6 +158,7 @@ internal fun NotificationDetailScreenContent(
                         OverflowMenu(
                             isAppLaunchable = isAppLaunchable,
                             onOpenApp = { onEvent(UiEvent.OnOpenSourceAppClicked) },
+                            onCheckRule = { onEvent(UiEvent.OnCheckRuleClicked) },
                             onDelete = { showDeleteDialog = true },
                         )
                     }
@@ -232,6 +234,7 @@ private fun BoxScope.NotificationDetailBody(uiState: UiState, onEvent: (UiEvent)
 private fun OverflowMenu(
     isAppLaunchable: Boolean,
     onOpenApp: () -> Unit,
+    onCheckRule: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -253,6 +256,13 @@ private fun OverflowMenu(
                     },
                 )
             }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.notification_detail_menu_check_rule)) },
+                onClick = {
+                    expanded = false
+                    onCheckRule()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.notification_detail_menu_delete)) },
                 onClick = {
@@ -314,22 +324,13 @@ private fun NotificationDetailContent(
                 ExecutionCard(
                     details = details,
                     onOpenRule = { details.ruleId?.let { onEvent(UiEvent.OnOpenRuleClicked(it)) } },
+                    onOpenTrace = { details.ruleId?.let { onEvent(UiEvent.OnOpenRuleTraceClicked(it)) } },
                 )
             }
         }
     }
 
-    if (uiState.preview != null || uiState.previewFailure != null) {
-        TestRulesPreviewSheet(
-            preview = uiState.preview,
-            failure = uiState.previewFailure,
-            canApply = uiState.canApplyPreview,
-            isApplying = uiState.isApplyingUpdate,
-            onApply = { showUpdateConfirm = true },
-            onRetry = { onEvent(UiEvent.OnTestRulesClicked) },
-            onDismiss = { onEvent(UiEvent.OnDismissPreview) },
-        )
-    }
+    DetailSheets(uiState = uiState, appName = notification.appName, onEvent = onEvent, onApply = { showUpdateConfirm = true })
 
     val preview = uiState.preview
     if (showUpdateConfirm && preview != null) {
@@ -340,6 +341,32 @@ private fun NotificationDetailContent(
                 onEvent(UiEvent.OnUpdateExtractedDataClicked)
             },
             onDismiss = { showUpdateConfirm = false },
+        )
+    }
+}
+
+/** The bottom sheets of the screen: the rule picker and the "test current rules" preview. */
+@Composable
+private fun DetailSheets(uiState: UiState, appName: String, onEvent: (UiEvent) -> Unit, onApply: () -> Unit) {
+    uiState.rulePicker?.let { picker ->
+        RulePickerSheet(
+            picker = picker,
+            appName = appName,
+            onChoose = { onEvent(UiEvent.OnRuleChosen(it)) },
+            onRetry = { onEvent(UiEvent.OnCheckRuleClicked) },
+            onDismiss = { onEvent(UiEvent.OnRulePickerDismissed) },
+        )
+    }
+
+    if (uiState.preview != null || uiState.previewFailure != null) {
+        TestRulesPreviewSheet(
+            preview = uiState.preview,
+            failure = uiState.previewFailure,
+            canApply = uiState.canApplyPreview,
+            isApplying = uiState.isApplyingUpdate,
+            onApply = onApply,
+            onRetry = { onEvent(UiEvent.OnTestRulesClicked) },
+            onDismiss = { onEvent(UiEvent.OnDismissPreview) },
         )
     }
 }

@@ -118,6 +118,8 @@ internal fun RuleDetailsScreenContent(
                     stats = uiState.stats,
                     onToggleActive = { onEvent(UiEvent.OnToggleActiveClicked) },
                     onGoLive = { onEvent(UiEvent.OnGoLiveClicked) },
+                    healthIssues = uiState.healthIssues,
+                    onHealthIssueClick = { onEvent(UiEvent.OnHealthIssueClicked(it)) },
                     modifier = Modifier.fillMaxSize(),
                 )
 
@@ -126,12 +128,27 @@ internal fun RuleDetailsScreenContent(
         }
     }
 
+    RuleDetailsOverlays(uiState = uiState, onEvent = onEvent)
+}
+
+/** Dialogs and sheets stacked over the screen: go live, notification picker, webhook export warning and delete. */
+@Composable
+private fun RuleDetailsOverlays(uiState: UiState, onEvent: (UiEvent) -> Unit) {
     val dryRunRule = uiState.rule?.takeIf { it.isDryRun }
     if (uiState.showGoLiveConfirmation && dryRunRule != null) {
         GoLiveDialog(
             rule = dryRunRule,
             onConfirm = { onEvent(UiEvent.OnGoLiveConfirmed) },
             onDismiss = { onEvent(UiEvent.OnGoLiveDismissed) },
+        )
+    }
+
+    uiState.notificationPicker?.let { picker ->
+        NotificationPickerSheet(
+            picker = picker,
+            onChoose = { onEvent(UiEvent.OnNotificationChosen(it)) },
+            onRetry = { onEvent(UiEvent.OnTestAgainstNotificationClicked) },
+            onDismiss = { onEvent(UiEvent.OnNotificationPickerDismissed) },
         )
     }
 
@@ -197,6 +214,13 @@ private fun RuleDetailsMenu(
 ) {
     val copySuffix = stringResource(R.string.rule_details_copy_suffix)
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.rule_details_test_against_notification)) },
+            onClick = {
+                onDismiss()
+                onEvent(UiEvent.OnTestAgainstNotificationClicked)
+            },
+        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.rule_details_save_to_file)) },
             onClick = {

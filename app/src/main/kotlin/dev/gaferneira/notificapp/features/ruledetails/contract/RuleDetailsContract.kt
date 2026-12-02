@@ -4,12 +4,29 @@ import dev.gaferneira.notificapp.core.rulesharing.PendingRuleExport
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleStats
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthIssue
 
 /**
  * Contract for the Rule Details screen: a read-only view of a rule with edit, share and delete
  * entry points.
  */
 object RuleDetailsContract {
+
+    /** A stored notification offered by the "Test against a notification" picker. [title] may be blank. */
+    data class PickableNotification(
+        val id: String,
+        val packageName: String,
+        val appName: String,
+        val title: String?,
+        val timestamp: Long,
+    )
+
+    /** The notification picker sheet: loading, loaded ([notifications], newest first, possibly empty) or [failed]. */
+    data class NotificationPicker(
+        val isLoading: Boolean = true,
+        val notifications: List<PickableNotification> = emptyList(),
+        val failed: Boolean = false,
+    )
 
     /**
      * UI State for the rule details screen.
@@ -34,6 +51,10 @@ object RuleDetailsContract {
         val isGoingLive: Boolean = false,
         /** Export waiting for the user to confirm that its webhooks (URLs) are included; null when none */
         val pendingExport: PendingRuleExport? = null,
+        /** The "Test against a notification" sheet; null when closed */
+        val notificationPicker: NotificationPicker? = null,
+        /** Static findings that may stop the rule from running, most blocking first; empty when healthy */
+        val healthIssues: List<RuleHealthIssue> = emptyList(),
     )
 
     /**
@@ -89,6 +110,18 @@ object RuleDetailsContract {
 
         /** User dismissed the Go live confirmation dialog */
         data object OnGoLiveDismissed : UiEvent()
+
+        /** User clicked "Test against a notification" - opens the picker (also retries a failed load) */
+        data object OnTestAgainstNotificationClicked : UiEvent()
+
+        /** A notification was picked: close the picker and open the rule check for it */
+        data class OnNotificationChosen(val notificationId: String) : UiEvent()
+
+        /** User closed the notification picker without choosing */
+        data object OnNotificationPickerDismissed : UiEvent()
+
+        /** User tapped a health attention row: runs the issue's action (app selection, Settings, editor, picker) */
+        data class OnHealthIssueClicked(val issue: RuleHealthIssue) : UiEvent()
 
         /** User clicked Retry on the load-error state */
         data object OnRetryClicked : UiEvent()

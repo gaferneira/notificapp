@@ -330,6 +330,17 @@ internal class NotificappRobot(
         }
     }
 
+    /**
+     * From an open notification detail screen: overflow menu, "Check a rule", then the rule named [ruleName] in the
+     * picker; waits for the rule check (trace) screen.
+     */
+    fun checkRuleOnOpenNotification(ruleName: String) {
+        openDetailOverflowMenu()
+        ui.click(ui.text(R.string.notification_detail_menu_check_rule), "Check a rule in the notification menu")
+        ui.click(By.text(ruleName), "rule '$ruleName' in the rule picker")
+        ui.require(ui.text(R.string.rule_trace_title), "the rule check screen")
+    }
+
     private fun deleteOpenNotification() {
         openDetailOverflowMenu()
         ui.click(ui.text(R.string.notification_detail_menu_delete), "Delete in the notification menu")

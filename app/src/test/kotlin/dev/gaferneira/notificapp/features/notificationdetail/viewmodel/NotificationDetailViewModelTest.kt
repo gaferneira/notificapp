@@ -5,9 +5,11 @@ import dev.gaferneira.notificapp.core.extraction.ExtractionPreviewer
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.core.ui.navigation.Screen
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.ExtractedFieldValue
 import dev.gaferneira.notificapp.domain.model.FieldChange
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
@@ -16,6 +18,7 @@ import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
+import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.LoadStatus
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.Message
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.PreviewFailure
@@ -29,7 +32,9 @@ import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeNotificationRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleExecutionRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -615,6 +620,87 @@ class NotificationDetailViewModelTest {
             send(UiEvent.OnBackClicked)
 
             coVerify { navigationHandler.goBack() }
+        }
+    }
+
+    @Nested
+    inner class RulePickerTests {
+
+        private val bankRule = createTestRule(id = "bank", name = "Zeta bank rule", targetApps = listOf(AppInfo("com.test.app", "Test App")))
+        private val globalRule = createTestRule(id = "global", name = "Alpha global rule", isDryRun = true)
+        private val otherAppRule = createTestRule(id = "other", name = "Beta other app", targetApps = listOf(AppInfo("com.other", "Other")))
+        private val offRule = createTestRule(id = "off", name = "Aardvark off", isActive = false, targetApps = listOf(AppInfo("com.test.app", "Test App")))
+
+        @Test
+        fun `check a rule lists the rules that apply to the app first, then the others`() {
+            createViewModel(rules = listOf(otherAppRule, bankRule, globalRule, offRule))
+            load()
+
+            send(UiEvent.OnCheckRuleClicked)
+
+            val picker = viewModel.uiState.value.rulePicker.shouldNotBeNull()
+            picker.isLoading shouldBe false
+            picker.rules.map { it.id } shouldBe listOf("off", "global", "bank", "other")
+            picker.rules.map { it.appliesToApp } shouldBe listOf(true, true, true, false)
+        }
+
+        @Test
+        fun `rule choices carry their status`() {
+            createViewModel(rules = listOf(globalRule, offRule))
+            load()
+
+            send(UiEvent.OnCheckRuleClicked)
+
+            val choices = viewModel.uiState.value.rulePicker.shouldNotBeNull().rules.associateBy { it.id }
+            choices.getValue("global").isDryRun shouldBe true
+            choices.getValue("off").isActive shouldBe false
+        }
+
+        @Test
+        fun `a failing rule load marks the picker as failed`() {
+            val failing = mockk<RuleRepository>()
+            coEvery { failing.getAllRules() } returns Result.failure(IllegalStateException("db"))
+            createViewModel()
+            viewModel = NotificationDetailViewModel(notificationRepository, ruleExecutionRepository, failing, ExtractionPreviewer(RuleEngine()), navigationHandler, testDispatcher)
+            load()
+
+            send(UiEvent.OnCheckRuleClicked)
+
+            viewModel.uiState.value.rulePicker.shouldNotBeNull().failed shouldBe true
+        }
+
+        @Test
+        fun `choosing a rule closes the picker and opens its rule check for this notification`() {
+            createViewModel(rules = listOf(bankRule))
+            load()
+            send(UiEvent.OnCheckRuleClicked)
+
+            send(UiEvent.OnRuleChosen("bank"))
+
+            viewModel.uiState.value.rulePicker shouldBe null
+            coVerify { navigationHandler.navigate(Routes.ruleTrace(ruleId = "bank", notificationId = "notif-1")) }
+        }
+
+        @Test
+        fun `dismissing the picker closes it without navigating`() {
+            createViewModel(rules = listOf(bankRule))
+            load()
+            send(UiEvent.OnCheckRuleClicked)
+
+            send(UiEvent.OnRulePickerDismissed)
+
+            viewModel.uiState.value.rulePicker shouldBe null
+            coVerify(exactly = 0) { navigationHandler.navigate(match { it is Screen.RuleTrace }) }
+        }
+
+        @Test
+        fun `opening the trace of a matched rule navigates without a picker`() {
+            createViewModel()
+            load()
+
+            send(UiEvent.OnOpenRuleTraceClicked("rule-1"))
+
+            coVerify { navigationHandler.navigate(Routes.ruleTrace(ruleId = "rule-1", notificationId = "notif-1")) }
         }
     }
 }

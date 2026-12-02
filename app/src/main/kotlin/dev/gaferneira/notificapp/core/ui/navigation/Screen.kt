@@ -88,6 +88,13 @@ sealed class Screen : NavKey {
     data class RuleDetails(val ruleId: String) : Screen()
 
     /**
+     * Rule trace screen - replays [ruleId] against the stored notification [notificationId] and explains,
+     * step by step, why the rule did or did not run.
+     */
+    @Serializable
+    data class RuleTrace(val ruleId: String, val notificationId: String) : Screen()
+
+    /**
      * Rule editor screen - create or edit extraction rules.
      */
     @Serializable

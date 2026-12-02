@@ -24,6 +24,18 @@ data class RuleSummary(
         /** Apps the scope refers to; empty for [AllApps]. */
         val apps: List<AppInfo>
 
+        /**
+         * Whether a notification from [packageName] is in scope. Mirrors the SQL of `RuleDao.getRulesForApp`
+         * exactly (exact, case-sensitive package equality): [AllApps] includes everything, [Only] just its
+         * [apps], [Except] everything but its [apps]. An empty [Only]/[Except] never reaches here from a
+         * [Rule] (see [appScope]) but is treated as global too, like the query does.
+         */
+        fun includes(packageName: String): Boolean = when {
+            apps.isEmpty() -> true
+            this is Only -> apps.any { it.packageName == packageName }
+            else -> apps.none { it.packageName == packageName }
+        }
+
         /** Display names of [apps], falling back to the package name when the name is blank. */
         val appNames: List<String> get() = apps.map { it.name.ifBlank { it.packageName } }
 
@@ -53,12 +65,7 @@ data class RuleSummary(
  *   lists every action and flags the disabled ones via [RuleSummary.Action.isEnabled].
  */
 fun Rule.toSummary(includeDisabledActions: Boolean = false): RuleSummary {
-    val apps = targetApps.orEmpty()
-    val scope = when {
-        apps.isEmpty() -> RuleSummary.AppScope.AllApps
-        isIncludeMode -> RuleSummary.AppScope.Only(apps)
-        else -> RuleSummary.AppScope.Except(apps)
-    }
+    val scope = appScope()
     val match = when {
         conditions.isEmpty() -> RuleSummary.ConditionMatch.NONE
         conditions.size == 1 -> RuleSummary.ConditionMatch.SINGLE
@@ -80,4 +87,14 @@ fun Rule.toSummary(includeDisabledActions: Boolean = false): RuleSummary {
         actionRun = actionRun,
         fieldNames = actions.filter { it.type == ActionType.SAVE_DATA }.flatMap { it.fields }.associate { it.id to it.name },
     )
+}
+
+/** This rule's app scope: null or empty [Rule.targetApps] is [RuleSummary.AppScope.AllApps] whatever the mode. */
+fun Rule.appScope(): RuleSummary.AppScope {
+    val apps = targetApps.orEmpty()
+    return when {
+        apps.isEmpty() -> RuleSummary.AppScope.AllApps
+        isIncludeMode -> RuleSummary.AppScope.Only(apps)
+        else -> RuleSummary.AppScope.Except(apps)
+    }
 }

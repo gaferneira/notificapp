@@ -55,7 +55,7 @@ class RuleEngine @Inject constructor() {
         zone: ZoneId = ZoneId.systemDefault(),
     ): Boolean {
         val typed = if (condition.usesExtractedValues()) {
-            typedValues(fields, extractFields(notification, fields, ruleId = null), now.toLocalDate(), zone)
+            typedValues(fields, extractedData(extractionTraces(notification, fields, ruleId = null)), now.toLocalDate(), zone)
         } else {
             emptyMap()
         }
@@ -63,62 +63,83 @@ class RuleEngine @Inject constructor() {
     }
 
     /**
-     * Evaluate a single rule against a notification. A rule with conditions on extracted values
-     * extracts its fields first, so every condition can see them; any other rule matches first and
-     * only extracts when it matched.
+     * Replay [rule] against [notification] and report every step: the extraction per field, the
+     * condition tree with what the notification actually had, and whether it matched. [evaluate] is
+     * built on this same function, so the two cannot drift.
+     *
+     * A rule with conditions on extracted values extracts its fields first, so every condition can
+     * see them; any other rule matches first and only extracts when it matched ([RuleTrace.extraction]
+     * is null when it did not). Rule state (active/dry run) and app scope are the caller's concern.
      */
+    fun trace(
+        notification: Notification,
+        rule: Rule,
+        now: LocalDateTime,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): RuleTrace {
+        val fields = rule.saveDataFields()
+        val needsExtraction = rule.conditions.any { it.usesExtractedValues() }
+        val early = if (needsExtraction) extractionTraces(notification, fields, rule.id) else null
+        val typed = early?.let { typedValues(fields, extractedData(it), now.toLocalDate(), zone) }.orEmpty()
+        val conditions = RuleMatcher.explain(notification, rule.conditions, now, rule.conditionLogic, typed)
+        val matched = conditions.outcome == TraceOutcome.PASSED
+        val extraction = early ?: if (matched) extractionTraces(notification, fields, rule.id) else null
+        return RuleTrace(
+            ruleId = rule.id,
+            extraction = extraction,
+            extractedBeforeConditions = early != null,
+            conditions = conditions,
+            matched = matched,
+            extractedData = if (matched && extraction != null) extractedData(extraction) else emptyMap(),
+        )
+    }
+
     private fun evaluateRule(
         notification: Notification,
         rule: Rule,
         now: LocalDateTime,
         zone: ZoneId,
     ): RuleMatch? {
-        val needsExtraction = rule.conditions.any { it.usesExtractedValues() }
-        val earlyData = if (needsExtraction) extractFields(notification, rule.saveDataFields(), rule.id) else null
-        val typed = earlyData?.let { typedValues(rule.saveDataFields(), it, now.toLocalDate(), zone) }.orEmpty()
-        if (!RuleMatcher.matches(notification, rule.conditions, now, rule.conditionLogic, typed)) {
+        val trace = trace(notification, rule, now, zone)
+        if (!trace.matched) {
             Timber.d("Rule ${rule.id} did not match notification ${notification.id}")
             return null
         }
 
         Timber.d("Rule ${rule.id} matched notification ${notification.id}")
-
-        val extractedData = earlyData ?: extractFields(notification, rule.saveDataFields(), rule.id)
-
-        if (extractedData.isEmpty() && rule.saveDataFields().isNotEmpty()) {
+        if (trace.extractedData.isEmpty() && rule.saveDataFields().isNotEmpty()) {
             Timber.w("Rule ${rule.id} matched but no fields could be extracted")
         }
 
-        return RuleMatch(rule = rule, extractedData = extractedData)
+        return RuleMatch(rule = rule, extractedData = trace.extractedData)
     }
 
     private fun typedValues(fields: List<RuleField>, extractedData: Map<String, String>, referenceDate: LocalDate, zone: ZoneId): Map<String, ExtractedValue> = fields.mapNotNull { field ->
         extractedData[field.id]?.let { text -> field.id to ExtractedValueParser.parse(field, text, referenceDate, zone) }
     }.toMap()
 
-    /**
-     * Extract all fields from the notification using the rule's field definitions.
-     */
-    private fun extractFields(
+    /** Extract all fields from the notification, keeping each field's result (value or failure reason). */
+    private fun extractionTraces(
         notification: Notification,
         fields: List<RuleField>,
         ruleId: String?,
-    ): Map<String, String> {
-        val extractedData = mutableMapOf<String, String>()
-
-        for (field in fields) {
-            val sourceText = extractionText(notification, field.source)
-            val result = FieldExtractor.extract(sourceText, field)
-
-            if (result is ExtractionResult.Success) {
-                extractedData[field.id] = result.value
-                Timber.d("Extracted field ${field.name}: ${result.value}")
-            } else if (field.isRequired) {
-                // If a required field fails, we might want to mark this execution as partial
-                Timber.w("Failed to extract required field ${field.name} for rule $ruleId")
-            }
+    ): List<FieldTrace> = fields.map { field ->
+        val result = FieldExtractor.extract(extractionText(notification, field.source), field)
+        if (result is ExtractionResult.Success) {
+            Timber.d("Extracted field ${field.name}: ${result.value}")
+        } else if (field.isRequired) {
+            // If a required field fails, we might want to mark this execution as partial
+            Timber.w("Failed to extract required field ${field.name} for rule $ruleId")
         }
+        FieldTrace(field, result)
+    }
 
-        return extractedData
+    /** The successfully extracted text per field id; failed fields are omitted. */
+    private fun extractedData(traces: List<FieldTrace>): Map<String, String> {
+        val data = LinkedHashMap<String, String>(traces.size)
+        for (trace in traces) {
+            (trace.result as? ExtractionResult.Success)?.let { data[trace.field.id] = it.value }
+        }
+        return data
     }
 }

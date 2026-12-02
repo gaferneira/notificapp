@@ -20,6 +20,7 @@ import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleStats
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthIssue
 import java.text.DateFormat
 import java.util.Date
 
@@ -33,6 +34,8 @@ internal fun RuleDetailsContent(
     stats: RuleStats?,
     onToggleActive: () -> Unit,
     onGoLive: () -> Unit,
+    healthIssues: List<RuleHealthIssue>,
+    onHealthIssueClick: (RuleHealthIssue) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = NotificappTheme.tokens
@@ -47,6 +50,8 @@ internal fun RuleDetailsContent(
                 testModeMatches = stats?.testModeMatches ?: 0,
                 onToggleActive = onToggleActive,
                 onGoLive = onGoLive,
+                healthIssues = healthIssues,
+                onHealthIssueClick = onHealthIssueClick,
             )
         }
         if (stats != null) {

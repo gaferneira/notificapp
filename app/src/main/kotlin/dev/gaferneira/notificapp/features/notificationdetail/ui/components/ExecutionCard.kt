@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ import java.util.Date
 internal fun ExecutionCard(
     details: ExecutionWithDetails,
     onOpenRule: () -> Unit,
+    onOpenTrace: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val openLabel = if (details.isRuleDeleted) {
@@ -77,6 +79,11 @@ internal fun ExecutionCard(
             SectionLabel(R.string.notification_detail_actions)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 details.triggeredActions.forEach { ActionRow(it, wasDryRun = details.execution.wasDryRun) }
+            }
+        }
+        if (!details.isRuleDeleted) {
+            TextButton(onClick = onOpenTrace) {
+                Text(stringResource(R.string.notification_detail_open_rule_trace))
             }
         }
     }

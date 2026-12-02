@@ -45,6 +45,26 @@ fun SheetOptionRow(
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
 ) {
+    SheetOptionRow(
+        leading = { IconBadge(icon = icon) },
+        title = title,
+        supportingText = supportingText,
+        onClick = onClick,
+        modifier = modifier,
+        selected = selected,
+    )
+}
+
+/** Same row with a custom [leading] visual (for example an app icon) in place of the icon badge. */
+@Composable
+fun SheetOptionRow(
+    leading: @Composable () -> Unit,
+    title: String,
+    supportingText: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean? = null,
+) {
     val tokens = NotificappTheme.tokens
     Row(
         modifier = modifier
@@ -62,7 +82,7 @@ fun SheetOptionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
     ) {
-        IconBadge(icon = icon)
+        leading()
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

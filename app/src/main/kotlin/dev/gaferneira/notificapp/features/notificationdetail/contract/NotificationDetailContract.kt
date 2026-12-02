@@ -49,6 +49,25 @@ object NotificationDetailContract {
         DELETE_FAILED,
     }
 
+    /**
+     * A rule offered by the "Check a rule" picker. [appliesToApp] says whether the rule's app scope includes
+     * this notification's app; those rules are listed first.
+     */
+    data class RuleChoice(
+        val id: String,
+        val name: String,
+        val isActive: Boolean,
+        val isDryRun: Boolean,
+        val appliesToApp: Boolean,
+    )
+
+    /** The rule picker sheet: loading, loaded ([rules], possibly empty) or [failed]. */
+    data class RulePicker(
+        val isLoading: Boolean = true,
+        val rules: List<RuleChoice> = emptyList(),
+        val failed: Boolean = false,
+    )
+
     /** A rule referenced by id with its (possibly unknown) name. */
     data class RuleRef(val id: String, val name: String)
 
@@ -70,6 +89,8 @@ object NotificationDetailContract {
         val previewFailure: PreviewFailure? = null,
         /** Inline progress of "Update extracted data". */
         val isApplyingUpdate: Boolean = false,
+        /** The "Check a rule" sheet; `null` when closed. */
+        val rulePicker: RulePicker? = null,
     ) {
         val isLoading: Boolean get() = loadStatus == LoadStatus.LOADING
 
@@ -173,6 +194,18 @@ object NotificationDetailContract {
 
         /** Open the app that posted the notification. */
         data object OnOpenSourceAppClicked : UiEvent()
+
+        /** Open the rule picker of "Check a rule" (also retries a failed load). */
+        data object OnCheckRuleClicked : UiEvent()
+
+        /** A rule was picked: close the picker and open its rule check for this notification. */
+        data class OnRuleChosen(val ruleId: String) : UiEvent()
+
+        /** Close the rule picker without choosing. */
+        data object OnRulePickerDismissed : UiEvent()
+
+        /** Open the rule check of a rule that matched (why it ran). */
+        data class OnOpenRuleTraceClicked(val ruleId: String) : UiEvent()
     }
 
     /**

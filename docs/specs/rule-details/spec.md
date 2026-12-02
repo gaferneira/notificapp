@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Defines the read-only Rule Details screen opened from the Rules list: its layout, status toggle, dry-run "Go live" flow, activity tiles, the "How it works" When -> Do card with its Conditions and Actions bottom sheets, the metadata footer and the top-bar actions. Export, Duplicate and Delete semantics live in `rule-storage`; the rule model and app scope in `rule-conditions` and `rule-app-scope`.
+Defines the read-only Rule Details screen opened from the Rules list: its layout, status toggle, dry-run "Go live" flow, activity tiles, the "How it works" When -> Do card with its Conditions and Actions bottom sheets, the health attention rows, the metadata footer and the top-bar actions (including "Test against a notification"). The rule check screen itself is in `rule-debugger`. Export, Duplicate and Delete semantics live in `rule-storage`; the rule model and app scope in `rule-conditions` and `rule-app-scope`.
 
 ## Requirements
 
 ### Requirement: Layout
-The screen SHALL show, top to bottom: a hero card (name, category pill, description limited to two lines that expand on tap when it overflows, the status toggle row and, in dry run, the Go live row); an Activity block (only when statistics loaded); a "How it works" section; and a muted "Created ... · Updated ..." footer. A typical rule (one condition, a couple of actions, short description) SHALL fit a Pixel 7 at the default font scale without scrolling. All user-visible text SHALL come from string resources (en + es) and the UI SHALL use design tokens only.
+The screen SHALL show, top to bottom: a hero card (name, category pill, description limited to two lines that expand on tap when it overflows, the status toggle row, in dry run the Go live row, and up to two health attention rows); an Activity block (only when statistics loaded); a "How it works" section; and a muted "Created ... · Updated ..." footer. A typical rule (one condition, a couple of actions, short description) SHALL fit a Pixel 7 at the default font scale without scrolling. All user-visible text SHALL come from string resources (en + es) and the UI SHALL use design tokens only.
 
 #### Scenario: Typical rule fits without scrolling
 - **GIVEN** an active rule with one condition, two actions and statistics
@@ -56,8 +56,29 @@ One card SHALL show the When -> Do anatomy of the rules explainer (shared `FlowS
 - **WHEN** the user taps the DO step
 - **THEN** the sheet lists each action with its label and description, the disabled one marked "Disabled", and the extracted fields (required ones marked) under "Extract data"
 
+### Requirement: Health checks
+Below the status toggle (and the Go live row in dry run) the hero card SHALL show at most two attention rows for the findings of `rule-debugger` "Rule health checks", most blocking first; with more findings a "+N more" button SHALL open a sheet listing all of them. Tapping a row or a sheet entry sends `OnHealthIssueClicked`, which opens Settings (paused), app selection (unmonitored apps), the editor (invalid regex, empty anchor) or the notification picker (idle). A healthy rule shows no rows. Monitored apps and the paused flag SHALL update the rows live.
+
+#### Scenario: More than two findings
+- **GIVEN** four findings
+- **WHEN** the screen is shown
+- **THEN** two rows and "+2 more" are shown, and "+2 more" opens a sheet with all four
+
+#### Scenario: Findings clear live
+- **GIVEN** a row about an unmonitored app
+- **WHEN** the user monitors that app
+- **THEN** the row disappears without reloading
+
+### Requirement: Test against a notification
+The overflow menu entry "Test against a notification" SHALL open a bottom sheet listing the most recent stored notifications (at most 30, newest first) from the apps the rule's scope covers, each with its source app icon, title (app name when blank) and "app · time". Loading, empty and failed (with Retry) states SHALL be shown. Choosing one sends `OnNotificationChosen`, closes the sheet and opens the rule check.
+
+#### Scenario: Pick a notification
+- **GIVEN** the open picker with notifications
+- **WHEN** the user taps one
+- **THEN** `OnNotificationChosen(id)` is sent
+
 ### Requirement: Top bar
-The top bar SHALL offer Back, Edit (`OnEditClicked`) and an overflow menu ("More options") with Save to file, Share, Duplicate and Delete (in the error color). Edit and the menu SHALL be hidden until a rule is loaded. Delete sends `OnDeleteClicked`, which shows a confirmation dialog; confirming sends `OnDeleteConfirmed`.
+The top bar SHALL offer Back, Edit (`OnEditClicked`) and an overflow menu ("More options") with Test against a notification, Save to file, Share, Duplicate and Delete (in the error color). Edit and the menu SHALL be hidden until a rule is loaded. Delete sends `OnDeleteClicked`, which shows a confirmation dialog; confirming sends `OnDeleteConfirmed`.
 
 #### Scenario: Delete from the overflow menu
 - **GIVEN** a loaded rule

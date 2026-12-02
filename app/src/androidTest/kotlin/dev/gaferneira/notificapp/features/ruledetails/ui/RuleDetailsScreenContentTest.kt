@@ -30,8 +30,11 @@ import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleStats
+import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.NotificationPicker
+import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.PickableNotification
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEvent
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiState
+import dev.gaferneira.notificapp.features.ruledetails.domain.RuleHealthIssue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import kotlinx.collections.immutable.persistentListOf
@@ -372,4 +375,132 @@ class RuleDetailsScreenContentTest {
         composeRule.onNodeWithText("Failed to load rule").assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.rule_details_retry)).clickAndExpect(UiEvent.OnRetryClicked)
     }
+
+    // region Health checks
+
+    private fun withHealth(vararg issues: RuleHealthIssue) = loaded(overrides = arrayOf({ state: UiState -> state.copy(healthIssues = issues.toList()) }))
+
+    @Test
+    fun healthyRuleShowsNoHealthRows() {
+        setContent(loaded())
+
+        composeRule.onAllNodesWithTag(RuleDetailsTestTags.HEALTH_ROW).assertCountEquals(0)
+        composeRule.onAllNodesWithTag(RuleDetailsTestTags.HEALTH_MORE).assertCountEquals(0)
+    }
+
+    @Test
+    fun healthIssuesShowTheirMessages() {
+        setContent(withHealth(RuleHealthIssue.MonitoringPaused, RuleHealthIssue.UnmonitoredApps(listOf("Bank App"))))
+
+        composeRule.onNodeWithText(str(R.string.rule_details_health_monitoring_paused)).assertIsDisplayed()
+        composeRule.onNodeWithText(resources.getQuantityString(R.plurals.rule_details_health_unmonitored, 1, 1, "Bank App")).assertIsDisplayed()
+        composeRule.onAllNodesWithTag(RuleDetailsTestTags.HEALTH_ROW).assertCountEquals(2)
+        composeRule.onAllNodesWithTag(RuleDetailsTestTags.HEALTH_MORE).assertCountEquals(0)
+    }
+
+    @Test
+    fun manyUnmonitoredAppsUseThePluralMessage() {
+        setContent(withHealth(RuleHealthIssue.UnmonitoredApps(listOf("A", "B", "C"))))
+
+        composeRule.onNodeWithText(resources.getQuantityString(R.plurals.rule_details_health_unmonitored, 3, 3, "A")).assertIsDisplayed()
+    }
+
+    @Test
+    fun clickingAHealthRowSendsItsIssue() {
+        setContent(withHealth(RuleHealthIssue.InvalidPattern))
+
+        composeRule.onNodeWithTag(RuleDetailsTestTags.HEALTH_ROW).clickAndExpect(UiEvent.OnHealthIssueClicked(RuleHealthIssue.InvalidPattern))
+    }
+
+    @Test
+    fun healthShowsAtMostTwoRowsAndAMoreButtonThatOpensTheFullList() {
+        setContent(withHealth(RuleHealthIssue.MonitoringPaused, RuleHealthIssue.InvalidPattern, RuleHealthIssue.EmptyAnchors, RuleHealthIssue.Idle))
+
+        composeRule.onAllNodesWithTag(RuleDetailsTestTags.HEALTH_ROW).assertCountEquals(2)
+        composeRule.onNodeWithTag(RuleDetailsTestTags.HEALTH_MORE).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.rule_details_conditions_more, 2)).assertIsDisplayed()
+
+        composeRule.onNodeWithTag(RuleDetailsTestTags.HEALTH_MORE).performClick()
+
+        composeRule.onNodeWithTag(RuleDetailsTestTags.HEALTH_SHEET).assertIsDisplayed()
+        inSheet(RuleDetailsTestTags.HEALTH_SHEET, str(R.string.rule_details_health_empty_anchors)).assertIsDisplayed()
+        inSheet(RuleDetailsTestTags.HEALTH_SHEET, str(R.string.rule_details_health_idle)).assertIsDisplayed()
+    }
+
+    @Test
+    fun choosingAnIssueInTheMoreSheetSendsIt() {
+        setContent(withHealth(RuleHealthIssue.MonitoringPaused, RuleHealthIssue.InvalidPattern, RuleHealthIssue.Idle))
+        composeRule.onNodeWithTag(RuleDetailsTestTags.HEALTH_MORE).performClick()
+
+        inSheet(RuleDetailsTestTags.HEALTH_SHEET, str(R.string.rule_details_health_idle)).clickAndExpect(UiEvent.OnHealthIssueClicked(RuleHealthIssue.Idle))
+    }
+
+    @Test
+    fun dryRunHealthRowsSitNextToTheSingleGoLiveRow() {
+        setContent(loaded(rule(isDryRun = true), overrides = arrayOf({ state: UiState -> state.copy(healthIssues = listOf(RuleHealthIssue.Idle)) })))
+
+        composeRule.onAllNodesWithTag(RuleDetailsTestTags.GO_LIVE_ROW).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(RuleDetailsTestTags.HEALTH_ROW).assertCountEquals(1)
+    }
+
+    // endregion
+
+    // region Test against a notification
+
+    private fun withPicker(picker: NotificationPicker) = loaded(overrides = arrayOf({ state: UiState -> state.copy(notificationPicker = picker) }))
+
+    @Test
+    fun overflowMenuTestAgainstNotificationSendsTheEvent() {
+        setContent(loaded())
+        composeRule.onNodeWithContentDescription(str(R.string.rule_details_more_options)).performClick()
+
+        composeRule.onNodeWithText(str(R.string.rule_details_test_against_notification)).clickAndExpect(UiEvent.OnTestAgainstNotificationClicked)
+    }
+
+    @Test
+    fun pickerListsNotificationsAndChoosingOneSendsItsId() {
+        val items = listOf(
+            PickableNotification("n1", "com.bank.app", "Bank App", "Payment of 10 EUR", 1_700_000_000_000L),
+            PickableNotification("n2", "com.bank.app", "Bank App", null, 1_699_000_000_000L),
+        )
+        setContent(withPicker(NotificationPicker(isLoading = false, notifications = items)))
+
+        composeRule.onNodeWithText(str(R.string.rule_details_notification_picker_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.rule_details_notification_picker_hint)).assertIsDisplayed()
+        composeRule.onNode(hasText("Payment of 10 EUR")).assertIsDisplayed()
+        composeRule.onNode(hasText("Payment of 10 EUR")).clickAndExpect(UiEvent.OnNotificationChosen("n1"))
+    }
+
+    @Test
+    fun pickerRowWithoutTitleFallsBackToTheAppName() {
+        val items = listOf(PickableNotification("n2", "com.bank.app", "Bank App", " ", 1_699_000_000_000L))
+        setContent(withPicker(NotificationPicker(isLoading = false, notifications = items)))
+
+        composeRule.onAllNodesWithText("Bank App").assertCountEquals(2) // the row title + the rule's scope chip
+    }
+
+    @Test
+    fun pickerLoadingShowsNoRows() {
+        setContent(withPicker(NotificationPicker(isLoading = true)))
+
+        composeRule.onNodeWithText(str(R.string.rule_details_notification_picker_title)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(str(R.string.rule_details_notification_picker_empty)).assertCountEquals(0)
+    }
+
+    @Test
+    fun pickerEmptyShowsTheEmptyMessage() {
+        setContent(withPicker(NotificationPicker(isLoading = false)))
+
+        composeRule.onNodeWithText(str(R.string.rule_details_notification_picker_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun pickerFailureShowsErrorAndRetrySendsTheOpenEvent() {
+        setContent(withPicker(NotificationPicker(isLoading = false, failed = true)))
+
+        composeRule.onNodeWithText(str(R.string.rule_details_notification_picker_error)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.rule_details_retry)).clickAndExpect(UiEvent.OnTestAgainstNotificationClicked)
+    }
+
+    // endregion
 }
