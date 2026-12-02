@@ -457,41 +457,40 @@
     <string name="export_webhooks_secrets_note">Authentication and header values are never included.</string>
     <string name="export_webhooks_confirm">Export</string>
     <string name="export_webhooks_cancel">Cancel</string>
-    <string name="rule_details_active_label">Rule active</string>
     <string name="rule_details_scope_all">All apps</string>
     <string name="rule_details_scope_include">Only these apps</string>
     <string name="rule_details_scope_exclude">All apps except</string>
-    <string name="rule_details_section_summary">Summary</string>
     <string name="rule_summary_action_disabled">%1$s (disabled)</string>
     <plurals name="rule_details_scope_more_apps">
         <item quantity="one">+%d more</item>
         <item quantity="other">+%d more</item>
     </plurals>
-    <string name="rule_details_section_expand_cd">Expand %1$s</string>
-    <string name="rule_details_section_collapse_cd">Collapse %1$s</string>
-    <plurals name="rule_details_when_count">
-        <item quantity="one">%d condition</item>
-        <item quantity="other">%d conditions</item>
-    </plurals>
-    <plurals name="rule_details_do_count">
-        <item quantity="one">%d action</item>
-        <item quantity="other">%d actions</item>
-    </plurals>
-    <string name="rule_details_section_when">When</string>
     <string name="rule_details_logic_all">All conditions must match</string>
     <string name="rule_details_logic_any">Any condition can match</string>
     <string name="rule_details_no_conditions">No conditions</string>
-    <string name="rule_details_section_do">Do</string>
     <string name="rule_details_no_actions">No actions</string>
     <string name="rule_details_action_disabled">Disabled</string>
     <string name="rule_details_extracted_fields">Extracted fields</string>
     <string name="rule_details_field_required">Required</string>
-    <string name="rule_details_section_info">Information</string>
-    <string name="rule_details_created">Created</string>
-    <string name="rule_details_updated">Updated</string>
+    <string name="rule_details_status_active">Active</string>
+    <string name="rule_details_status_testing">Testing (dry run)</string>
+    <string name="rule_details_status_off">Off</string>
+    <string name="rule_details_status_testing_subtitle">Logged only, no actions run</string>
+    <plurals name="rule_details_go_live_row">
+        <item quantity="one">%1$d test match · Go live</item>
+        <item quantity="other">%1$d test matches · Go live</item>
+    </plurals>
+    <string name="rule_details_section_activity">Activity</string>
+    <string name="rule_details_section_how">How it works</string>
+    <string name="rule_details_conditions_more">+%1$d more</string>
+    <string name="rule_details_open_conditions">Show conditions</string>
+    <string name="rule_details_open_actions">Show actions</string>
+    <string name="rule_details_action_chip_disabled">%1$s · %2$s</string>
+    <string name="rule_details_conditions_title">Conditions</string>
+    <string name="rule_details_actions_title">Actions</string>
+    <string name="rule_details_stats_last_matched">Last matched %1$s</string>
+    <string name="rule_details_metadata">Created %1$s · Updated %2$s</string>
     <string name="rule_details_go_live">Go live</string>
-    <string name="rule_details_go_live_banner_title">Test mode (dry run)</string>
-    <string name="rule_details_go_live_banner_message">This rule is in test mode: matches are logged, but no actions run. Go live when you are happy with the results.</string>
     <string name="rule_details_go_live_dialog_title">Go live?</string>
     <plurals name="rule_details_go_live_dialog_actions">
         <item quantity="one">%1$d action will start running for real on matching notifications:</item>
@@ -499,18 +498,11 @@
     </plurals>
     <string name="rule_details_go_live_dialog_no_actions">This rule has no enabled actions, so nothing will run. Matches will still be recorded and data extracted as before.</string>
     <string name="rule_details_go_live_dialog_redaction">After data is extracted, the notification\'s original text will be deleted.</string>
-    <string name="rule_details_section_stats">Statistics</string>
     <string name="rule_details_stats_last_7_days">Last 7 days</string>
     <string name="rule_details_stats_last_30_days">Last 30 days</string>
     <string name="rule_details_stats_total">Total</string>
-    <string name="rule_details_stats_last_triggered">Last triggered</string>
     <string name="rule_details_stats_today">Today %1$s</string>
-    <string name="rule_details_stats_split">Test mode: %1$d · Live: %2$d</string>
-    <string name="rule_details_stats_empty">Hasn\'t matched any notification yet</string>
-    <plurals name="rule_details_go_live_banner_matches">
-        <item quantity="one">Matched %1$d notification in test mode so far.</item>
-        <item quantity="other">Matched %1$d notifications in test mode so far.</item>
-    </plurals>
+    <string name="rule_details_stats_empty">No matches yet</string>
     <string name="rule_details_go_live_success">Rule is now live</string>
     <string name="rule_details_error_go_live">Failed to take the rule live</string>
     <string name="rule_details_delete_title">Delete rule?</string>

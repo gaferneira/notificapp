@@ -1,21 +1,15 @@
 package dev.gaferneira.notificapp.features.rules.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
@@ -31,32 +25,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.BrandHeroContainer
+import dev.gaferneira.notificapp.core.designsystem.component.FlowStepRow
 import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
 import dev.gaferneira.notificapp.core.designsystem.component.InlineGlyphHint
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
+import dev.gaferneira.notificapp.core.designsystem.component.rememberFlowChipWidth
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.BetaBadge
 import dev.gaferneira.notificapp.core.ui.mapping.ui
@@ -77,9 +60,6 @@ private val explainerActions = listOf(
 )
 
 private const val ACTION_GRID_COLUMNS = 2
-
-/** The widest "WHEN"/"DO" label sets the width of both, so the two example lines align. */
-private const val ANATOMY_LABEL_WIDTH_UNITS = 2
 
 /**
  * First-run state: the user has no rules at all, so the screen teaches what a rule is, what it can
@@ -141,106 +121,37 @@ private fun ExplainerSection(title: String, content: @Composable ColumnScope.() 
 @Composable
 private fun ExplainerAnatomy() {
     val tokens = NotificappTheme.tokens
-    val density = LocalDensity.current
-    var chipWidthPx by remember { mutableIntStateOf(0) }
-    val chipWidth = with(density) { chipWidthPx.toDp() }
-    val onChipMeasured: (Int) -> Unit = { width -> if (width > chipWidthPx) chipWidthPx = width }
+    val chipWidth = rememberFlowChipWidth()
     ExplainerSection(stringResource(R.string.rules_explainer_how_title)) {
         NotificappCard {
             Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs)) {
-                AnatomyLine(
+                FlowStepRow(
                     label = stringResource(R.string.rules_explainer_when_label),
-                    text = stringResource(R.string.rules_explainer_when_body),
                     container = tokens.colorScheme.primaryContainer,
                     content = tokens.colorScheme.onPrimaryContainer,
-                    chipMinWidth = chipWidth,
-                    onChipMeasured = onChipMeasured,
+                    chipMinWidth = chipWidth.width,
+                    onChipMeasured = chipWidth::onMeasured,
                     showConnector = true,
-                )
-                AnatomyLine(
+                ) { AnatomyText(stringResource(R.string.rules_explainer_when_body)) }
+                FlowStepRow(
                     label = stringResource(R.string.rules_explainer_do_label),
-                    text = stringResource(R.string.rules_explainer_do_body),
                     container = tokens.colors.accentContainer,
                     content = tokens.colors.onAccentContainer,
-                    chipMinWidth = chipWidth,
-                    onChipMeasured = onChipMeasured,
+                    chipMinWidth = chipWidth.width,
+                    onChipMeasured = chipWidth::onMeasured,
                     showConnector = false,
-                )
+                ) { AnatomyText(stringResource(R.string.rules_explainer_do_body)) }
             }
         }
     }
 }
 
-/**
- * A chip beside its explanation. With [showConnector] the row takes the text's height and the space
- * under the chip holds a down arrow that fills it, linking this line to the next one.
- */
 @Composable
-@Suppress("LongParameterList") // Two call sites, each naming every argument
-private fun AnatomyLine(
-    label: String,
-    text: String,
-    container: Color,
-    content: Color,
-    chipMinWidth: Dp,
-    onChipMeasured: (Int) -> Unit,
-    showConnector: Boolean,
-) {
-    val tokens = NotificappTheme.tokens
-    Row(
-        modifier = if (showConnector) Modifier.height(IntrinsicSize.Min) else Modifier,
-        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = label.uppercase(Locale.current.platformLocale),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = content,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .widthIn(min = maxOf(chipMinWidth, tokens.spacing.xxl * ANATOMY_LABEL_WIDTH_UNITS))
-                    .onSizeChanged { onChipMeasured(it.width) }
-                    .background(container, CircleShape)
-                    .padding(horizontal = tokens.spacing.md, vertical = tokens.spacing.xs),
-            )
-            if (showConnector) {
-                ConnectorArrow(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = tokens.spacing.xl)
-                        .padding(top = tokens.spacing.xs),
-                )
-            }
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = tokens.colors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-/** A vertical line with an arrowhead at the bottom, drawn to whatever height it is given. */
-@Composable
-private fun ConnectorArrow(modifier: Modifier = Modifier) {
-    val tokens = NotificappTheme.tokens
-    val color = tokens.colors.textMuted
-    Spacer(
-        modifier = modifier
-            .width(tokens.spacing.lg)
-            .clearAndSetSemantics {}
-            .drawBehind {
-                val stroke = tokens.spacing.xxs.toPx()
-                val head = tokens.spacing.xs.toPx() + stroke
-                val centerX = size.width / 2
-                val bottom = size.height - stroke / 2
-                drawLine(color, Offset(centerX, 0f), Offset(centerX, bottom), stroke, StrokeCap.Round)
-                drawLine(color, Offset(centerX - head, bottom - head), Offset(centerX, bottom), stroke, StrokeCap.Round)
-                drawLine(color, Offset(centerX + head, bottom - head), Offset(centerX, bottom), stroke, StrokeCap.Round)
-            },
+private fun AnatomyText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = NotificappTheme.tokens.colors.textPrimary,
     )
 }
 

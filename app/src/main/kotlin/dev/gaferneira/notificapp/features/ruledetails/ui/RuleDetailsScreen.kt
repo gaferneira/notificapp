@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
@@ -223,7 +222,7 @@ private fun RuleDetailsMenu(
             text = {
                 Text(
                     text = stringResource(R.string.rule_details_delete),
-                    color = MaterialTheme.colorScheme.error,
+                    color = NotificappTheme.tokens.colorScheme.error,
                 )
             },
             onClick = {
@@ -241,13 +240,13 @@ private fun RuleDetailsErrorState(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier.padding(NotificappTheme.tokens.spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
+            color = NotificappTheme.tokens.colorScheme.error,
             textAlign = TextAlign.Center,
         )
         TextButton(onClick = onRetry) {
@@ -270,7 +269,7 @@ private fun DeleteRuleDialog(
             TextButton(onClick = onConfirm) {
                 Text(
                     text = stringResource(R.string.rule_details_delete),
-                    color = MaterialTheme.colorScheme.error,
+                    color = NotificappTheme.tokens.colorScheme.error,
                 )
             }
         },

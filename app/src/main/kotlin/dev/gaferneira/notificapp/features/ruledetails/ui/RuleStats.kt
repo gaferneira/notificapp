@@ -5,98 +5,74 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.StatTile
-import dev.gaferneira.notificapp.core.designsystem.component.StatTileVariant
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import java.text.DateFormat
 import java.util.Date
 
 /**
- * Compact "Statistics" card: 7-day / 30-day / total tiles, the last trigger time and the
- * test-mode vs live split. While the rule is in dry run the test-mode count is emphasized, since
- * it is the evidence behind the Go-live banner.
+ * Activity block (no header or card around it): 7-day / 30-day / total tiles and a "Last matched" line, or a compact
+ * "No matches yet" line when the rule never matched.
  */
 @Composable
-internal fun RuleStatsCard(
+internal fun RuleActivitySection(
     stats: RuleStats,
-    isDryRun: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    NotificappCard(modifier = modifier) {
-        SectionTitle(stringResource(R.string.rule_details_section_stats))
+    val tokens = NotificappTheme.tokens
+    Column(
+        modifier = modifier.testTag(RuleDetailsTestTags.STATS),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
+    ) {
         if (stats.totalMatches == 0) {
             Text(
                 text = stringResource(R.string.rule_details_stats_empty),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.colors.textSecondary,
             )
         } else {
-            StatsContent(stats = stats, isDryRun = isDryRun)
+            ActivityContent(stats = stats)
         }
     }
 }
 
 @Composable
-private fun StatsContent(stats: RuleStats, isDryRun: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile(
-                variant = StatTileVariant.Inset,
-                label = stringResource(R.string.rule_details_stats_last_7_days),
-                value = stats.matchesLast7Days.toString(),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                variant = StatTileVariant.Inset,
-                label = stringResource(R.string.rule_details_stats_last_30_days),
-                value = stats.matchesLast30Days.toString(),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                variant = StatTileVariant.Inset,
-                label = stringResource(R.string.rule_details_stats_total),
-                value = stats.totalMatches.toString(),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        stats.lastTriggeredAt?.let { lastTriggeredAt ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.rule_details_stats_last_triggered),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = formatLastTriggered(lastTriggeredAt),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
+private fun ActivityContent(stats: RuleStats) {
+    val tokens = NotificappTheme.tokens
+    Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
+        StatTile(
+            label = stringResource(R.string.rule_details_stats_last_7_days),
+            value = stats.matchesLast7Days.toString(),
+            modifier = Modifier.weight(1f),
+        )
+        StatTile(
+            label = stringResource(R.string.rule_details_stats_last_30_days),
+            value = stats.matchesLast30Days.toString(),
+            modifier = Modifier.weight(1f),
+        )
+        StatTile(
+            label = stringResource(R.string.rule_details_stats_total),
+            value = stats.totalMatches.toString(),
+            modifier = Modifier.weight(1f),
+        )
+    }
+    stats.lastTriggeredAt?.let { lastTriggeredAt ->
         Text(
-            text = stringResource(R.string.rule_details_stats_split, stats.testModeMatches, stats.liveMatches),
+            text = stringResource(R.string.rule_details_stats_last_matched, formatLastTriggered(lastTriggeredAt)),
             style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (isDryRun) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isDryRun) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = tokens.colors.textSecondary,
         )
     }
 }
@@ -127,52 +103,27 @@ private val previewStats = RuleStats(
     lastTriggeredAt = System.currentTimeMillis(),
 )
 
-@Preview(showBackground = true)
 @Composable
-private fun RuleStatsCardPreview() {
+private fun ActivityPreviewContent(stats: RuleStats) {
     NotificappTheme {
-        RuleStatsCard(stats = previewStats, isDryRun = false, modifier = Modifier.padding(16.dp))
-    }
-}
-
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun RuleStatsCardPreviewDark() {
-    NotificappTheme {
-        RuleStatsCard(stats = previewStats, isDryRun = false, modifier = Modifier.padding(16.dp))
+        RuleActivitySection(stats = stats, modifier = Modifier.padding(NotificappTheme.tokens.spacing.gutter))
     }
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun RuleStatsCardDryRunPreview() {
-    NotificappTheme {
-        RuleStatsCard(stats = previewStats, isDryRun = true, modifier = Modifier.padding(16.dp))
-    }
-}
+private fun RuleActivityPreview() = ActivityPreviewContent(previewStats)
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun RuleStatsCardDryRunPreviewDark() {
-    NotificappTheme {
-        RuleStatsCard(stats = previewStats, isDryRun = true, modifier = Modifier.padding(16.dp))
-    }
-}
+private fun RuleActivityPreviewDark() = ActivityPreviewContent(previewStats)
 
 @Preview(showBackground = true)
 @Composable
-private fun RuleStatsCardEmptyPreview() {
-    NotificappTheme {
-        RuleStatsCard(stats = RuleStats(), isDryRun = false, modifier = Modifier.padding(16.dp))
-    }
-}
+private fun RuleActivityEmptyPreview() = ActivityPreviewContent(RuleStats())
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun RuleStatsCardEmptyPreviewDark() {
-    NotificappTheme {
-        RuleStatsCard(stats = RuleStats(), isDryRun = false, modifier = Modifier.padding(16.dp))
-    }
-}
+private fun RuleActivityEmptyPreviewDark() = ActivityPreviewContent(RuleStats())
 
 // endregion

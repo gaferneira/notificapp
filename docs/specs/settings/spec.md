@@ -12,7 +12,7 @@ The Settings hub SHALL fit a Pixel 7 at the default font scale without scrolling
 
 ### Requirement: Pause monitoring
 
-The status card SHALL be a single toggle row (the whole row toggles, `Role.Switch`) whose switch means "monitoring on" (checked when active, unchecked when paused; green track when on, amber when paused) and is bound, inverted, to the persisted global `monitoringPaused` preference, the same state controlled by the Quick Settings tile and the Home banner. While paused, new notifications SHALL NOT be captured, processed, or acted on.
+The status card SHALL be a single toggle row (the shared `StatusToggleRow` design-system component, also used by Rule Details; the whole row toggles, `Role.Switch`) whose switch means "monitoring on" (checked when active, unchecked when paused; green track when on, amber when paused) and is bound, inverted, to the persisted global `monitoringPaused` preference, the same state controlled by the Quick Settings tile and the Home banner. While paused, new notifications SHALL NOT be captured, processed, or acted on.
 
 #### Scenario: Pausing from Settings stops capture
 - GIVEN monitoring is active

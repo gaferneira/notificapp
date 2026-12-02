@@ -13,6 +13,7 @@ import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.RuleCondition
+import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiState
 import kotlinx.collections.immutable.persistentListOf
@@ -97,5 +98,37 @@ private fun ExcludeModePreview() = PreviewHost(
 private fun ManyAppsPreview() = PreviewHost(
     shortRule().copy(
         targetApps = (1..9).map { AppInfo("com.app$it", "App number $it") }.toPersistentList(),
+    ),
+)
+
+/** Sample rule shared by the screen previews. */
+internal fun previewRule(): Rule = Rule(
+    id = "preview",
+    name = "Bank payment alerts with a deliberately long name to check wrapping",
+    description = "Extracts the amount and merchant from card payment notifications.",
+    category = "Finance",
+    isDryRun = true,
+    targetApps = persistentListOf(AppInfo("com.bank.app", "Bank"), AppInfo("com.wallet", "Wallet")),
+    conditions = persistentListOf(
+        RuleCondition.ContentMatchCondition(
+            id = "c1",
+            condition = MatchingCondition.TEXT_CONTENT,
+            operator = MatchingOperator.CONTAINS,
+            values = listOf("payment"),
+        ),
+    ),
+    actions = persistentListOf(
+        RuleAction.createSaveData(
+            id = "a1",
+            fields = persistentListOf(
+                RuleField(
+                    id = "f1",
+                    name = "Amount",
+                    method = RuleField.ExtractionMethod.SmartAmountDetection(),
+                    isRequired = true,
+                ),
+            ),
+        ),
+        RuleAction.createFlashAlert(id = "a2", isEnabled = false),
     ),
 )

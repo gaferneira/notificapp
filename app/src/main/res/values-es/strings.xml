@@ -157,44 +157,42 @@
     <string name="export_webhooks_secrets_note">Nunca se incluyen los valores de autenticación ni de los encabezados.</string>
     <string name="export_webhooks_confirm">Exportar</string>
     <string name="export_webhooks_cancel">Cancelar</string>
-    <string name="rule_details_active_label">Regla activa</string>
     <string name="rule_details_scope_all">Todas las aplicaciones</string>
     <string name="rule_details_scope_include">Solo estas aplicaciones</string>
     <string name="rule_details_scope_exclude">Todas las aplicaciones excepto</string>
-    <string name="rule_details_section_summary">Resumen</string>
     <string name="rule_summary_action_disabled">%1$s (desactivada)</string>
     <plurals name="rule_details_scope_more_apps">
         <item quantity="one">+%d más</item>
         <item quantity="many">+%d más</item>
         <item quantity="other">+%d más</item>
     </plurals>
-    <string name="rule_details_section_expand_cd">Expandir %1$s</string>
-    <string name="rule_details_section_collapse_cd">Contraer %1$s</string>
-    <plurals name="rule_details_when_count">
-        <item quantity="one">%d condición</item>
-        <item quantity="many">%d de condiciones</item>
-        <item quantity="other">%d condiciones</item>
-    </plurals>
-    <plurals name="rule_details_do_count">
-        <item quantity="one">%d acción</item>
-        <item quantity="many">%d de acciones</item>
-        <item quantity="other">%d acciones</item>
-    </plurals>
-    <string name="rule_details_section_when">Cuando</string>
     <string name="rule_details_logic_all">Deben cumplirse todas las condiciones</string>
     <string name="rule_details_logic_any">Basta con que se cumpla una condición</string>
     <string name="rule_details_no_conditions">Sin condiciones</string>
-    <string name="rule_details_section_do">Hacer</string>
     <string name="rule_details_no_actions">Sin acciones</string>
     <string name="rule_details_action_disabled">Desactivada</string>
     <string name="rule_details_extracted_fields">Campos extraídos</string>
     <string name="rule_details_field_required">Obligatorio</string>
-    <string name="rule_details_section_info">Información</string>
-    <string name="rule_details_created">Creada</string>
-    <string name="rule_details_updated">Actualizada</string>
+    <string name="rule_details_status_active">Activa</string>
+    <string name="rule_details_status_testing">En pruebas (modo de prueba)</string>
+    <string name="rule_details_status_off">Desactivada</string>
+    <string name="rule_details_status_testing_subtitle">Solo se registra, sin acciones</string>
+    <plurals name="rule_details_go_live_row">
+        <item quantity="one">%1$d coincidencia de prueba · Activar</item>
+        <item quantity="many">%1$d de coincidencias de prueba · Activar</item>
+        <item quantity="other">%1$d coincidencias de prueba · Activar</item>
+    </plurals>
+    <string name="rule_details_section_activity">Actividad</string>
+    <string name="rule_details_section_how">Cómo funciona</string>
+    <string name="rule_details_conditions_more">+%1$d más</string>
+    <string name="rule_details_open_conditions">Ver condiciones</string>
+    <string name="rule_details_open_actions">Ver acciones</string>
+    <string name="rule_details_action_chip_disabled">%1$s · %2$s</string>
+    <string name="rule_details_conditions_title">Condiciones</string>
+    <string name="rule_details_actions_title">Acciones</string>
+    <string name="rule_details_stats_last_matched">Última coincidencia %1$s</string>
+    <string name="rule_details_metadata">Creada %1$s · Actualizada %2$s</string>
     <string name="rule_details_go_live">Activar</string>
-    <string name="rule_details_go_live_banner_title">Modo de prueba</string>
-    <string name="rule_details_go_live_banner_message">Esta regla está en modo de prueba: las coincidencias se registran, pero no se ejecuta ninguna acción. Actívala cuando estés conforme con los resultados.</string>
     <string name="rule_details_go_live_dialog_title">¿Activar la regla?</string>
     <plurals name="rule_details_go_live_dialog_actions">
         <item quantity="one">%1$d acción comenzará a ejecutarse de verdad en las notificaciones que coincidan:</item>
@@ -203,19 +201,11 @@
     </plurals>
     <string name="rule_details_go_live_dialog_no_actions">Esta regla no tiene acciones habilitadas, por lo que no se ejecutará nada. Las coincidencias se seguirán registrando y los datos se extraerán como hasta ahora.</string>
     <string name="rule_details_go_live_dialog_redaction">Después de extraer los datos, se eliminará el texto original de la notificación.</string>
-    <string name="rule_details_section_stats">Estadísticas</string>
     <string name="rule_details_stats_last_7_days">Últimos 7 días</string>
     <string name="rule_details_stats_last_30_days">Últimos 30 días</string>
     <string name="rule_details_stats_total">Total</string>
-    <string name="rule_details_stats_last_triggered">Última activación</string>
     <string name="rule_details_stats_today">Hoy %1$s</string>
-    <string name="rule_details_stats_split">Modo de prueba: %1$d · En vivo: %2$d</string>
-    <string name="rule_details_stats_empty">Aún no ha coincidido con ninguna notificación</string>
-    <plurals name="rule_details_go_live_banner_matches">
-        <item quantity="one">Ha coincidido con %1$d notificación en modo de prueba hasta ahora.</item>
-        <item quantity="many">Ha coincidido con %1$d de notificaciones en modo de prueba hasta ahora.</item>
-        <item quantity="other">Ha coincidido con %1$d notificaciones en modo de prueba hasta ahora.</item>
-    </plurals>
+    <string name="rule_details_stats_empty">Aún sin coincidencias</string>
     <string name="rule_details_go_live_success">La regla ya está activa</string>
     <string name="rule_details_error_go_live">No se pudo activar la regla</string>
     <string name="rule_details_delete_title">¿Eliminar la regla?</string>

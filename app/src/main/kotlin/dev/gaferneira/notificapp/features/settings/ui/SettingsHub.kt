@@ -4,11 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
@@ -20,22 +16,15 @@ import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Webhook
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.gaferneira.notificapp.R
@@ -44,6 +33,7 @@ import dev.gaferneira.notificapp.core.designsystem.component.GroupedListCard
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.component.StatusPillTone
+import dev.gaferneira.notificapp.core.designsystem.component.StatusToggleRow
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
 import dev.gaferneira.notificapp.domain.model.preferences.ThemePreference
@@ -127,9 +117,6 @@ private fun MonitoringToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = NotificappTheme.tokens
-    val colors = tokens.colors
-    val scheme = MaterialTheme.colorScheme
     val tone = when {
         !uiState.isNotificationListenerActive -> StatusPillTone.Error
         uiState.monitoringPaused -> StatusPillTone.Warning
@@ -152,50 +139,14 @@ private fun MonitoringToggleRow(
     } else {
         stringResource(R.string.settings_apps_none)
     }
-    val (container, content) = when (tone) {
-        StatusPillTone.Error -> scheme.errorContainer to scheme.onErrorContainer
-        StatusPillTone.Warning -> colors.warningContainer to colors.onWarningContainer
-        else -> colors.successContainer to colors.onSuccessContainer
-    }
-    val checked = !uiState.monitoringPaused
-    Row(
-        modifier = modifier
-            .testTag(SettingsTestTags.PAUSE_SWITCH)
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .heightIn(min = tokens.sizes.minTouchTarget),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
-    ) {
-        Box(
-            modifier = Modifier.size(tokens.sizes.minTouchTarget).background(container, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = content)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium, color = content)
-            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-        }
-        MonitoringSwitch(checked = checked)
-    }
-}
-
-/** Green when monitoring is on, amber when paused. Display-only: the row owns the toggle. */
-@Composable
-private fun MonitoringSwitch(checked: Boolean) {
-    val colors = NotificappTheme.tokens.colors
-    Switch(
-        checked = checked,
-        onCheckedChange = null,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = colors.success,
-            checkedThumbColor = colors.onAccent,
-            checkedBorderColor = colors.success,
-            uncheckedTrackColor = colors.warningContainer,
-            uncheckedThumbColor = colors.warning,
-            uncheckedBorderColor = colors.warning,
-        ),
+    StatusToggleRow(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        tone = tone,
+        checked = !uiState.monitoringPaused,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier.testTag(SettingsTestTags.PAUSE_SWITCH),
     )
 }
 

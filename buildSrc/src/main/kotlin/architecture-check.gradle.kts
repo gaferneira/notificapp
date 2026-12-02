@@ -172,7 +172,7 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
     // word of 3+ letters or whitespace-separated prose. @Preview functions are skipped; a line
     // may opt out with a trailing `// i18n-ignore` (technical samples such as JSON snippets).
     val hardcodedStringUiDirs =
-        listOf("ruleeditor", "settings", "appselection", "onboarding", "notificationdetail", "insights", "databrowser", "rules").map { File(srcDir, "dev/gaferneira/notificapp/features/$it/ui") }
+        listOf("ruleeditor", "settings", "appselection", "onboarding", "notificationdetail", "insights", "databrowser", "rules", "ruledetails").map { File(srcDir, "dev/gaferneira/notificapp/features/$it/ui") }
     hardcodedStringUiDirs.filter { it.exists() }.forEach { uiDir ->
         val literalRegex =
             Regex(
@@ -253,7 +253,7 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
     // numeric `.dp`/`.sp` literals are forbidden in their ui/ packages; `*Previews.kt` files are
     // exempt. Extend `migratedScreenDirs` as each screen migrates.
     val hardcodedVisualRegex = Regex("""Color\(0x|\b\d+(\.\d+)?\.(dp|sp)\b""")
-    val migratedScreenDirs = listOf("features/home/ui", "features/insights/ui", "features/rules/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
+    val migratedScreenDirs = listOf("features/home/ui", "features/insights/ui", "features/rules/ui", "features/ruledetails/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
     migratedScreenDirs.filter { it.exists() }.forEach { dir ->
         ktFiles(dir).filter { !it.name.endsWith("Previews.kt") }.forEach { f ->
             f.readLines().forEachIndexed { idx, line ->

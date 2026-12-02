@@ -1,0 +1,73 @@
+# rule-details Specification
+
+## Purpose
+
+Defines the read-only Rule Details screen opened from the Rules list: its layout, status toggle, dry-run "Go live" flow, activity tiles, the "How it works" When -> Do card with its Conditions and Actions bottom sheets, the metadata footer and the top-bar actions. Export, Duplicate and Delete semantics live in `rule-storage`; the rule model and app scope in `rule-conditions` and `rule-app-scope`.
+
+## Requirements
+
+### Requirement: Layout
+The screen SHALL show, top to bottom: a hero card (name, category pill, description limited to two lines that expand on tap when it overflows, the status toggle row and, in dry run, the Go live row); an Activity block (only when statistics loaded); a "How it works" section; and a muted "Created ... · Updated ..." footer. A typical rule (one condition, a couple of actions, short description) SHALL fit a Pixel 7 at the default font scale without scrolling. All user-visible text SHALL come from string resources (en + es) and the UI SHALL use design tokens only.
+
+#### Scenario: Typical rule fits without scrolling
+- **GIVEN** an active rule with one condition, two actions and statistics
+- **WHEN** the screen is shown on a default-size device
+- **THEN** the hero, Activity block, DO step and footer are all visible without scrolling
+
+### Requirement: Status toggle row
+The hero SHALL contain one toggle row (shared `StatusToggleRow`, the whole row toggles with `Role.Switch`) with a toned icon and title: "Active" (green) when active and live, "Testing (dry run)" (amber, subtitle "Logged only, no actions run") when active in dry run, "Off" (amber) when inactive. The switch is on exactly when the rule is active. Toggling SHALL send `OnToggleActiveClicked`.
+
+#### Scenario: Status per state
+- **GIVEN** a rule that is active / active in dry run / inactive
+- **WHEN** the screen is shown
+- **THEN** the row reads Active / Testing (dry run) / Off and the switch is on / on / off
+
+### Requirement: Go live row
+WHEN the rule is in dry run, the hero SHALL show a compact attention row ("N test matches · Go live", or just "Go live" without test matches) that sends `OnGoLiveClicked`, which opens the confirmation dialog listing the enabled actions (and noting raw-content deletion when enabled). Confirming saves the rule with dry run off. The row SHALL NOT be shown for live rules.
+
+#### Scenario: Dry-run rule offers Go live
+- **GIVEN** a rule in dry run
+- **WHEN** the user taps the Go live row
+- **THEN** the confirmation dialog opens; confirming turns dry run off and the row disappears
+
+### Requirement: Activity
+The Activity block SHALL show three tiles (last 7 days, last 30 days, total) and a "Last matched ..." line ("Today HH:mm" for same-day matches). WHEN the rule never matched it SHALL show a compact "No matches yet" line instead of the tiles.
+
+#### Scenario: Never matched
+- **GIVEN** statistics with zero total matches
+- **WHEN** the screen is shown
+- **THEN** "No matches yet" is shown and no tiles are rendered
+
+### Requirement: How it works
+One card SHALL show the When -> Do anatomy of the rules explainer (shared `FlowStepRow`: a WHEN chip and a DO chip of equal width, a drawn arrow linking them). The WHEN step SHALL show the app scope as chips (All apps / Only these apps / All apps except; up to 6 apps with icons, then "+N more"), then the combinator line (ALL/ANY, only with more than one condition), up to two condition lines and a muted "+N more" line for the rest ("No conditions" when empty). The DO step SHALL show one chip per action (icon and label; disabled actions muted and marked "Disabled") or "No actions". There is no summary sentence. Each step is one button: the WHEN step opens the Conditions bottom sheet and the DO step the Actions bottom sheet; which sheet is open is UI-local state and no ViewModel event is sent.
+
+#### Scenario: Steps summarise conditions and actions
+- **GIVEN** a rule with four conditions (ANY) and two actions, one disabled
+- **WHEN** the screen is shown
+- **THEN** the WHEN step shows the scope, "Any condition can match", the first two conditions and "+2 more"; the DO step shows two action chips, the disabled one muted and marked
+
+#### Scenario: Conditions sheet
+- **GIVEN** a rule with two conditions combined with ALL (or ANY)
+- **WHEN** the user taps the WHEN step
+- **THEN** the sheet lists every condition with its operator and values, headed by "All conditions must match" ("Any condition can match" for ANY); the logic line is omitted for a single condition
+
+#### Scenario: Actions sheet
+- **GIVEN** a rule with an enabled "Extract data" action with fields and a disabled action
+- **WHEN** the user taps the DO step
+- **THEN** the sheet lists each action with its label and description, the disabled one marked "Disabled", and the extracted fields (required ones marked) under "Extract data"
+
+### Requirement: Top bar
+The top bar SHALL offer Back, Edit (`OnEditClicked`) and an overflow menu ("More options") with Save to file, Share, Duplicate and Delete (in the error color). Edit and the menu SHALL be hidden until a rule is loaded. Delete sends `OnDeleteClicked`, which shows a confirmation dialog; confirming sends `OnDeleteConfirmed`.
+
+#### Scenario: Delete from the overflow menu
+- **GIVEN** a loaded rule
+- **WHEN** the user opens More options, taps Delete and confirms
+- **THEN** `OnDeleteClicked` then `OnDeleteConfirmed` are sent
+
+### Requirement: Loading and error states
+While the rule loads the screen SHALL show a progress indicator without Edit or the menu. WHEN loading fails it SHALL show the error message with a Retry action that sends `OnRetryClicked`. Statistics failing to load SHALL only hide the Activity block.
+
+#### Scenario: Load error
+- **GIVEN** loading the rule failed
+- **WHEN** the user taps Retry
+- **THEN** `OnRetryClicked` is sent
