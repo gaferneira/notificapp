@@ -1,6 +1,6 @@
 # Android QA automation plan
 
-**Status: first slice implemented.** The notification fixture ([`qa-fixture/`](../../qa-fixture/README.md)) and the four end-to-end checks below run on a local emulator. The Gradle-managed emulator and CI job are not set up yet. See [manual QA](manual-qa.md) for the current release checklist.
+**Status: first slice implemented.** The notification fixture ([`qa-fixture/`](../../qa-fixture/README.md)) and the two end-to-end checks below run on a local emulator. The Gradle-managed emulator and CI job are not set up yet. See [manual QA](manual-qa.md) for the current release checklist.
 
 ## Use a real notification fixture
 
@@ -25,7 +25,7 @@ Prefer the native test stack over adding Maestro as the main suite: the repo alr
 The checks live in `app/src/androidTest/kotlin/dev/gaferneira/notificapp/e2e/`. Run them against an emulator, not a personal phone:
 
 ```bash
-ANDROID_SERIAL=emulator-5554 scripts/qa-e2e.sh                                # all checks
+ANDROID_SERIAL=emulator-5554 scripts/qa-e2e.sh                                # both checks
 ANDROID_SERIAL=emulator-5554 scripts/qa-e2e.sh DismissWithEvidenceE2ETest     # one class
 ```
 
@@ -61,10 +61,8 @@ Fixtures must be deterministic: no `System.currentTimeMillis()` or other wall-cl
 ## End-to-end checks
 
 1. **Bank notification to typed record.** Post a synthetic alert and find it in Inbox. Create an extraction rule from that notification. Post a second alert with a unique marker and assert that the Data tab shows its typed amount, currency, and merchant. The currency is part of the typed amount value (for example `EUR 17.25`), not a separate field.
-2. **Dismiss with evidence.** Post a matching alert and a non-matching control with distinct markers. Verify that only the matching alert is absent from the shade, and that Notificapp records its dismiss outcome: the notification detail's summary shows the merged `Dismiss, Succeeded` chip, and the QA rule's "Rules that ran" row opens a trace whose Actions step shows what was recorded. Check the control remains visible so a notification-permission or posting failure can't make the test pass.
+2. **Dismiss with evidence, then rule check.** Create a Dismiss rule from a bank alert, then post a matching alert and a non-matching control with distinct markers. Verify that only the matching alert is absent from the shade, and that Notificapp records its dismiss outcome: the notification detail's summary shows the merged `Dismiss, Succeeded` chip, and the QA rule's "Rules that ran" row opens a trace whose Actions step shows what was recorded. Check the control remains visible so a notification-permission or posting failure can't make the test pass. Then open the control in the Inbox and the QA rule from its "Rules that didn't run" row (the rule covers the fixture app, so it is listed with its reason). Assert the rule check screen says it stopped at Conditions, names the rule and app in the subtitle, and that the failing condition shows what the notification had (`Saw: "QA Weather"`).
 
-3. **Settings navigation.** Open the Settings hub and assert the status card, General and More cards, with the About row visible without scrolling. Open Data & storage (loaded stats and the Backup row), then About, Open-source licenses (a known library listed, its license sheet opens) and back to the hub. Switch the theme through its sheet, check the row value follows, and restore the original theme so the device is left as found.
-
-4. **Rule check (rule debugger).** Create a `QA E2E` rule from a bank alert (its seeded title condition is scoped to the fixture app), then post a non-matching control alert and open it in the Inbox. Open the QA rule from its row under "Rules that didn't run" on the notification detail (the rule covers the fixture app, so it is listed there with its reason). Assert the rule check screen says it stopped at Conditions, names the rule and app in the subtitle, and that the failing condition shows what the notification had (`Saw: "QA Weather"`).
+Settings navigation (hub, Data & storage, About, licenses, theme sheet) is no longer an end-to-end check: it needs no second app or system UI, so it is covered by the Compose UI tests (`SettingsScreenContentTest` and siblings) and the Settings hub screenshot test (`ShotSettingsHubFitsPixel7`, proving the About row fits without scrolling). The rule check is folded into check 2 because both share the same setup.
 
 Wait for observable state with a bounded timeout rather than fixed sleeps. Clear fixture notifications and isolate test rules and data between runs. On failures, keep screenshots or targeted logs from the synthetic-only environment. Use the same fixture for the synthetic notifications in the [manual release checklist](manual-qa.md).

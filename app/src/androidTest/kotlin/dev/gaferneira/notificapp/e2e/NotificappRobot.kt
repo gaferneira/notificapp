@@ -53,30 +53,6 @@ internal class NotificappRobot(
         ui.waitGone(ui.text(R.string.settings_apps_value_none), "Settings showing the monitored apps after saving")
     }
 
-    /** Presses back and waits for [expected] (the screen being returned to), so the next step never races the transition. */
-    fun back(expected: BySelector, description: String) {
-        device.pressBack()
-        ui.require(expected, description)
-    }
-
-    /** Opens the Theme sheet from the hub's General card and waits for its options. */
-    fun openThemeSheet() {
-        ui.click(ui.text(R.string.settings_theme_title), "Theme row")
-        ui.require(ui.text(R.string.settings_theme_dark), "the theme sheet's Dark option")
-    }
-
-    /**
-     * Picks [option] in the open theme sheet and waits for it to close. "Light" is read nowhere on the hub except as
-     * the theme row's value, so the sheet is closed once Light is on screen only when it is the chosen option.
-     */
-    fun pickTheme(@StringRes option: Int) {
-        ui.click(ui.text(option), "theme option '${ui.str(option)}'")
-        val expectedLightNodes = if (option == R.string.settings_theme_light) 1 else 0
-        ui.poll("the theme sheet to close") {
-            ui.retryOnStale { device.findObjects(ui.text(R.string.settings_theme_light)).size == expectedLightNodes }
-        }
-    }
-
     private fun selectFixtureInPicker() {
         val search = ui.require(By.clazz("android.widget.EditText"), "app picker search field")
         search.text = FIXTURE_SEARCH
