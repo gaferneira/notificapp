@@ -12,6 +12,8 @@ package dev.gaferneira.notificapp.domain.model
  * @property timestamp When the notification was received
  * @property isProcessed Whether this notification has been processed by rules
  * @property appliedRulesCount Number of rules that have been applied to this notification
+ * @property outcome What the rules did with it (handled / dry run only / failed); only filled by the paged
+ *   inbox queries, [NotificationOutcome.None] elsewhere
  * @property utcOffsetMinutes Device zone offset from UTC, in minutes, at [timestamp] (capture time). Lets
  *   local-time logic (time-of-day/day-of-week conditions, insights) use the wall clock the user
  *   actually experienced, even after the device zone changes. Rows captured before it was stored restore as `0`.
@@ -28,6 +30,7 @@ data class Notification(
     val appliedRulesCount: Int = 0,
     val sbnKey: String? = null,
     val utcOffsetMinutes: Int,
+    val outcome: NotificationOutcome = NotificationOutcome.None,
 ) {
     val app = AppInfo(packageName, appName)
 

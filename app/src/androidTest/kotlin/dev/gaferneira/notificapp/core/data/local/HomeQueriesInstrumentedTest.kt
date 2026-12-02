@@ -4,6 +4,7 @@ import androidx.paging.PagingSource
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.gaferneira.notificapp.core.data.local.dao.NotificationWithOutcomeRow
 import dev.gaferneira.notificapp.core.data.local.entity.NotificationEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleExecutionEntity
@@ -151,9 +152,9 @@ class HomeQueriesInstrumentedTest {
         ids shouldBe listOf("n1", "n2")
     }
 
-    private suspend fun PagingSource<Int, NotificationEntity>.loadIds(): List<String> {
+    private suspend fun PagingSource<Int, NotificationWithOutcomeRow>.loadIds(): List<String> {
         val result = load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))
-        return (result as PagingSource.LoadResult.Page).data.map { it.id }
+        return (result as PagingSource.LoadResult.Page).data.map { it.notification.id }
     }
 
     private suspend fun insertMinimalRuleAndNotification(ruleId: String, notificationId: String) {

@@ -66,14 +66,26 @@ internal interface NotificationDao {
      * NULL or empty packageNames means no app filter.
      * NULL isProcessed means no status filter.
      * NULL since means no date bound; otherwise only notifications at or after it (epoch millis).
+     *
+     * Each row also carries its rule-outcome summary, computed by correlated sub-selects on the
+     * `rule_executions(notification_id)` index so a page costs one query (no N+1). A failed action is
+     * detected on the stored `action_results` JSON (`"outcome":"FAILED"`, the compact form written by
+     * `RuleExecutionMapper`); dry runs record no outcomes, so only live runs can match.
      */
     @Query(
         """
-        SELECT * FROM notifications 
-        WHERE (package_name IN (:packageNames) OR :hasPackageFilter = 0)
-        AND (:isProcessed IS NULL OR is_processed = :isProcessed)
-        AND (:since IS NULL OR timestamp >= :since)
-        ORDER BY timestamp DESC
+        SELECT n.*,
+            (SELECT COUNT(*) FROM rule_executions re WHERE re.notification_id = n.id) AS execution_count,
+            (SELECT COUNT(*) FROM rule_executions re WHERE re.notification_id = n.id AND re.was_dry_run = 0) AS live_execution_count,
+            EXISTS(
+                SELECT 1 FROM rule_executions re
+                WHERE re.notification_id = n.id AND re.action_results LIKE '%"outcome":"FAILED"%'
+            ) AS has_failed_action
+        FROM notifications n
+        WHERE (n.package_name IN (:packageNames) OR :hasPackageFilter = 0)
+        AND (:isProcessed IS NULL OR n.is_processed = :isProcessed)
+        AND (:since IS NULL OR n.timestamp >= :since)
+        ORDER BY n.timestamp DESC
     """,
     )
     fun getFilteredPaged(
@@ -81,7 +93,7 @@ internal interface NotificationDao {
         hasPackageFilter: Boolean,
         isProcessed: Boolean?,
         since: Long?,
-    ): PagingSource<Int, NotificationEntity>
+    ): PagingSource<Int, NotificationWithOutcomeRow>
 
     /**
      * Search paginated notifications with optional app and status filters, backed by the
@@ -90,7 +102,14 @@ internal interface NotificationDao {
      */
     @Query(
         """
-        SELECT n.* FROM notifications n
+        SELECT n.*,
+            (SELECT COUNT(*) FROM rule_executions re WHERE re.notification_id = n.id) AS execution_count,
+            (SELECT COUNT(*) FROM rule_executions re WHERE re.notification_id = n.id AND re.was_dry_run = 0) AS live_execution_count,
+            EXISTS(
+                SELECT 1 FROM rule_executions re
+                WHERE re.notification_id = n.id AND re.action_results LIKE '%"outcome":"FAILED"%'
+            ) AS has_failed_action
+        FROM notifications n
         JOIN notifications_fts fts ON n.rowid = fts.rowid
         WHERE (n.package_name IN (:packageNames) OR :hasPackageFilter = 0)
         AND (:isProcessed IS NULL OR n.is_processed = :isProcessed)
@@ -105,7 +124,7 @@ internal interface NotificationDao {
         hasPackageFilter: Boolean,
         isProcessed: Boolean?,
         since: Long?,
-    ): PagingSource<Int, NotificationEntity>
+    ): PagingSource<Int, NotificationWithOutcomeRow>
 
     /**
      * Get a specific notification by ID.

@@ -172,7 +172,7 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
     // word of 3+ letters or whitespace-separated prose. @Preview functions are skipped; a line
     // may opt out with a trailing `// i18n-ignore` (technical samples such as JSON snippets).
     val hardcodedStringUiDirs =
-        listOf("ruleeditor", "settings", "appselection", "onboarding", "notificationdetail", "insights", "databrowser", "rules", "ruledetails", "ruletrace").map { File(srcDir, "dev/gaferneira/notificapp/features/$it/ui") }
+        listOf("ruleeditor", "settings", "appselection", "onboarding", "notificationdetail", "insights", "databrowser", "rules", "ruledetails", "ruletrace", "inbox").map { File(srcDir, "dev/gaferneira/notificapp/features/$it/ui") }
     hardcodedStringUiDirs.filter { it.exists() }.forEach { uiDir ->
         val literalRegex =
             Regex(
@@ -253,7 +253,7 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
     // numeric `.dp`/`.sp` literals are forbidden in their ui/ packages; `*Previews.kt` files are
     // exempt. Extend `migratedScreenDirs` as each screen migrates.
     val hardcodedVisualRegex = Regex("""Color\(0x|\b\d+(\.\d+)?\.(dp|sp)\b""")
-    val migratedScreenDirs = listOf("features/home/ui", "features/insights/ui", "features/rules/ui", "features/ruledetails/ui", "features/ruletrace/ui", "features/notificationdetail/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
+    val migratedScreenDirs = listOf("features/home/ui", "features/insights/ui", "features/rules/ui", "features/ruledetails/ui", "features/ruletrace/ui", "features/notificationdetail/ui", "features/inbox/ui").map { File(srcDir, "dev/gaferneira/notificapp/$it") }
     migratedScreenDirs.filter { it.exists() }.forEach { dir ->
         ktFiles(dir).filter { !it.name.endsWith("Previews.kt") }.forEach { f ->
             f.readLines().forEachIndexed { idx, line ->
@@ -273,7 +273,7 @@ val architectureCheck =
         description = "Fails on NEW violations of Notificapp architecture rules not covered by Detekt " +
             "(data-layer visibility, dispatcher injection, MVI effect collection, platform statics in " +
             "ViewModels/domain, domain/features dependency direction, unmapped repository exceptions, " +
-            "contract purity, design-system styling, hardcoded rule-editor/settings/app-selection/onboarding/notification-detail/rules UI strings, core -> features imports, OnConflictStrategy.REPLACE in DAOs, design-system isolation, hardcoded visuals in migrated screens). Pre-existing violations are grandfathered in " +
+            "contract purity, design-system styling, hardcoded rule-editor/settings/app-selection/onboarding/notification-detail/rules/inbox UI strings, core -> features imports, OnConflictStrategy.REPLACE in DAOs, design-system isolation, hardcoded visuals in migrated screens). Pre-existing violations are grandfathered in " +
             "config/architecture/baseline.txt."
 
         val srcDir = file("src/main/kotlin")

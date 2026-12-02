@@ -295,14 +295,20 @@ internal class NotificappRobot(
         }
     }
 
-    /** Inbox opened from Insights starts with a "since" filter; drop every active filter chip so older entries show. */
+    /**
+     * Inbox opened from Insights starts with a "since" filter; drop every dismissible filter chip (since, app) so older
+     * entries show, then select the "All" status chip (the status filter has no remove chip, it is a quick-filter radio).
+     */
     private fun clearInboxFilters() {
         val removeChip = By.descStartsWith(ui.str(R.string.rules_filter_chip_remove_cd, ""))
-        repeat(MAX_FILTER_CHIPS) {
-            ui.find(removeChip, FILTER_CHIP_TIMEOUT_MS) ?: return
+        var removed = 0
+        while (removed < MAX_FILTER_CHIPS && ui.find(removeChip, FILTER_CHIP_TIMEOUT_MS) != null) {
             ui.retryOnStale { ui.find(removeChip, FILTER_CHIP_TIMEOUT_MS)?.click() }
             device.waitForIdle()
+            removed++
         }
+        ui.find(ui.text(R.string.status_all), FILTER_CHIP_TIMEOUT_MS)?.let { all -> ui.retryOnStale { all.click() } }
+        device.waitForIdle()
     }
 
     /**

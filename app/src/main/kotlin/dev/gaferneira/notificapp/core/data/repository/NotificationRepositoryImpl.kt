@@ -9,11 +9,13 @@ import dev.gaferneira.notificapp.core.common.Failure
 import dev.gaferneira.notificapp.core.common.toFailureResult
 import dev.gaferneira.notificapp.core.data.local.dao.FtsQuerySanitizer
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
+import dev.gaferneira.notificapp.core.data.local.dao.NotificationWithOutcomeRow
 import dev.gaferneira.notificapp.core.data.local.entity.NotificationEntity
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.Notification
+import dev.gaferneira.notificapp.domain.model.NotificationOutcome
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -322,6 +324,17 @@ private fun NotificationEntity.toModel(): Notification = Notification(
     appliedRulesCount = this.appliedRulesCount,
     sbnKey = this.sbnKey,
     utcOffsetMinutes = this.utcOffsetMinutes,
+)
+
+/**
+ * Convert a paged inbox row (notification plus its rule-outcome aggregates) to the Domain Model.
+ */
+internal fun NotificationWithOutcomeRow.toModel(): Notification = notification.toModel().copy(
+    outcome = NotificationOutcome(
+        executionCount = executionCount,
+        liveExecutionCount = liveExecutionCount,
+        hasFailedAction = hasFailedAction,
+    ),
 )
 
 /**

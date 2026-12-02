@@ -133,15 +133,16 @@ Notificapp lets users create automation rules that act on the notifications thei
 * **Technical Spec Reference:** `docs/specs/recurring-notification-suggestions/`
 
 ### Notification Inbox & Detail
-* **User Experience:** The user browses a time-grouped list of every captured notification, with:
+* **User Experience:** The user browses every captured notification, newest first, as compact rows grouped by day (Today / Yesterday / date headers; each row shows app icon, title, time, "App · preview" and an outcome indicator: green "N rules" when handled, amber "Dry run", red "Failed", nothing when no rule ran), with:
   * Search by text
+  * Quick chips: All / Handled / Not handled, plus dismissible "Since <date>" and app chips
   * Filter bottom sheet (scrollable, with a pinned footer: Clear all + "Show N notifications" live match count; edits are a draft that only applies on confirm, and the applied filter is persisted):
-    * Status: single-select All / Processed / Unprocessed
+    * Status: single-select All / Handled / Not handled
     * Apps: pick one or more source apps from a searchable list showing each app's notification count (notifications from ANY selected app)
-  * Active filters shown as dismissible chips under the search field (tap to remove one), with a count badge on the filter button
+  * Date window and app filters shown as dismissible chips next to the status chips (tap to remove one), with a count badge on the filter button
   * Per-visit date window: Home's "Last 7 days" tiles open the Inbox limited to that same window (a "Since <date>" chip, never persisted; removing it or "Clear filters" shows everything again)
   * When a filter or search hides every notification, a "Nothing matches your filters" state with a "Clear filters" action that resets the filters and the search at once (distinct from the "No notifications yet" state)
-  * A warning banner if notification access has been revoked
+  * An attention row at the top if notification access has been revoked (tap to open settings)
   * Tapping an item opens Notification Detail, outcome first: a compact header (app, absolute and relative time, title and text cut at three lines, tap to expand; if a rule removed the content after extraction it says which rule did so instead), then a one-sentence summary ("Handled by 2 rules · 1 in dry run") with one chip per action that really ran (failure wins over success), a "Data saved" list (each field once; conflicting values name their rule), "Rules that ran" rows (Ran / Dry run / Failed / Deleted rule status, action icons tinted by outcome, tap for why it ran) and, found automatically, "Rules that didn't run": every rule covering the app without an execution, with a one-line reason (off, excludes the app, first failing condition, matches now but the rule changed, text removed), five rows then "+N more"; when no rule covers the app it says so. When no rule ran, the summary card carries a "Create rule from this notification" button (the overflow offers "Create rule from this" only when a rule ran). The overflow menu has Open app, Re-run current rules, Create rule from this (when a rule ran) and Delete
   * "Re-run current rules" (overflow menu) re-evaluates the active rules against the stored notification without saving anything or running actions, and shows the result in a bottom sheet: per rule, each field as Unchanged / Changed (was, now) / New / Removed, the actions it would run, rules that match now but were never recorded, and recorded rules that no longer match. "Update extracted data" (after a confirmation that actions won't run) replaces the stored values of existing matches only; it is unavailable when the content was removed
   * Top-bar menu: Open app (only if the app is launchable) and Delete (with confirmation). A notification that is missing or deleted while open shows a message with "Go back"; a read failure offers Retry

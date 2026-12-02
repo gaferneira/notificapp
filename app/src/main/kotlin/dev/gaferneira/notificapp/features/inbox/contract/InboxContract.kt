@@ -67,6 +67,8 @@ sealed interface InboxFilterChip {
 
 /**
  * UI representation of a notification item.
+ *
+ * @property outcome What the rules did with it, for the row's trailing indicator
  */
 @Immutable
 data class NotificationItem(
@@ -76,24 +78,37 @@ data class NotificationItem(
     val title: String?,
     val content: String?,
     val timestamp: Long,
-    val formattedTime: String,
-    val isProcessed: Boolean,
-    /** Number of rules that have been applied to this notification */
-    val appliedRulesCount: Int = 0,
+    val outcome: InboxOutcome = InboxOutcome.NotHandled,
 )
 
 /**
+ * What the rules did with a notification, summarised for the inbox row. Precedence when several
+ * apply: [Failed] over [Handled] over [DryRunOnly] over [NotHandled].
+ */
+sealed interface InboxOutcome {
+    /** No rule ran on it. */
+    data object NotHandled : InboxOutcome
+
+    /** At least one rule ran its actions; [ruleCount] rules were applied. */
+    data class Handled(val ruleCount: Int) : InboxOutcome
+
+    /** Rules matched but only in dry-run (test) mode, so no action ran. */
+    data object DryRunOnly : InboxOutcome
+
+    /** At least one action of a rule that ran failed. */
+    data object Failed : InboxOutcome
+}
+
+/**
  * Sealed class representing items in the paginated inbox list.
- * Used with PagingData.insertSeparators() to add time headers.
+ * Used with PagingData.insertSeparators() to add day headers.
  */
 sealed class InboxListItem {
     /**
-     * Time header showing a 2-hour window (e.g., "10 March 18:00").
+     * Header opening a calendar day (device time zone). The UI turns [epochDay] into
+     * "Today", "Yesterday" or a locale-aware date.
      */
-    data class TimeHeader(
-        val timestamp: Long,
-        val label: String,
-    ) : InboxListItem()
+    data class DayHeader(val epochDay: Long) : InboxListItem()
 
     /**
      * A notification row in the list.

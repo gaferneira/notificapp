@@ -14,9 +14,6 @@
     <ID>LongMethod:AddFieldBottomSheet.kt$@Composable private fun PreviewResultCard( result: AddFieldContract.PreviewResult, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:AddFieldBottomSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AddFieldBottomSheetContent( uiState: UiState, onEvent: (UiEvent) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:AddFieldViewModel.kt$AddFieldViewModel$private fun initialize(field: RuleField?, notification: Notification?)</ID>
-    <ID>LongMethod:InboxScreen.kt$@Composable private fun NotificationCard( notification: NotificationItem, onClick: () -&gt; Unit, )</ID>
-    <ID>LongMethod:InboxScreen.kt$@Composable private fun NotificationColumn( notifications: LazyPagingItems&lt;InboxListItem&gt;, onNotificationClick: (String) -&gt; Unit, )</ID>
-    <ID>LongMethod:InboxScreen.kt$@Preview(showBackground = true, name = "Inbox Preview - Direct Items") @Composable fun PreviewInboxScreenDirect()</ID>
     <ID>LongMethod:SettingsScreen.kt$@Composable private fun AboutCard()</ID>
     <ID>LongMethod:SettingsScreen.kt$@Composable private fun MonitoredAppsCard( appsCount: Int, onSelectApps: () -&gt; Unit, )</ID>
     <ID>LongMethod:SnoozeConfig.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun SnoozeDurationSelector( selectedMinutes: Int, onDurationChange: (Int) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
@@ -30,13 +27,11 @@
     <ID>SpreadOperator:DatabaseModule.kt$DatabaseModule$(*APP_DATABASE_MIGRATIONS)</ID>
     <ID>SpreadOperator:UiText.kt$UiText$(id = id, *args)</ID>
     <ID>SpreadOperator:UiText.kt$UiText$(id, *args)</ID>
-    <ID>SwallowedException:InboxScreen.kt$e: Exception</ID>
     <ID>SwallowedException:RuleMatcher.kt$RuleMatcher$e: Exception</ID>
     <ID>SwallowedException:UserPreferencesLocalDataSource.kt$UserPreferencesLocalDataSource$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AddFieldViewModel.kt$AddFieldViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CollectOneOffEffects.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:FieldExtractor.kt$FieldExtractor$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:InboxScreen.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:NotificappListenerService.kt$NotificappListenerService$e: Exception</ID>
     <ID>TooGenericExceptionCaught:NotificationDetailViewModel.kt$NotificationDetailViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:NotificationRepositoryImpl.kt$NotificationRepositoryImpl$e: Exception</ID>
@@ -51,7 +46,6 @@
     <ID>TooGenericExceptionCaught:WebhookRepositoryImpl.kt$WebhookRepositoryImpl$e: Exception</ID>
     <ID>TooGenericExceptionThrown:Resource.kt$Resource$throw Exception("Data is null")</ID>
     <ID>UnusedParameter:AddFieldBottomSheet.kt$onClose: () -&gt; Unit</ID>
-    <ID>UnusedPrivateProperty:InboxScreen.kt$val appendState = notifications.loadState.append</ID>
     <ID>UseCheckOrError:ActionDispatcherTest.kt$ActionDispatcherTest.ThrowingExecutor$throw IllegalStateException("boom")</ID>
   </CurrentIssues>
 </SmellBaseline>
