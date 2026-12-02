@@ -93,6 +93,24 @@ The system SHALL show all saved webhooks in a list reachable from Settings, and 
 - WHEN the user opens the Webhook List screen
 - THEN that webhook's row shows no delivery indicator
 
+### Requirement: Webhook screens follow the design system
+The Webhook List and Webhook Editor SHALL use design-system components and tokens only (ADR 017; enforced by `architectureCheck` rules 9 and 13). The list SHALL show each webhook in one grouped card with its name, host (never the URL path or query, which may carry a token), delivery pill and needs-setup flag; a skeleton while loading; an explainer with an add action when empty (what a webhook is, and that data leaves the device only when a rule sends it); and a reassurance state when the list fails to load. The editor SHALL group fields into Endpoint, Query parameters, Custom headers, Authentication and Test sections, pick the HTTP method and auth type in bottom sheets, and keep the latest test outcome visible as a status pill in addition to the snackbar. Behavior of every requirement in this spec is unchanged.
+
+#### Scenario: List row never prints the URL path
+- GIVEN a webhook with url "https://hooks.slack.com/services/T0/B0/secret-token"
+- WHEN the user opens the Webhook List screen
+- THEN the row shows "hooks.slack.com" and not "secret-token"
+
+#### Scenario: Empty list explains webhooks
+- GIVEN no saved webhooks
+- WHEN the user opens the Webhook List screen
+- THEN an explanation and an "Add webhook" action are shown
+
+#### Scenario: Test outcome stays visible
+- GIVEN the user sent a test payload that failed with HTTP 500
+- WHEN the snackbar is gone
+- THEN the Test section still shows "Failed: HTTP 500" until the next test starts
+
 ### Requirement: Manual retry of queued deliveries
 The system SHALL show, on each Webhook List row whose webhook has unresolved (queued) deliveries, a "N queued" line with a "Retry" action. Tapping Retry SHALL retry only that webhook's unresolved deliveries immediately (a manual retry re-sends all of them, including permanently failed ones) and SHALL confirm with a message stating how many deliveries are being retried ("Retrying N deliveries…", or "Retrying 1 delivery…"). A row with no queued deliveries SHALL show neither the line nor the action.
 

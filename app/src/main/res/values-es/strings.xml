@@ -1751,4 +1751,73 @@
     <string name="rule_details_health_action_apps">Elegir apps supervisadas</string>
     <string name="rule_details_health_action_settings">Abrir Ajustes</string>
     <string name="rule_details_health_action_edit">Editar regla</string>
+
+    <!-- Webhook list -->
+    <string name="webhook_list_title">Webhooks</string>
+    <string name="webhook_list_add">Añadir webhook</string>
+    <string name="webhook_list_delete_cd">Eliminar %1$s</string>
+    <string name="webhook_list_loading_description">Cargando webhooks</string>
+    <string name="webhook_list_empty_title">Aún no hay webhooks</string>
+    <string name="webhook_list_empty_message">Un webhook envía los datos de una notificación a un servicio que elijas, como Home Assistant o Slack. Los datos salen de este dispositivo solo cuando una regla los envía.</string>
+    <string name="webhook_list_error_title">No se pudieron cargar los webhooks</string>
+    <string name="webhook_list_error_message">Tus webhooks están a salvo en este dispositivo. Sal de esta pantalla y vuelve a abrirla para intentarlo de nuevo.</string>
+    <string name="webhook_list_needs_setup">Requiere configuración</string>
+    <string name="webhook_list_needs_setup_detail">Importado sin credenciales. Inactivo hasta que lo guardes.</string>
+    <string name="webhook_delivery_delivered">Entregado</string>
+    <string name="webhook_delivery_config_error">Error de configuración</string>
+    <string name="webhook_delivery_unreachable">Inaccesible</string>
+    <string name="webhook_delivery_with_time">%1$s · %2$s</string>
+    <string name="webhook_list_queued">%1$d en cola</string>
+    <string name="webhook_list_retry">Reintentar</string>
+    <plurals name="webhook_list_retry_cd">
+        <item quantity="one">Reintentar %1$d entrega en cola de %2$s</item>
+        <item quantity="other">Reintentar %1$d entregas en cola de %2$s</item>
+    </plurals>
+    <string name="webhook_delete_title">¿Eliminar webhook?</string>
+    <string name="webhook_delete_message">Esta acción no se puede deshacer.</string>
+    <string name="webhook_delete_confirm">Eliminar</string>
+    <string name="webhook_delete_cancel">Cancelar</string>
+
+    <!-- Webhook editor -->
+    <string name="webhook_editor_title_edit">Editar webhook</string>
+    <string name="webhook_editor_loading_description">Cargando webhook</string>
+    <string name="webhook_editor_endpoint_title">Destino</string>
+    <string name="webhook_editor_endpoint_subtitle">Adónde se envían los datos de una notificación coincidente.</string>
+    <string name="webhook_editor_name">Nombre</string>
+    <string name="webhook_editor_url">URL</string>
+    <string name="webhook_editor_method">Método HTTP</string>
+    <string name="webhook_editor_query_title">Parámetros de consulta</string>
+    <string name="webhook_editor_query_subtitle">Se añaden a la URL de cada solicitud.</string>
+    <string name="webhook_editor_query_add">Añadir parámetro de consulta</string>
+    <string name="webhook_editor_query_remove_cd">Quitar parámetro de consulta</string>
+    <string name="webhook_editor_headers_title">Encabezados personalizados</string>
+    <string name="webhook_editor_headers_subtitle">Se envían con cada solicitud.</string>
+    <string name="webhook_editor_headers_add">Añadir encabezado</string>
+    <string name="webhook_editor_headers_remove_cd">Quitar encabezado</string>
+    <string name="webhook_editor_key">Clave</string>
+    <string name="webhook_editor_value">Valor</string>
+    <string name="webhook_editor_auth_title">Autenticación</string>
+    <string name="webhook_editor_auth_subtitle">El valor se guarda en este dispositivo y está oculto por defecto.</string>
+    <string name="webhook_editor_auth_type">Tipo de autenticación</string>
+    <string name="webhook_editor_auth_none">Ninguna</string>
+    <string name="webhook_editor_auth_api_key">Encabezado de clave de API</string>
+    <string name="webhook_editor_auth_bearer">Token Bearer</string>
+    <string name="webhook_editor_auth_header_name">Nombre del encabezado</string>
+    <string name="webhook_editor_auth_value">Valor</string>
+    <string name="webhook_editor_auth_show_cd">Mostrar valor</string>
+    <string name="webhook_editor_auth_hide_cd">Ocultar valor</string>
+    <string name="webhook_editor_test_title">Prueba</string>
+    <string name="webhook_editor_test_subtitle">Envía una carga de ejemplo para comprobar la URL, la autenticación y la conexión.</string>
+    <string name="webhook_editor_test_action">Enviar carga de prueba</string>
+    <string name="webhook_editor_test_sending">Enviando…</string>
+    <string name="webhook_editor_save">Guardar</string>
+    <string name="webhook_editor_saving">Guardando…</string>
+    <string name="webhook_test_success">Prueba enviada: HTTP %1$d</string>
+    <string name="webhook_test_malformed_body">Error: respuesta mal formada</string>
+    <string name="webhook_test_server_error">Error: HTTP %1$d</string>
+    <string name="webhook_test_network_error">Error: sin conexión</string>
+    <string name="webhook_test_invalid_header">Error: valor de encabezado no válido</string>
+    <string name="webhook_test_invalid_url">Error: URL no válida</string>
+    <string name="webhook_test_local_network_denied">Error: acceso a la red local denegado</string>
+    <string name="webhook_test_tls_error">Error: fallo de TLS o del certificado</string>
 </resources>

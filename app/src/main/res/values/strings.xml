@@ -1731,4 +1731,73 @@
     <string name="rule_details_health_action_apps">Choose monitored apps</string>
     <string name="rule_details_health_action_settings">Open Settings</string>
     <string name="rule_details_health_action_edit">Edit rule</string>
+
+    <!-- Webhook list -->
+    <string name="webhook_list_title">Webhooks</string>
+    <string name="webhook_list_add">Add webhook</string>
+    <string name="webhook_list_delete_cd">Delete %1$s</string>
+    <string name="webhook_list_loading_description">Loading webhooks</string>
+    <string name="webhook_list_empty_title">No webhooks yet</string>
+    <string name="webhook_list_empty_message">A webhook sends a notification\'s data to a service you choose, like Home Assistant or Slack. Data leaves this device only when a rule sends it.</string>
+    <string name="webhook_list_error_title">Couldn\'t load webhooks</string>
+    <string name="webhook_list_error_message">Your webhooks are safe on this device. Leave and reopen this screen to try again.</string>
+    <string name="webhook_list_needs_setup">Needs setup</string>
+    <string name="webhook_list_needs_setup_detail">Imported without credentials. Inactive until you save it.</string>
+    <string name="webhook_delivery_delivered">Delivered</string>
+    <string name="webhook_delivery_config_error">Config error</string>
+    <string name="webhook_delivery_unreachable">Unreachable</string>
+    <string name="webhook_delivery_with_time">%1$s · %2$s</string>
+    <string name="webhook_list_queued">%1$d queued</string>
+    <string name="webhook_list_retry">Retry</string>
+    <plurals name="webhook_list_retry_cd">
+        <item quantity="one">Retry %1$d queued delivery for %2$s</item>
+        <item quantity="other">Retry %1$d queued deliveries for %2$s</item>
+    </plurals>
+    <string name="webhook_delete_title">Delete webhook?</string>
+    <string name="webhook_delete_message">This cannot be undone.</string>
+    <string name="webhook_delete_confirm">Delete</string>
+    <string name="webhook_delete_cancel">Cancel</string>
+
+    <!-- Webhook editor -->
+    <string name="webhook_editor_title_edit">Edit webhook</string>
+    <string name="webhook_editor_loading_description">Loading webhook</string>
+    <string name="webhook_editor_endpoint_title">Endpoint</string>
+    <string name="webhook_editor_endpoint_subtitle">Where a matching notification\'s data is sent.</string>
+    <string name="webhook_editor_name">Name</string>
+    <string name="webhook_editor_url">URL</string>
+    <string name="webhook_editor_method">HTTP method</string>
+    <string name="webhook_editor_query_title">Query parameters</string>
+    <string name="webhook_editor_query_subtitle">Added to the URL of every request.</string>
+    <string name="webhook_editor_query_add">Add query parameter</string>
+    <string name="webhook_editor_query_remove_cd">Remove query parameter</string>
+    <string name="webhook_editor_headers_title">Custom headers</string>
+    <string name="webhook_editor_headers_subtitle">Sent with every request.</string>
+    <string name="webhook_editor_headers_add">Add header</string>
+    <string name="webhook_editor_headers_remove_cd">Remove header</string>
+    <string name="webhook_editor_key">Key</string>
+    <string name="webhook_editor_value">Value</string>
+    <string name="webhook_editor_auth_title">Authentication</string>
+    <string name="webhook_editor_auth_subtitle">The value is stored on this device and hidden by default.</string>
+    <string name="webhook_editor_auth_type">Auth type</string>
+    <string name="webhook_editor_auth_none">None</string>
+    <string name="webhook_editor_auth_api_key">API key header</string>
+    <string name="webhook_editor_auth_bearer">Bearer token</string>
+    <string name="webhook_editor_auth_header_name">Header name</string>
+    <string name="webhook_editor_auth_value">Value</string>
+    <string name="webhook_editor_auth_show_cd">Show value</string>
+    <string name="webhook_editor_auth_hide_cd">Hide value</string>
+    <string name="webhook_editor_test_title">Test</string>
+    <string name="webhook_editor_test_subtitle">Send a sample payload to check the URL, authentication and connection.</string>
+    <string name="webhook_editor_test_action">Send test payload</string>
+    <string name="webhook_editor_test_sending">Sending…</string>
+    <string name="webhook_editor_save">Save</string>
+    <string name="webhook_editor_saving">Saving…</string>
+    <string name="webhook_test_success">Test sent: HTTP %1$d</string>
+    <string name="webhook_test_malformed_body">Failed: malformed response</string>
+    <string name="webhook_test_server_error">Failed: HTTP %1$d</string>
+    <string name="webhook_test_network_error">Failed: no connection</string>
+    <string name="webhook_test_invalid_header">Failed: invalid header value</string>
+    <string name="webhook_test_invalid_url">Failed: invalid URL</string>
+    <string name="webhook_test_local_network_denied">Failed: local network access denied</string>
+    <string name="webhook_test_tls_error">Failed: TLS/certificate error</string>
 </resources>

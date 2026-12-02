@@ -263,6 +263,7 @@ Notificapp lets users create automation rules that act on the notifications thei
   * **Delivery Status Indicator:** At-a-glance status of the most recent delivery attempt (Never attempted, Delivered, Configuration error, or Unreachable)
   * **Needs setup:** A webhook created by importing a shared rule has no credentials; it is flagged in the list and never delivers until the user saves it from the editor
   * **Manual Retry:** A webhook with queued (unresolved) deliveries shows "N queued" and a Retry button in the list; tapping it retries all of that webhook's queued deliveries immediately, including failed ones and confirms with a snackbar
+  * **Screens:** the list shows each webhook's name, host (never the URL path), delivery pill and needs-setup flag in one grouped card, with a loading skeleton, an explainer empty state and a load-error state; the editor groups Endpoint, Query parameters, Custom headers, Authentication (masked value) and Test sections, with the latest test outcome kept visible as a status pill
 * **System Trigger:** User navigates to Settings → Webhooks, or clicks to add/edit a webhook while configuring a rule action.
 * **Technical Spec Reference:** `docs/specs/webhook-management/`
 
