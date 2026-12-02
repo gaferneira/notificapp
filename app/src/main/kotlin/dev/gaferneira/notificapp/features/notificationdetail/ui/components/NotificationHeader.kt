@@ -1,22 +1,17 @@
 package dev.gaferneira.notificapp.features.notificationdetail.ui.components
 
 import android.icu.text.DateFormat
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,61 +20,63 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
-import dev.gaferneira.notificapp.core.ui.coil.AppIconData
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
+import dev.gaferneira.notificapp.core.ui.components.AppIcon
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.RuleRef
+import dev.gaferneira.notificapp.features.notificationdetail.ui.NotificationDetailTestTags
 import dev.gaferneira.notificapp.util.timeAgo
 import java.util.Date
 import java.util.Locale
 
-private const val COLLAPSED_CONTENT_LINES = 6
+private const val COLLAPSED_CONTENT_LINES = 3
 
 /**
- * The captured notification: source app, absolute + relative time, title and selectable content
- * that collapses past [COLLAPSED_CONTENT_LINES] lines. When a rule scrubbed the content it explains
- * why the text is gone instead.
+ * The captured notification, compact: source app, absolute + relative time, title and text (three lines,
+ * tap to expand). When a rule scrubbed the content it explains why the text is gone instead.
  */
 @Composable
-internal fun NotificationCard(
+internal fun NotificationHeader(
     notification: Notification,
     redactedByRule: RuleRef?,
     modifier: Modifier = Modifier,
 ) {
-    NotificappCard(modifier = modifier) {
+    val tokens = NotificappTheme.tokens
+    NotificappCard(modifier = modifier.testTag(NotificationDetailTestTags.HEADER)) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppIconAsync(packageName = notification.packageName, appName = notification.appName)
+            AppIcon(packageName = notification.packageName, appName = notification.appName, size = tokens.sizes.appIcon)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = notification.appName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
+                    color = tokens.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = rememberPostedAt(notification.timestamp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.colors.textSecondary,
                 )
             }
         }
-        SelectionContainer {
-            Column(modifier = Modifier.padding(top = 12.dp)) {
-                if (notification.isContentRedacted) {
-                    RedactedNotice(redactedByRule)
-                } else {
-                    NotificationText(notification)
-                }
+        Column(modifier = Modifier.padding(top = tokens.spacing.md), verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs)) {
+            if (notification.isContentRedacted) {
+                RedactedNotice(redactedByRule)
+            } else {
+                NotificationText(notification)
             }
         }
     }
@@ -87,13 +84,14 @@ internal fun NotificationCard(
 
 @Composable
 private fun NotificationText(notification: Notification) {
+    val tokens = NotificappTheme.tokens
     val title = notification.title
     val content = notification.content
     if (title == null && content == null) {
         Text(
             text = stringResource(R.string.notification_detail_no_text),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = tokens.colors.textSecondary,
         )
     }
     if (title != null) {
@@ -101,52 +99,49 @@ private fun NotificationText(notification: Notification) {
             text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
+            color = tokens.colors.textPrimary,
         )
     }
     if (content != null) {
-        ExpandableText(text = content, modifier = Modifier.padding(top = if (title != null) 4.dp else 0.dp))
+        ExpandableText(text = content)
     }
 }
 
+/** Text that shows [COLLAPSED_CONTENT_LINES] lines and toggles by tapping itself, but only when it is cut. */
 @Composable
 private fun ExpandableText(text: String, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var overflows by remember { mutableStateOf(false) }
-    Column(modifier = modifier) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_CONTENT_LINES,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-        )
-        if (overflows || expanded) {
-            TextButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(
-                    text = stringResource(
-                        if (expanded) R.string.notification_detail_show_less else R.string.notification_detail_show_more,
-                    ),
-                )
-            }
-        }
-    }
+    val toggleLabel = stringResource(if (expanded) R.string.notification_detail_show_less else R.string.notification_detail_show_more)
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = NotificappTheme.tokens.colors.textSecondary,
+        maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_CONTENT_LINES,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        modifier = modifier.then(
+            if (overflows || expanded) {
+                Modifier.clickable(onClickLabel = toggleLabel, role = Role.Button) { expanded = !expanded }
+            } else {
+                Modifier
+            },
+        ),
+    )
 }
 
 @Composable
 private fun RedactedNotice(redactedByRule: RuleRef?) {
+    val tokens = NotificappTheme.tokens
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Default.VisibilityOff,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            tint = tokens.colors.textSecondary,
+            modifier = Modifier.size(tokens.sizes.iconSmall),
         )
         Text(
             text = if (redactedByRule != null) {
@@ -155,37 +150,7 @@ private fun RedactedNotice(redactedByRule: RuleRef?) {
                 stringResource(R.string.notification_detail_redacted_generic)
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** Source-app icon loaded off the main thread by Coil, with a letter avatar while loading or on failure. */
-@Composable
-private fun AppIconAsync(packageName: String, appName: String, modifier: Modifier = Modifier) {
-    SubcomposeAsyncImage(
-        model = AppIconData(packageName),
-        contentDescription = null,
-        modifier = modifier.size(48.dp),
-        loading = { LetterAvatar(appName) },
-        error = { LetterAvatar(appName) },
-    )
-}
-
-@Composable
-private fun LetterAvatar(appName: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.secondaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = appName.firstOrNull()?.uppercase().orEmpty(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = tokens.colors.textSecondary,
         )
     }
 }

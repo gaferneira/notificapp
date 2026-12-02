@@ -13,6 +13,8 @@ import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.SelectedApp
+import dev.gaferneira.notificapp.domain.repository.NotificationRepository
+import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
@@ -29,8 +31,12 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -394,5 +400,124 @@ class TraceRuleUseCaseTest {
         coEvery { broken.getRule(any()) } throws RuntimeException("boom")
 
         useCase(broken)("r1", "n1").exceptionOrNull().shouldBeInstanceOf<Failure.UnknownException>()
+    }
+    private fun ruleWith(
+        id: String,
+        isActive: Boolean = true,
+        apps: List<AppInfo>? = null,
+        isIncludeMode: Boolean = true,
+        title: String = "Payment",
+    ): Rule = createTestRule(
+        id = id,
+        name = "Rule $id",
+        conditions = listOf(titleContains(title)),
+        actions = listOf(createTestAction(id = "a-$id", type = ActionType.DISMISS_NOTIFICATION)),
+        isActive = isActive,
+        targetApps = apps,
+        isIncludeMode = isIncludeMode,
+    )
+
+    @Test
+    fun `traceNotRun traces every covering rule without an execution, in one pass`() = runTest {
+        val other = AppInfo("com.other", "Other")
+        val bank = AppInfo("com.bank", "Bank")
+        rules.setRules(
+            listOf(
+                ruleWith("ran"),
+                ruleWith("off", isActive = false),
+                ruleWith("miss", title = "Invoice"),
+                ruleWith("only-bank", apps = listOf(bank)),
+                ruleWith("only-other", apps = listOf(other), title = "Invoice"),
+                ruleWith("except-bank", apps = listOf(bank), isIncludeMode = false),
+                ruleWith("except-other", apps = listOf(other), isIncludeMode = false),
+            ),
+        )
+        notifications.setNotifications(listOf(notification()))
+        executions.setExecutions("n1", listOf(RuleExecution(id = "e1", notificationId = "n1", ruleId = "ran", ruleName = "Rule ran")))
+
+        val traced = useCase().traceNotRun("n1").getOrThrow()
+
+        traced.map { it.rule.id } shouldBe listOf("except-bank", "except-other", "miss", "off", "only-bank")
+        traced.associate { it.rule.id to it.report.firstFailure?.kind } shouldBe mapOf(
+            "except-bank" to TraceStepKind.APP_SCOPE,
+            "except-other" to null,
+            "miss" to TraceStepKind.CONDITIONS,
+            "off" to TraceStepKind.RULE_STATE,
+            "only-bank" to null,
+        )
+        traced.all { it.report.notificationId == "n1" } shouldBe true
+    }
+
+    @Test
+    fun `traceNotRun flags rules scoped to other apps only when their conditions match, listing them first`() = runTest {
+        val other = AppInfo("com.other", "Other")
+        rules.setRules(
+            listOf(
+                ruleWith("a-miss", title = "Invoice"),
+                ruleWith("z-wrong-app", apps = listOf(other)),
+                ruleWith("wrong-app-off", apps = listOf(other), isActive = false),
+                ruleWith("hidden", apps = listOf(other), title = "Invoice"),
+                ruleWith("except-other-hit", apps = listOf(other), isIncludeMode = false),
+            ),
+        )
+        notifications.setNotifications(listOf(notification()))
+
+        val traced = useCase().traceNotRun("n1").getOrThrow()
+
+        traced.map { it.rule.id } shouldBe listOf("wrong-app-off", "z-wrong-app", "a-miss", "except-other-hit")
+        traced.associate { it.rule.id to it.isWrongApp } shouldBe mapOf(
+            "wrong-app-off" to true,
+            "z-wrong-app" to true,
+            "a-miss" to false,
+            "except-other-hit" to false,
+        )
+        traced.first { it.rule.id == "z-wrong-app" }.report.firstFailure?.kind shouldBe TraceStepKind.APP_SCOPE
+    }
+
+    @Test
+    fun `traceNotRun reports the same step results as tracing the rule on its own`() = runTest {
+        val miss = ruleWith("miss", title = "Invoice")
+        rules.setRules(listOf(miss))
+        notifications.setNotifications(listOf(notification()))
+
+        val batch = useCase().traceNotRun("n1").getOrThrow().single().report
+        val single = useCase()("miss", "n1").getOrThrow()
+
+        batch shouldBe single
+    }
+
+    @Test
+    fun `traceNotRun loads the notification and the executions once however many rules there are`() = runTest {
+        val countingNotifications = mockk<NotificationRepository>()
+        coEvery { countingNotifications.getNotification("n1") } returns Result.success(notification())
+        rules.setRules((1..4).map { ruleWith("r$it") })
+        val countingExecutions = mockk<RuleExecutionRepository>()
+        every { countingExecutions.observeExecutionsForNotification("n1") } returns flowOf(emptyList())
+        val useCase = TraceRuleUseCase(rules, countingNotifications, countingExecutions, selectedApps, preferences, RuleEngine(), dispatcher)
+
+        useCase.traceNotRun("n1").getOrThrow().size shouldBe 4
+
+        coVerify(exactly = 1) { countingNotifications.getNotification("n1") }
+        verify(exactly = 1) { countingExecutions.observeExecutionsForNotification("n1") }
+    }
+
+    @Test
+    fun `traceNotRun with no covering rules is an empty success`() = runTest {
+        notifications.setNotifications(listOf(notification()))
+
+        useCase().traceNotRun("n1").getOrThrow() shouldBe emptyList()
+    }
+
+    @Test
+    fun `traceNotRun fails with not found for a missing notification and maps repository failures`() = runTest {
+        useCase().traceNotRun("missing").exceptionOrNull().shouldBeInstanceOf<RuleTraceFailure.NotificationNotFound>()
+
+        notifications.setNotifications(listOf(notification()))
+        val broken = mockk<RuleRepository>()
+        coEvery { broken.getAllRules() } returns Result.failure(IllegalStateException("db"))
+        useCase(broken).traceNotRun("n1").exceptionOrNull().shouldBeInstanceOf<Failure.ApplicationException>()
+
+        coEvery { broken.getAllRules() } throws RuntimeException("boom")
+        useCase(broken).traceNotRun("n1").exceptionOrNull().shouldBeInstanceOf<Failure.UnknownException>()
     }
 }

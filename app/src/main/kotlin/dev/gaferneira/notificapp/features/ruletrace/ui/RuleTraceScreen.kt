@@ -5,20 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -35,9 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.designsystem.component.ErrorStateCard
-import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
-import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
@@ -103,26 +94,19 @@ internal fun RuleTraceScreenContent(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when (uiState.loadStatus) {
-                LoadStatus.LOADING -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                LoadStatus.LOADING -> RuleTraceSkeleton(Modifier.fillMaxSize())
                 LoadStatus.LOADED -> RuleTraceContent(uiState = uiState, onEvent = onEvent)
-                LoadStatus.RULE_NOT_FOUND -> NotFoundState(
+                LoadStatus.RULE_NOT_FOUND -> RuleTraceNotFoundState(
                     title = stringResource(R.string.rule_trace_rule_missing_title),
                     message = stringResource(R.string.rule_trace_rule_missing_message),
                     onBack = { onEvent(UiEvent.OnBackClicked) },
                 )
-                LoadStatus.NOTIFICATION_NOT_FOUND -> NotFoundState(
+                LoadStatus.NOTIFICATION_NOT_FOUND -> RuleTraceNotFoundState(
                     title = stringResource(R.string.rule_trace_notification_missing_title),
                     message = stringResource(R.string.rule_trace_notification_missing_message),
                     onBack = { onEvent(UiEvent.OnBackClicked) },
                 )
-                LoadStatus.ERROR -> ErrorStateCard(
-                    title = stringResource(R.string.rule_trace_error_title),
-                    message = stringResource(R.string.rule_trace_error_message),
-                    retryLabel = stringResource(R.string.rule_trace_retry),
-                    onRetry = { onEvent(UiEvent.OnRetryClicked) },
-                    isRetrying = false,
-                    modifier = Modifier.padding(NotificappTheme.tokens.spacing.gutter),
-                )
+                LoadStatus.ERROR -> RuleTraceErrorState(onRetry = { onEvent(UiEvent.OnRetryClicked) })
             }
         }
     }
@@ -189,26 +173,6 @@ private fun RuleTraceContent(uiState: UiState, onEvent: (UiEvent) -> Unit, modif
         }
         uiState.source?.let { source ->
             item(key = "source") { SourceCard(source = source, modifier = Modifier.padding(top = tokens.spacing.sm)) }
-        }
-    }
-}
-
-@Composable
-private fun NotFoundState(title: String, message: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val tokens = NotificappTheme.tokens
-    NotificappCard(modifier = modifier.padding(tokens.spacing.gutter)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md)) {
-            IconBadge(icon = Icons.Filled.SearchOff)
-            Text(text = title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary)
-        }
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = tokens.colors.textSecondary,
-            modifier = Modifier.padding(top = tokens.spacing.md),
-        )
-        Button(onClick = onBack, modifier = Modifier.padding(top = tokens.spacing.md)) {
-            Text(stringResource(R.string.rule_trace_go_back))
         }
     }
 }

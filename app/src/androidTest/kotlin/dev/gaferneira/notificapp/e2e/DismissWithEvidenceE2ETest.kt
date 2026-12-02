@@ -3,10 +3,8 @@ package dev.gaferneira.notificapp.e2e
 import androidx.test.uiautomator.By
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.e2e.QaFixture.Companion.newMarker
-import io.kotest.matchers.ints.shouldBeLessThan
 import org.junit.Rule
 import org.junit.Test
-import kotlin.math.abs
 
 /**
  * Check 2 of docs/release/qa-automation.md: dismiss with evidence.
@@ -54,16 +52,12 @@ class DismissWithEvidenceE2ETest {
         e2e.app.openInbox()
         e2e.app.openNotificationDetail(matchingMarker)
         val ui = e2e.ui
-        ui.scrollTo(By.text(ruleName), "rule '$ruleName' among the matched rules")
-        val dismiss = ui.scrollTo(ui.text(R.string.action_type_dismiss_label), "Dismiss action in the execution list")
-        val sameRow = ui.retryOnStale {
-            ui.device.findObjects(ui.text(R.string.notification_detail_outcome_success))
-                .minOfOrNull { abs(it.visibleBounds.centerY() - dismiss.visibleBounds.centerY()) } ?: Int.MAX_VALUE
-        }
-        sameRow shouldBeLessThan ROW_TOLERANCE_PX
-    }
-
-    private companion object {
-        const val ROW_TOLERANCE_PX = 40
+        // The outcome summary carries a merged "Dismiss, Succeeded" chip
+        val dismiss = ui.str(R.string.action_type_dismiss_label)
+        val succeeded = ui.str(R.string.notification_detail_outcome_success)
+        ui.require(By.desc(ui.str(R.string.notification_detail_action_with_outcome, dismiss, succeeded)), "the Dismiss succeeded chip")
+        // And the QA rule's row opens its trace, whose Actions step shows what was recorded
+        e2e.app.openRuleTraceFromRow(ruleName)
+        ui.scrollTo(ui.text(R.string.rule_trace_summary_actions_recorded), "the recorded Actions step")
     }
 }

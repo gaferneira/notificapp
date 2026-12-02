@@ -154,3 +154,7 @@ private fun NotFoundPreview() = Host(UiState(loadStatus = LoadStatus.RULE_NOT_FO
 @RuleTraceThemes
 @Composable
 private fun ErrorPreview() = Host(UiState(loadStatus = LoadStatus.ERROR))
+
+@RuleTraceThemes
+@Composable
+private fun LoadingPreview() = Host(UiState(loadStatus = LoadStatus.LOADING))

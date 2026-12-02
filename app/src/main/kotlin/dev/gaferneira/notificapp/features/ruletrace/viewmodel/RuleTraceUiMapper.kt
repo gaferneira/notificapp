@@ -47,6 +47,15 @@ internal object RuleTraceUiMapper {
         )
     }
 
+    /**
+     * Only the one-sentence answer, for callers that list many rules (the notification detail's "didn't run" rows)
+     * and have no use for the rest of the screen state. Same logic as [toUiState], so both always agree.
+     */
+    fun verdictFor(report: RuleTraceReport, rule: Rule): Verdict {
+        val fieldNames = rule.saveDataFields().associate { it.id to it.name }
+        return verdict(report, report.steps.map { it.toUi(appName = "", fieldNames = fieldNames) })
+    }
+
     /** The failing step is open; with no failure, anything worth a look (warning / inconclusive) is. */
     private fun initiallyExpanded(report: RuleTraceReport): Set<TraceStepKind> {
         report.firstFailure?.let { return setOf(it.kind) }

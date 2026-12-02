@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.ExtractionPreview
 import dev.gaferneira.notificapp.domain.model.Notification
+import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleExecution
 import dev.gaferneira.notificapp.domain.model.RuleField
 
@@ -49,24 +50,67 @@ object NotificationDetailContract {
         DELETE_FAILED,
     }
 
-    /**
-     * A rule offered by the "Check a rule" picker. [appliesToApp] says whether the rule's app scope includes
-     * this notification's app; those rules are listed first.
-     */
-    data class RuleChoice(
-        val id: String,
-        val name: String,
-        val isActive: Boolean,
-        val isDryRun: Boolean,
-        val appliesToApp: Boolean,
+    /** One line explaining why a rule that covers this notification's app did not run on it. */
+    sealed interface NotRunReason {
+        /** The rule is switched off. */
+        data object Off : NotRunReason
+
+        /** The rule's app scope excludes this notification's app. */
+        data object ExcludedApp : NotRunReason
+
+        /**
+         * A condition did not match. [condition] is the first leaf that failed (null when unknown); [noneMatched] is
+         * true when the rule needs ANY condition and none matched. [fieldNames] resolves extracted-value conditions.
+         */
+        data class ConditionFailed(
+            val condition: RuleCondition?,
+            val noneMatched: Boolean,
+            val fieldNames: Map<String, String>,
+            /** How many other top-level conditions the rule has besides [condition]. */
+            val otherConditions: Int = 0,
+        ) : NotRunReason
+
+        /** The rule would match today: [ruleChanged] says it was edited after the notification arrived. */
+        data class WouldMatchNow(val ruleChanged: Boolean) : NotRunReason
+
+        /** Cannot be judged: the notification's text was removed by a rule. */
+        data object Inconclusive : NotRunReason
+
+        /**
+         * The rule's conditions match this notification, but its app scope lists other apps only: the usual reason
+         * a rule "should have" run and didn't.
+         */
+        data object WrongApp : NotRunReason
+
+        /** None of the above. */
+        data object Other : NotRunReason
+    }
+
+    /** A rule that covers this notification's app but has no execution for it, with the reason. */
+    data class NotRunRuleUi(val ruleId: String, val ruleName: String, val reason: NotRunReason)
+
+    /** Progress of the automatic "rules that didn't run" analysis; never blocks the rest of the screen. */
+    enum class NotRunStatus { LOADING, LOADED, FAILED }
+
+    /** The merged result of every execution: what was done by real runs (dry runs run nothing), what was saved. */
+    data class OutcomeSummary(
+        /** Every execution, one per row of "Rules that ran", dry runs and deleted rules included. */
+        val handledCount: Int = 0,
+        /** How many of [handledCount] were dry runs. */
+        val dryRunCount: Int = 0,
+        /** One entry per action type that really ran, merged across executions. */
+        val actions: List<ActionResultChip> = emptyList(),
+        val savedData: List<SavedField> = emptyList(),
     )
 
-    /** The rule picker sheet: loading, loaded ([rules], possibly empty) or [failed]. */
-    data class RulePicker(
-        val isLoading: Boolean = true,
-        val rules: List<RuleChoice> = emptyList(),
-        val failed: Boolean = false,
-    )
+    /** An action type with its merged outcome (failure wins over success over suppressed over skipped). */
+    data class ActionResultChip(val type: ActionType, val outcome: ActionOutcome)
+
+    /** A saved field shown once; several [values] only when rules saved different values under the same name. */
+    data class SavedField(val name: String, val values: List<SavedValue>)
+
+    /** [ruleName] is set only when the field has several values, to tell them apart. */
+    data class SavedValue(val text: String, val ruleName: String?)
 
     /** A rule referenced by id with its (possibly unknown) name. */
     data class RuleRef(val id: String, val name: String)
@@ -89,8 +133,11 @@ object NotificationDetailContract {
         val previewFailure: PreviewFailure? = null,
         /** Inline progress of "Update extracted data". */
         val isApplyingUpdate: Boolean = false,
-        /** The "Check a rule" sheet; `null` when closed. */
-        val rulePicker: RulePicker? = null,
+        /** What the rules that ran did, merged; see [OutcomeSummary]. */
+        val outcome: OutcomeSummary = OutcomeSummary(),
+        /** Rules covering this app that did not run on this notification, by name; meaningful once [notRunStatus] is LOADED. */
+        val rulesNotRun: List<NotRunRuleUi> = emptyList(),
+        val notRunStatus: NotRunStatus = NotRunStatus.LOADING,
     ) {
         val isLoading: Boolean get() = loadStatus == LoadStatus.LOADING
 
@@ -189,20 +236,11 @@ object NotificationDetailContract {
         /** Delete this notification (the UI confirms first); navigates back on success. */
         data object OnDeleteNotificationClicked : UiEvent()
 
-        /** Open the details screen of a rule that matched. */
-        data class OnOpenRuleClicked(val ruleId: String) : UiEvent()
-
         /** Open the app that posted the notification. */
         data object OnOpenSourceAppClicked : UiEvent()
 
-        /** Open the rule picker of "Check a rule" (also retries a failed load). */
-        data object OnCheckRuleClicked : UiEvent()
-
-        /** A rule was picked: close the picker and open its rule check for this notification. */
-        data class OnRuleChosen(val ruleId: String) : UiEvent()
-
-        /** Close the rule picker without choosing. */
-        data object OnRulePickerDismissed : UiEvent()
+        /** Retry the "rules that didn't run" analysis after it failed. */
+        data object OnRetryNotRunClicked : UiEvent()
 
         /** Open the rule check of a rule that matched (why it ran). */
         data class OnOpenRuleTraceClicked(val ruleId: String) : UiEvent()

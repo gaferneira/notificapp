@@ -50,12 +50,12 @@ The screen SHALL show a notice when a rule removed the notification's text, and 
 When a real execution is recorded for this rule and notification, the Actions step SHALL show each recorded outcome (Done, Failed, Skipped, Suppressed). Otherwise it SHALL list the enabled actions as "Would run", "Record only" in dry run, or "Not checked" when the conditions did not match.
 
 ### Requirement: Entry points
-The screen SHALL open from: Notification detail overflow menu "Check a rule" (rule picker, rules that apply to the notification's app first, then others, each with On / Off / On, dry run), and "Why did it run?" on a matched rule's card; and Rule details overflow menu "Test against a notification" (picker of the most recent stored notifications from the rule's apps, newest first, each with the source app icon; at most 30). The top bar SHALL offer Back, Share and "Edit rule" (opens the rule editor). A missing rule or notification SHALL show a not-found state with Go back; a failed load SHALL show an error with Retry; Share and Edit SHALL be hidden until loaded.
+The screen SHALL open from: Notification detail: a row under "Rules that ran" (why it ran), a row under "Rules that didn't run" (why not; the reason line is derived from this trace's verdict, computed for all candidate rules in one `TraceRuleUseCase.traceNotRun` pass; candidates include rules scoped to other apps whose conditions match, flagged "wrong app"); and Rule details overflow menu "Test against a notification" (picker of the most recent stored notifications from the rule's apps, newest first, each with the source app icon; at most 30). The top bar SHALL offer Back, Share and "Edit rule" (opens the rule editor). WHILE loading it SHALL show a layout-matched skeleton (verdict card and timeline rows, announced as "Loading the check"). A missing rule or notification SHALL show a friendly not-found empty state with Go back and no Retry; a failed load SHALL show an error card with Retry; Share and Edit SHALL be hidden until loaded.
 
 #### Scenario: From notification detail
 - **GIVEN** a stored notification and at least one rule
-- **WHEN** the user chooses "Check a rule" and picks a rule
-- **THEN** the picker closes and the rule check for that rule and notification opens
+- **WHEN** the user taps a row under "Rules that ran" or "Rules that didn't run"
+- **THEN** the rule check for that rule and notification opens
 
 ### Requirement: Share is redacted
 Share SHALL send plain English text with the structure, outcomes and the rule's own configuration (rule name, source app name and package, condition wording, field names, action types). It SHALL NOT include notification content: no title, body, "Saw" values or extracted values.

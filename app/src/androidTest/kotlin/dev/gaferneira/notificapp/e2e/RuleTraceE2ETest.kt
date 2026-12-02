@@ -40,8 +40,8 @@ class RuleTraceE2ETest {
         e2e.app.openInbox()
         e2e.app.openNotificationDetail(controlMarker)
 
-        // When the QA rule is checked against it
-        e2e.app.checkRuleOnOpenNotification(ruleName)
+        // When the QA rule is opened from its "Rules that didn't run" row
+        e2e.app.openRuleTraceFromRow(ruleName)
 
         // Then the verdict says it stopped at Conditions, with the rule and app named in the subtitle
         val ui = e2e.ui

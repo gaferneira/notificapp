@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
-import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.ExtractedDataUpdate
 import dev.gaferneira.notificapp.domain.model.ExtractionPreview
@@ -21,54 +20,103 @@ import dev.gaferneira.notificapp.domain.model.UnmatchedExecution
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.ExecutionWithDetails
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.ExtractedFieldDisplay
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.LoadStatus
+import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunReason
+import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunRuleUi
+import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunStatus
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.RuleRef
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.TriggeredActionDisplay
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiState
 import dev.gaferneira.notificapp.features.notificationdetail.ui.components.TestRulesPreviewContent
+import dev.gaferneira.notificapp.features.notificationdetail.viewmodel.summarizeOutcome
 
 private val sampleNotification = Notification(
     id = "n1",
     packageName = "com.example.bank",
     appName = "Example Bank",
     title = "Card purchase",
-    content = "You spent \$42.50 at Corner Cafe on card ending 1234. Available balance: \$1,203.10.",
+    content = "You spent \$42.50 at Corner Cafe on card ending 1234. Available balance: \$1,203.10. Tap to see your recent transactions and manage your card settings.",
     rawContent = "Card purchase You spent \$42.50 at Corner Cafe on card ending 1234.",
     timestamp = System.currentTimeMillis() - 3 * 60 * 60 * 1000L,
     utcOffsetMinutes = 0,
 )
 
-private fun sampleExecution(id: String, name: String, ruleDeleted: Boolean, dryRun: Boolean = false) = RuleExecution(
-    id = id,
-    notificationId = "n1",
+@Suppress("LongParameterList") // preview builder: one defaulted knob per scenario
+private fun sampleDetails(
+    id: String,
+    name: String,
+    ruleDeleted: Boolean = false,
+    dryRun: Boolean = false,
+    failedAction: Boolean = false,
+    amount: String = "42.50",
+) = ExecutionWithDetails(
+    execution = RuleExecution(
+        id = id,
+        notificationId = "n1",
+        ruleId = "r-$id".takeUnless { ruleDeleted },
+        ruleName = name,
+        actionResults = emptyList(),
+        wasDryRun = dryRun,
+    ),
     ruleId = "r-$id".takeUnless { ruleDeleted },
     ruleName = name,
-    actionResults = listOf(
-        ActionResult("a1", ActionType.SAVE_DATA, ActionOutcome.SUCCESS),
-        ActionResult("a2", ActionType.CREATE_ALARM, ActionOutcome.SUPPRESSED),
-    ),
-    wasDryRun = dryRun,
-)
-
-private fun sampleDetails(id: String, name: String, ruleDeleted: Boolean = false, dryRun: Boolean = false) = ExecutionWithDetails(
-    execution = sampleExecution(id, name, ruleDeleted, dryRun),
-    ruleId = "r-$id".takeUnless { ruleDeleted },
-    ruleName = name,
-    extractedFields = listOf(
-        ExtractedFieldDisplay("amount", "Amount", FieldType.NUMBER, "42.50"),
-        ExtractedFieldDisplay("when", "Purchase date", FieldType.DATE, "2026-10-05"),
-        ExtractedFieldDisplay(null, "Merchant", FieldType.STRING, "Corner Cafe"),
-    ),
+    extractedFields = if (dryRun) {
+        emptyList()
+    } else {
+        listOf(
+            ExtractedFieldDisplay("amount", "Amount", FieldType.NUMBER, amount),
+            ExtractedFieldDisplay("merchant", "Merchant", FieldType.STRING, "Corner Cafe"),
+        )
+    },
     triggeredActions = listOf(
         TriggeredActionDisplay("a1", ActionType.SAVE_DATA, if (dryRun) null else ActionOutcome.SUCCESS),
-        TriggeredActionDisplay("a2", ActionType.CREATE_ALARM, if (dryRun) null else ActionOutcome.SUPPRESSED),
-        TriggeredActionDisplay("a3", ActionType.SEND_WEBHOOK, null),
+        TriggeredActionDisplay(
+            "a2",
+            ActionType.DISMISS_NOTIFICATION,
+            if (dryRun) {
+                null
+            } else if (failedAction) {
+                ActionOutcome.FAILED
+            } else {
+                ActionOutcome.SUCCESS
+            },
+        ),
     ),
 )
 
-private val loadedState = UiState(
+private val notRunRules = listOf(
+    NotRunRuleUi("n-1", "Large spends", NotRunReason.ConditionFailed(null, noneMatched = false, fieldNames = emptyMap())),
+    NotRunRuleUi("n-2", "Night mode alerts", NotRunReason.Off),
+    NotRunRuleUi("n-3", "Everything but Example Bank", NotRunReason.ExcludedApp),
+    NotRunRuleUi("n-4", "Weekend spends", NotRunReason.WouldMatchNow(ruleChanged = true)),
+    NotRunRuleUi("n-5", "Card activity", NotRunReason.Inconclusive),
+    NotRunRuleUi("n-6", "Travel purchases", NotRunReason.ConditionFailed(null, noneMatched = true, fieldNames = emptyMap())),
+    NotRunRuleUi("n-7", "Cash withdrawals", NotRunReason.Other),
+)
+
+private fun loadedState(
+    executions: List<ExecutionWithDetails>,
+    rulesNotRun: List<NotRunRuleUi> = emptyList(),
+    notRunStatus: NotRunStatus = NotRunStatus.LOADED,
+    notification: Notification = sampleNotification,
+    redactedByRule: RuleRef? = null,
+) = UiState(
     loadStatus = LoadStatus.LOADED,
-    notification = sampleNotification,
-    executions = listOf(sampleDetails("e1", "Bank purchases"), sampleDetails("e2", "Old promo cleaner", ruleDeleted = true)),
+    notification = notification,
+    executions = executions,
+    outcome = summarizeOutcome(executions),
+    rulesNotRun = rulesNotRun,
+    notRunStatus = notRunStatus,
+    redactedByRule = redactedByRule,
+)
+
+private val matchedState = loadedState(
+    executions = listOf(
+        sampleDetails("e1", "Bank purchases"),
+        sampleDetails("e2", "Spending tracker", amount = "42.5"),
+        sampleDetails("e3", "Trial alerts", dryRun = true),
+        sampleDetails("e4", "Old promo cleaner", ruleDeleted = true),
+    ),
+    rulesNotRun = notRunRules,
 )
 
 private val samplePreview = ExtractionPreview(
@@ -112,47 +160,72 @@ private fun PreviewContent(state: UiState, isAppLaunchable: Boolean = true) {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Large font", showBackground = true, fontScale = 1.6f)
 @Composable
-private fun NotificationDetailPreview() = PreviewContent(loadedState)
+private fun MatchedWithDryRunPreview() = PreviewContent(matchedState)
 
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Large font", showBackground = true, fontScale = 1.6f)
 @Composable
-private fun NotificationDetailDarkPreview() = PreviewContent(loadedState)
-
-@Preview(showBackground = true, fontScale = 1.6f)
-@Composable
-private fun NotificationDetailLargeFontPreview() = PreviewContent(loadedState)
-
-@Preview(showBackground = true)
-@Composable
-private fun NotificationDetailRedactedPreview() = PreviewContent(
-    loadedState.copy(
-        notification = sampleNotification.copy(title = null, content = null, rawContent = ""),
-        redactedByRule = RuleRef("r-e1", "Bank purchases"),
-        executions = listOf(sampleDetails("e1", "Bank purchases").copy(wasRedactionSource = true)),
+private fun FailedActionPreview() = PreviewContent(
+    loadedState(
+        executions = listOf(sampleDetails("e1", "Bank purchases", failedAction = true)),
+        rulesNotRun = notRunRules.take(2),
     ),
 )
 
-@Preview(showBackground = true)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Large font", showBackground = true, fontScale = 1.6f)
 @Composable
-private fun NotificationDetailDryRunPreview() = PreviewContent(
-    loadedState.copy(executions = listOf(sampleDetails("e1", "Bank purchases", dryRun = true))),
+private fun NothingRanWithReasonsPreview() = PreviewContent(loadedState(executions = emptyList(), rulesNotRun = notRunRules))
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Large font", showBackground = true, fontScale = 1.6f)
+@Composable
+private fun NoRulesCoverTheAppPreview() = PreviewContent(loadedState(executions = emptyList()))
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Large font", showBackground = true, fontScale = 1.6f)
+@Composable
+private fun RedactedPreview() = PreviewContent(
+    loadedState(
+        executions = listOf(sampleDetails("e1", "Bank purchases")),
+        notification = sampleNotification.copy(title = null, content = null, rawContent = ""),
+        redactedByRule = RuleRef("r-e1", "Bank purchases"),
+    ),
 )
 
-@Preview(showBackground = true)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Large font", showBackground = true, fontScale = 1.6f)
 @Composable
-private fun NotificationDetailEmptyPreview() = PreviewContent(loadedState.copy(executions = emptyList()))
+private fun NotRunFailedPreview() = PreviewContent(
+    loadedState(executions = listOf(sampleDetails("e1", "Bank purchases")), notRunStatus = NotRunStatus.FAILED),
+)
 
-@Preview(showBackground = true)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun NotificationDetailNotFoundPreview() = PreviewContent(UiState(loadStatus = LoadStatus.NOT_FOUND))
+private fun NotRunLoadingPreview() = PreviewContent(loadedState(executions = emptyList(), notRunStatus = NotRunStatus.LOADING))
 
-@Preview(showBackground = true)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun NotificationDetailGonePreview() = PreviewContent(UiState(loadStatus = LoadStatus.NOT_FOUND))
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun NotificationDetailErrorPreview() = PreviewContent(UiState(loadStatus = LoadStatus.ERROR))
 
-@Preview(showBackground = true)
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun NotificationDetailLoadingPreview() = PreviewContent(UiState())
 

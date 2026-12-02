@@ -15,6 +15,7 @@ import dev.gaferneira.notificapp.domain.model.MatchingCondition
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleExecution
+import dev.gaferneira.notificapp.domain.model.RuleSummary
 import dev.gaferneira.notificapp.domain.model.appScope
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
@@ -30,6 +31,20 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+
+/** A rule with the trace of why it did (or didn't) run on one notification. */
+data class TracedRule(val rule: Rule, val report: RuleTraceReport) {
+    /**
+     * The rule is scoped to OTHER apps (an "only these apps" list without this one) yet its conditions match this
+     * notification: the likeliest reason the user expected it to run. An "except" list that names the app is a
+     * deliberate exclusion, not this.
+     */
+    val isWrongApp: Boolean
+        get() {
+            val scope = report.steps.filterIsInstance<TraceStep.AppScope>().firstOrNull() ?: return false
+            return !scope.included && scope.scope !is RuleSummary.AppScope.Except
+        }
+}
 
 /**
  * Replays [ruleId] against the stored [notificationId] and assembles a [RuleTraceReport]: captured,
@@ -59,18 +74,15 @@ class TraceRuleUseCase @Inject constructor(
 ) {
 
     suspend operator fun invoke(ruleId: String, notificationId: String): Result<RuleTraceReport> = try {
-        val notification = notificationRepository.getNotification(notificationId)
-            .getOrElse { return Result.failure(Failure.analyzeCause(it)) }
-            ?: return Result.failure(RuleTraceFailure.NotificationNotFound(notificationId))
+        val notification = loadNotification(notificationId).getOrElse { return Result.failure(it) }
         val rule = ruleRepository.getRule(ruleId)
             .getOrElse { return Result.failure(Failure.analyzeCause(it)) }
             ?: return Result.failure(RuleTraceFailure.RuleNotFound(ruleId))
 
-        val monitored = selectedAppRepository.getApp(notification.packageName).map { it?.isEnabled == true }.getOrNull()
-        val paused = userPreferencesRepository.getUserPreferences().getOrNull()?.monitoringPaused ?: false
-        val recorded = recordedExecution(ruleId, notificationId)
+        val inputs = loadInputs(notification)
+        val recorded = inputs.executions.filter { it.ruleId == ruleId }.maxByOrNull { it.createdAt }
 
-        Result.success(withContext(defaultDispatcher) { build(rule, notification, monitored, paused, recorded) })
+        Result.success(withContext(defaultDispatcher) { build(rule, notification, inputs.monitored, inputs.paused, recorded) })
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -78,16 +90,61 @@ class TraceRuleUseCase @Inject constructor(
         Result.failure(Failure.analyzeCause(e))
     }
 
-    private suspend fun recordedExecution(ruleId: String, notificationId: String): RuleExecution? = try {
+    /**
+     * Traces, in one pass, every rule that covers [notificationId]'s app but has no recorded execution for it:
+     * the rules the user would expect to have run. A rule covers the app when its scope includes it OR explicitly
+     * excludes it (so "excluded this app" can be explained). Rules scoped to other apps are candidates only when
+     * their conditions match this notification when replayed (scope ignored): those are "wrong app" findings, listed
+     * first as the most actionable; the others stay hidden.
+     *
+     * The notification, the monitoring flags and the recorded executions are loaded ONCE, and each rule is traced by
+     * the same code as [invoke]. Results are wrong-app rules first, then the rest, each ordered by rule name.
+     */
+    suspend fun traceNotRun(notificationId: String): Result<List<TracedRule>> = try {
+        val notification = loadNotification(notificationId).getOrElse { return Result.failure(it) }
+        val rules = ruleRepository.getAllRules().getOrElse { return Result.failure(Failure.analyzeCause(it)) }
+        val inputs = loadInputs(notification)
+        val ranRuleIds = inputs.executions.mapNotNull { it.ruleId }.toSet()
+        val pending = rules.filter { it.id !in ranRuleIds }.sortedBy { it.name.lowercase() }
+
+        Result.success(
+            withContext(defaultDispatcher) {
+                // build() ignores scope for the conditions replay, so the same report tells whether a rule scoped
+                // elsewhere would have matched.
+                val traced = pending.map { TracedRule(it, build(it, notification, inputs.monitored, inputs.paused, recorded = null)) }
+                val (offApp, covering) = traced.partition { !it.rule.coversApp(notification.packageName) }
+                offApp.filter { it.report.matched } + covering
+            },
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.e(e, "Failed to trace the rules that did not run for notification $notificationId")
+        Result.failure(Failure.analyzeCause(e))
+    }
+
+    private suspend fun loadNotification(notificationId: String): Result<Notification> = notificationRepository.getNotification(notificationId).fold(
+        onSuccess = { it?.let(Result.Companion::success) ?: Result.failure(RuleTraceFailure.NotificationNotFound(notificationId)) },
+        onFailure = { Result.failure(Failure.analyzeCause(it)) },
+    )
+
+    /** Monitoring flags and recorded executions; both degrade quietly (see the class doc). */
+    private suspend fun loadInputs(notification: Notification): TraceInputs {
+        val monitored = selectedAppRepository.getApp(notification.packageName).map { it?.isEnabled == true }.getOrNull()
+        val paused = userPreferencesRepository.getUserPreferences().getOrNull()?.monitoringPaused ?: false
+        return TraceInputs(monitored, paused, recordedExecutions(notification.id))
+    }
+
+    private suspend fun recordedExecutions(notificationId: String): List<RuleExecution> = try {
         ruleExecutionRepository.observeExecutionsForNotification(notificationId).first()
-            .filter { it.ruleId == ruleId }
-            .maxByOrNull { it.createdAt }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Timber.w(e, "Recorded executions unavailable for notification $notificationId")
-        null
+        emptyList()
     }
+
+    private class TraceInputs(val monitored: Boolean?, val paused: Boolean, val executions: List<RuleExecution>)
 
     private fun build(
         rule: Rule,
@@ -202,4 +259,13 @@ class TraceRuleUseCase @Inject constructor(
     private companion object {
         const val SECONDS_PER_MINUTE = 60
     }
+}
+
+/**
+ * Whether this rule has something to say about [packageName]: its app scope includes the app OR explicitly
+ * excludes it. Rules scoped to other apps only do not cover it.
+ */
+internal fun Rule.coversApp(packageName: String): Boolean {
+    val scope = appScope()
+    return scope is RuleSummary.AppScope.Except || scope.includes(packageName)
 }

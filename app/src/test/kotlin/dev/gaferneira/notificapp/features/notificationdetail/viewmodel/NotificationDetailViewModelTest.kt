@@ -5,7 +5,6 @@ import dev.gaferneira.notificapp.core.extraction.ExtractionPreviewer
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
-import dev.gaferneira.notificapp.core.ui.navigation.Screen
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
@@ -21,9 +20,12 @@ import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.LoadStatus
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.Message
+import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunReason
+import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunStatus
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.PreviewFailure
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiEffect
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiEvent
+import dev.gaferneira.notificapp.features.ruletrace.domain.TraceRuleUseCase
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestField
@@ -32,6 +34,8 @@ import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeNotificationRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleExecutionRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeRuleRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeSelectedAppRepository
+import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -129,10 +133,21 @@ class NotificationDetailViewModelTest {
             ruleExecutionRepository = ruleExecutionRepository,
             ruleRepository = ruleRepository,
             extractionPreviewer = ExtractionPreviewer(RuleEngine()),
+            traceRule = traceRuleUseCase(ruleRepository),
             navigationHandler = navigationHandler,
             ioDispatcher = testDispatcher,
         )
     }
+
+    private fun traceRuleUseCase(rules: RuleRepository) = TraceRuleUseCase(
+        ruleRepository = rules,
+        notificationRepository = notificationRepository,
+        ruleExecutionRepository = ruleExecutionRepository,
+        selectedAppRepository = FakeSelectedAppRepository(),
+        userPreferencesRepository = FakeUserPreferencesRepository(),
+        ruleEngine = RuleEngine(),
+        defaultDispatcher = testDispatcher,
+    )
 
     private fun load(id: String = "notif-1") {
         viewModel.setNotificationId(id)
@@ -593,16 +608,6 @@ class NotificationDetailViewModelTest {
         }
 
         @Test
-        fun `opening a rule navigates to its details`() {
-            createViewModel()
-            load()
-
-            send(UiEvent.OnOpenRuleClicked("rule-1"))
-
-            coVerify { navigationHandler.navigate(Routes.ruleDetails("rule-1")) }
-        }
-
-        @Test
         fun `create rule navigates to the editor pre-filled from this notification`() {
             createViewModel()
             load()
@@ -624,83 +629,184 @@ class NotificationDetailViewModelTest {
     }
 
     @Nested
-    inner class RulePickerTests {
-
-        private val bankRule = createTestRule(id = "bank", name = "Zeta bank rule", targetApps = listOf(AppInfo("com.test.app", "Test App")))
-        private val globalRule = createTestRule(id = "global", name = "Alpha global rule", isDryRun = true)
-        private val otherAppRule = createTestRule(id = "other", name = "Beta other app", targetApps = listOf(AppInfo("com.other", "Other")))
-        private val offRule = createTestRule(id = "off", name = "Aardvark off", isActive = false, targetApps = listOf(AppInfo("com.test.app", "Test App")))
+    inner class RuleTraceTests {
 
         @Test
-        fun `check a rule lists the rules that apply to the app first, then the others`() {
-            createViewModel(rules = listOf(otherAppRule, bankRule, globalRule, offRule))
-            load()
-
-            send(UiEvent.OnCheckRuleClicked)
-
-            val picker = viewModel.uiState.value.rulePicker.shouldNotBeNull()
-            picker.isLoading shouldBe false
-            picker.rules.map { it.id } shouldBe listOf("off", "global", "bank", "other")
-            picker.rules.map { it.appliesToApp } shouldBe listOf(true, true, true, false)
-        }
-
-        @Test
-        fun `rule choices carry their status`() {
-            createViewModel(rules = listOf(globalRule, offRule))
-            load()
-
-            send(UiEvent.OnCheckRuleClicked)
-
-            val choices = viewModel.uiState.value.rulePicker.shouldNotBeNull().rules.associateBy { it.id }
-            choices.getValue("global").isDryRun shouldBe true
-            choices.getValue("off").isActive shouldBe false
-        }
-
-        @Test
-        fun `a failing rule load marks the picker as failed`() {
-            val failing = mockk<RuleRepository>()
-            coEvery { failing.getAllRules() } returns Result.failure(IllegalStateException("db"))
-            createViewModel()
-            viewModel = NotificationDetailViewModel(notificationRepository, ruleExecutionRepository, failing, ExtractionPreviewer(RuleEngine()), navigationHandler, testDispatcher)
-            load()
-
-            send(UiEvent.OnCheckRuleClicked)
-
-            viewModel.uiState.value.rulePicker.shouldNotBeNull().failed shouldBe true
-        }
-
-        @Test
-        fun `choosing a rule closes the picker and opens its rule check for this notification`() {
-            createViewModel(rules = listOf(bankRule))
-            load()
-            send(UiEvent.OnCheckRuleClicked)
-
-            send(UiEvent.OnRuleChosen("bank"))
-
-            viewModel.uiState.value.rulePicker shouldBe null
-            coVerify { navigationHandler.navigate(Routes.ruleTrace(ruleId = "bank", notificationId = "notif-1")) }
-        }
-
-        @Test
-        fun `dismissing the picker closes it without navigating`() {
-            createViewModel(rules = listOf(bankRule))
-            load()
-            send(UiEvent.OnCheckRuleClicked)
-
-            send(UiEvent.OnRulePickerDismissed)
-
-            viewModel.uiState.value.rulePicker shouldBe null
-            coVerify(exactly = 0) { navigationHandler.navigate(match { it is Screen.RuleTrace }) }
-        }
-
-        @Test
-        fun `opening the trace of a matched rule navigates without a picker`() {
+        fun `opening the trace of a matched rule navigates to it`() {
             createViewModel()
             load()
 
             send(UiEvent.OnOpenRuleTraceClicked("rule-1"))
 
             coVerify { navigationHandler.navigate(Routes.ruleTrace(ruleId = "rule-1", notificationId = "notif-1")) }
+        }
+    }
+
+    @Nested
+    inner class RulesNotRunTests {
+
+        @Suppress("LongParameterList") // test builder: one defaulted knob per scenario
+        private fun appRule(
+            id: String,
+            name: String = id,
+            isActive: Boolean = true,
+            apps: List<AppInfo>? = null,
+            includeMode: Boolean = true,
+            titleContains: String = "ICA",
+            updatedAt: Long = 0L,
+        ) = createTestRule(
+            id = id,
+            name = name,
+            isActive = isActive,
+            isIncludeMode = includeMode,
+            targetApps = apps,
+            updatedAt = updatedAt,
+            conditions = listOf(createTestCondition(id = "c-$id", condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = titleContains)),
+            actions = listOf(createTestAction(id = "a-$id", type = ActionType.DISMISS_NOTIFICATION)),
+        )
+
+        private fun reasonOf(ruleId: String) = viewModel.uiState.value.rulesNotRun.single { it.ruleId == ruleId }.reason
+
+        @Test
+        fun `rules that covered the app without running are explained automatically after loading`() {
+            createViewModel(rules = listOf(appRule("nomatch", titleContains = "Payment"), appRule("off", isActive = false)))
+            load()
+
+            val state = viewModel.uiState.value
+            state.notRunStatus shouldBe NotRunStatus.LOADED
+            state.rulesNotRun.map { it.ruleId } shouldBe listOf("nomatch", "off")
+            (reasonOf("nomatch") as NotRunReason.ConditionFailed).condition.shouldNotBeNull()
+            reasonOf("off") shouldBe NotRunReason.Off
+        }
+
+        @Test
+        fun `a rule that ran is not listed and neither is a rule scoped to other apps`() {
+            val other = AppInfo(packageName = "com.other", name = "Other")
+            createViewModel(
+                rules = listOf(appRule("ran"), appRule("elsewhere", apps = listOf(other), titleContains = "zzz"), appRule("not-ran", titleContains = "zzz")),
+                executions = listOf(execution("ran")),
+            )
+            load()
+
+            viewModel.uiState.value.rulesNotRun.map { it.ruleId } shouldBe listOf("not-ran")
+        }
+
+        @Test
+        fun `a rule scoped to other apps that matches is flagged as wrong app and listed first`() {
+            val other = AppInfo(packageName = "com.other", name = "Other")
+            createViewModel(
+                rules = listOf(appRule("a-miss", titleContains = "zzz"), appRule("wrong", apps = listOf(other)), appRule("wrong-off", apps = listOf(other), isActive = false)),
+            )
+            load()
+
+            viewModel.uiState.value.rulesNotRun.map { it.ruleId } shouldBe listOf("wrong", "wrong-off", "a-miss")
+            reasonOf("wrong") shouldBe NotRunReason.WrongApp
+            reasonOf("wrong-off") shouldBe NotRunReason.WrongApp
+        }
+
+        @Test
+        fun `an ANY rule where nothing matched names the first condition and how many others there are`() {
+            val any = createTestRule(
+                id = "any",
+                name = "Any rule",
+                conditionLogic = dev.gaferneira.notificapp.domain.model.ConditionCombinator.ANY,
+                conditions = listOf("promo", "sale", "deal").map {
+                    createTestCondition(id = "c-$it", condition = MatchingCondition.TITLE, operator = MatchingOperator.CONTAINS, value = it)
+                },
+            )
+            createViewModel(rules = listOf(any))
+            load()
+
+            val reason = reasonOf("any") as NotRunReason.ConditionFailed
+            reason.noneMatched shouldBe true
+            reason.condition.shouldNotBeNull()
+            reason.otherConditions shouldBe 2
+        }
+
+        @Test
+        fun `a rule that excludes this app is explained as excluded`() {
+            val thisApp = AppInfo(packageName = notification.packageName, name = "App")
+            createViewModel(rules = listOf(appRule("except", apps = listOf(thisApp), includeMode = false)))
+            load()
+
+            reasonOf("except") shouldBe NotRunReason.ExcludedApp
+        }
+
+        @Test
+        fun `a rule that would match now says whether it changed since the notification arrived`() {
+            createViewModel(rules = listOf(appRule("edited", updatedAt = notification.timestamp + 1), appRule("same")))
+            load()
+
+            reasonOf("edited") shouldBe NotRunReason.WouldMatchNow(ruleChanged = true)
+            reasonOf("same") shouldBe NotRunReason.WouldMatchNow(ruleChanged = false)
+        }
+
+        @Test
+        fun `a redacted notification gives an inconclusive reason`() {
+            val redacted = notification.copy(rawContent = "", content = null, title = null)
+            createViewModel(notifications = listOf(redacted), rules = listOf(appRule("r")))
+            load()
+
+            reasonOf("r") shouldBe NotRunReason.Inconclusive
+        }
+
+        @Test
+        fun `a failing analysis only marks the section as failed and Retry recovers`() {
+            createViewModel(rules = listOf(appRule("r")))
+            val flaky = mockk<RuleRepository>()
+            coEvery { flaky.getAllRules() } returnsMany listOf(Result.failure(IllegalStateException("db")), Result.success(listOf(appRule("r"))))
+            viewModel = NotificationDetailViewModel(
+                notificationRepository,
+                ruleExecutionRepository,
+                ruleRepository,
+                ExtractionPreviewer(RuleEngine()),
+                traceRuleUseCase(flaky),
+                navigationHandler,
+                testDispatcher,
+            )
+            load()
+
+            viewModel.uiState.value.loadStatus shouldBe LoadStatus.LOADED
+            viewModel.uiState.value.notRunStatus shouldBe NotRunStatus.FAILED
+
+            send(UiEvent.OnRetryNotRunClicked)
+
+            viewModel.uiState.value.notRunStatus shouldBe NotRunStatus.LOADED
+            viewModel.uiState.value.rulesNotRun.map { it.ruleId } shouldBe listOf("r")
+        }
+
+        @Test
+        fun `editing rules and coming back to the screen refreshes the explanation`() {
+            createViewModel(rules = listOf(appRule("r", titleContains = "zzz")))
+            load()
+            (reasonOf("r") is NotRunReason.ConditionFailed) shouldBe true
+
+            ruleRepository.setRules(listOf(appRule("r")))
+            viewModel.setNotificationId("notif-1")
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            reasonOf("r") shouldBe NotRunReason.WouldMatchNow(ruleChanged = false)
+        }
+    }
+
+    @Nested
+    inner class OutcomeTests {
+
+        @Test
+        fun `the outcome merges the executions into one summary`() {
+            createViewModel(
+                rules = listOf(rule("rule-1"), rule("rule-2", name = "Second")),
+                executions = listOf(
+                    execution("rule-1", data = mapOf("f-amount" to "123")),
+                    execution("rule-2", data = mapOf("f-amount" to "123")),
+                ),
+            )
+            load()
+
+            val outcome = viewModel.uiState.value.outcome
+            outcome.handledCount shouldBe 2
+            outcome.dryRunCount shouldBe 0
+            outcome.actions.map { it.type } shouldBe listOf(ActionType.SAVE_DATA, ActionType.DISMISS_NOTIFICATION)
         }
     }
 }

@@ -141,30 +141,25 @@ internal class NotificappRobot(
         ui.click(By.textContains(marker), "Inbox entry for $marker", E2eUi.CAPTURE_TIMEOUT_MS)
         ui.waitForAny(
             "the notification detail screen",
-            ui.text(R.string.notification_detail_matched_rules_title),
-            ui.text(R.string.notification_detail_empty_title),
+            *detailScreenAnchors(),
         )
     }
 
     /**
-     * Taps "Create rule". The extended FAB used once rules matched does not expose its label to accessibility
-     * services, so it is located by geometry (bottom-right, FAB-sized); the empty state's button is a plain text match.
+     * Opens the rule editor from the notification detail. When no rule ran on the notification the summary card shows
+     * "Create rule from this notification" (and the overflow hides its entry); otherwise "Create rule from this" is in
+     * the overflow menu.
      */
     private fun clickCreateRule() {
-        ui.poll("the 'Create rule' button") {
-            val byText = device.findObject(ui.text(R.string.notification_detail_create_rule))
-            val target = byText ?: device.findObjects(By.clickable(true)).firstOrNull(::looksLikeFab)
-            target?.click()
-            target != null
+        val button = ui.text(R.string.notification_detail_create_rule_from_notification)
+        if (device.findObjects(button).isNotEmpty()) {
+            ui.click(button, "'Create rule from this notification' button")
+            return
         }
-    }
-
-    private fun looksLikeFab(candidate: UiObject2): Boolean {
-        val bounds = candidate.visibleBounds
-        return bounds.right >= device.displayWidth - FAB_EDGE_MARGIN_PX &&
-            bounds.top >= device.displayHeight * FAB_MIN_TOP_FRACTION &&
-            bounds.width() in FAB_WIDTH_RANGE_PX &&
-            bounds.height() <= FAB_MAX_HEIGHT_PX
+        openDetailOverflowMenu()
+        val label = ui.text(R.string.notification_detail_create_rule)
+        ui.require(label, "'Create rule from this' in the notification menu")
+        ui.retryOnStale { device.findObjects(label).minByOrNull { it.visibleBounds.top }?.click() }
     }
 
     /** Opens the editor from a notification detail screen and sets the rule [name]. */
@@ -263,8 +258,7 @@ internal class NotificappRobot(
             entry.click()
             ui.waitForAny(
                 "the notification detail screen",
-                ui.text(R.string.notification_detail_matched_rules_title),
-                ui.text(R.string.notification_detail_empty_title),
+                *detailScreenAnchors(),
             )
             if (!ui.has(By.text(QaFixture.FIXTURE_LABEL))) {
                 device.pressBack()
@@ -311,6 +305,15 @@ internal class NotificappRobot(
         }
     }
 
+    /**
+     * What identifies the notification detail screen. The toolbar title is the stable anchor: after a long sweep the
+     * accessibility tree can omit the "More options" button for a while (see [openDetailOverflowMenu]).
+     */
+    private fun detailScreenAnchors(): Array<BySelector> = arrayOf(
+        ui.text(R.string.notification_detail_title),
+        By.desc(ui.str(R.string.notification_detail_more_options_cd)),
+    )
+
     /** Waits for the Inbox to leave its loading state: a notification row or one of the (unlocalised) empty states. */
     private fun awaitInboxLoaded() {
         device.wait(Until.hasObject(By.text(MARKER_PATTERN)), FILTER_CHIP_TIMEOUT_MS)
@@ -331,13 +334,11 @@ internal class NotificappRobot(
     }
 
     /**
-     * From an open notification detail screen: overflow menu, "Check a rule", then the rule named [ruleName] in the
-     * picker; waits for the rule check (trace) screen.
+     * From an open notification detail screen: scrolls to the row of the rule named [ruleName] (in "Rules that didn't
+     * run" or "Rules that ran"), taps it and waits for the rule check (trace) screen.
      */
-    fun checkRuleOnOpenNotification(ruleName: String) {
-        openDetailOverflowMenu()
-        ui.click(ui.text(R.string.notification_detail_menu_check_rule), "Check a rule in the notification menu")
-        ui.click(By.text(ruleName), "rule '$ruleName' in the rule picker")
+    fun openRuleTraceFromRow(ruleName: String) {
+        ui.scrollTo(By.textContains(ruleName), "row of rule '$ruleName' on the notification detail").click()
         ui.require(ui.text(R.string.rule_trace_title), "the rule check screen")
     }
 
@@ -362,10 +363,6 @@ internal class NotificappRobot(
 
     companion object {
         private const val ONBOARDING_TIMEOUT_MS = 60_000L
-        private const val FAB_EDGE_MARGIN_PX = 100
-        private const val FAB_MIN_TOP_FRACTION = 0.8
-        private val FAB_WIDTH_RANGE_PX = 250..600
-        private const val FAB_MAX_HEIGHT_PX = 250
         const val RULE_NAME_PREFIX = "QA E2E"
 
         /** Markers from [QaFixture.newMarker] ("QA-" plus six hex digits), also in the fixture's control variant. */

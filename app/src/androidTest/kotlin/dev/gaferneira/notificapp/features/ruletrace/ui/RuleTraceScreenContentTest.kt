@@ -475,6 +475,8 @@ class RuleTraceScreenContentTest {
     fun loadingShowsNoTraceNorActions() {
         setContent(UiState(loadStatus = LoadStatus.LOADING))
 
+        composeRule.onNodeWithTag(RuleTraceTestTags.SKELETON).assertIsDisplayed()
+        composeRule.onNode(hasContentDescription(str(R.string.rule_trace_loading_cd))).assertExists()
         composeRule.onAllNodesWithTag(RuleTraceTestTags.VERDICT).assertCountEquals(0)
         composeRule.onAllNodesWithTag(RuleTraceTestTags.SHARE).assertCountEquals(0)
         composeRule.onAllNodesWithTag(RuleTraceTestTags.EDIT).assertCountEquals(0)
@@ -484,6 +486,8 @@ class RuleTraceScreenContentTest {
     fun errorShowsMessageAndRetrySendsRetry() {
         setContent(UiState(loadStatus = LoadStatus.ERROR))
 
+        composeRule.onNodeWithTag(RuleTraceTestTags.LOAD_ERROR).assertIsDisplayed()
+        composeRule.onAllNodesWithTag(RuleTraceTestTags.NOT_FOUND).assertCountEquals(0)
         composeRule.onNodeWithText(str(R.string.rule_trace_error_title)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.rule_trace_error_message)).assertIsDisplayed()
         composeRule.onAllNodesWithTag(RuleTraceTestTags.SHARE).assertCountEquals(0)
@@ -494,6 +498,8 @@ class RuleTraceScreenContentTest {
     fun missingRuleShowsNotFoundAndGoBackSendsBack() {
         setContent(UiState(loadStatus = LoadStatus.RULE_NOT_FOUND))
 
+        composeRule.onNodeWithTag(RuleTraceTestTags.NOT_FOUND).assertIsDisplayed()
+        composeRule.onAllNodesWithText(str(R.string.rule_trace_retry)).assertCountEquals(0)
         composeRule.onNodeWithText(str(R.string.rule_trace_rule_missing_title)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.rule_trace_go_back)).clickAndExpect(UiEvent.OnBackClicked)
     }
@@ -502,6 +508,7 @@ class RuleTraceScreenContentTest {
     fun missingNotificationShowsNotFound() {
         setContent(UiState(loadStatus = LoadStatus.NOTIFICATION_NOT_FOUND))
 
+        composeRule.onNodeWithTag(RuleTraceTestTags.NOT_FOUND).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.rule_trace_notification_missing_title)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.rule_trace_notification_missing_message)).assertIsDisplayed()
     }

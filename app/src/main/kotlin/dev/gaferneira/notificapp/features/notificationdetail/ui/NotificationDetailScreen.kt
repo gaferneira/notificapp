@@ -7,20 +7,18 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -36,16 +34,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.domain.model.ExtractionPreview
 import dev.gaferneira.notificapp.domain.model.FieldChange
@@ -54,18 +51,16 @@ import dev.gaferneira.notificapp.features.notificationdetail.contract.Notificati
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiEffect
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiEvent
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.UiState
-import dev.gaferneira.notificapp.features.notificationdetail.ui.components.EmptyExecutions
-import dev.gaferneira.notificapp.features.notificationdetail.ui.components.ExecutionCard
-import dev.gaferneira.notificapp.features.notificationdetail.ui.components.LoadingState
-import dev.gaferneira.notificapp.features.notificationdetail.ui.components.MatchedRulesHeader
-import dev.gaferneira.notificapp.features.notificationdetail.ui.components.MessageState
-import dev.gaferneira.notificapp.features.notificationdetail.ui.components.NotificationCard
-import dev.gaferneira.notificapp.features.notificationdetail.ui.components.RulePickerSheet
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.NotificationDetailSkeleton
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.NotificationGoneState
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.NotificationHeader
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.NotificationLoadErrorState
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.OutcomeSummaryCard
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.RulesNotRunSection
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.RulesRanSection
+import dev.gaferneira.notificapp.features.notificationdetail.ui.components.SavedDataSection
 import dev.gaferneira.notificapp.features.notificationdetail.ui.components.TestRulesPreviewSheet
 import dev.gaferneira.notificapp.features.notificationdetail.viewmodel.NotificationDetailViewModel
-
-/** Bottom padding that keeps the last card clear of the extended FAB (56dp + 16dp margins + slack). */
-private val FabClearance = 96.dp
 
 @Composable
 fun NotificationDetailScreen(
@@ -144,7 +139,7 @@ internal fun NotificationDetailScreenContent(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(uiState.notification?.appName ?: stringResource(R.string.notification_detail_title_fallback)) },
+                title = { Text(stringResource(R.string.notification_detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = { onEvent(UiEvent.OnBackClicked) }) {
                         Icon(
@@ -157,8 +152,12 @@ internal fun NotificationDetailScreenContent(
                     if (isLoaded) {
                         OverflowMenu(
                             isAppLaunchable = isAppLaunchable,
+                            isRerunning = uiState.isPreviewLoading,
+                            canRerun = !uiState.isPreviewLoading && !uiState.isApplyingUpdate,
                             onOpenApp = { onEvent(UiEvent.OnOpenSourceAppClicked) },
-                            onCheckRule = { onEvent(UiEvent.OnCheckRuleClicked) },
+                            onRerun = { onEvent(UiEvent.OnTestRulesClicked) },
+                            showCreateRule = uiState.executions.isNotEmpty(),
+                            onCreateRule = { onEvent(UiEvent.OnCreateRuleClicked) },
                             onDelete = { showDeleteDialog = true },
                         )
                     }
@@ -166,16 +165,6 @@ internal fun NotificationDetailScreenContent(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        // One "Create rule" entry point: the FAB once there are matches, the empty state's button otherwise.
-        floatingActionButton = {
-            if (isLoaded && uiState.executions.isNotEmpty()) {
-                ExtendedFloatingActionButton(
-                    onClick = { onEvent(UiEvent.OnCreateRuleClicked) },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.notification_detail_create_rule)) },
-                )
-            }
-        },
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -200,45 +189,35 @@ internal fun NotificationDetailScreenContent(
 @Composable
 private fun BoxScope.NotificationDetailBody(uiState: UiState, onEvent: (UiEvent) -> Unit) {
     when (uiState.loadStatus) {
-        LoadStatus.LOADING -> LoadingState(Modifier.align(Alignment.Center))
+        LoadStatus.LOADING -> NotificationDetailSkeleton(Modifier.fillMaxSize())
         LoadStatus.LOADED -> NotificationDetailContent(
             uiState = uiState,
             onEvent = onEvent,
             modifier = Modifier.fillMaxSize(),
         )
-        LoadStatus.NOT_FOUND -> MessageState(
-            title = stringResource(R.string.notification_detail_not_found_title),
-            message = stringResource(R.string.notification_detail_not_found_message),
-            actionLabel = stringResource(R.string.notification_detail_go_back),
-            onAction = { onEvent(UiEvent.OnBackClicked) },
-            modifier = Modifier.align(Alignment.Center),
-        )
-        LoadStatus.DELETED -> MessageState(
-            title = stringResource(R.string.notification_detail_deleted_title),
-            message = stringResource(R.string.notification_detail_deleted_message),
-            actionLabel = stringResource(R.string.notification_detail_go_back),
-            onAction = { onEvent(UiEvent.OnBackClicked) },
-            modifier = Modifier.align(Alignment.Center),
-        )
-        LoadStatus.ERROR -> MessageState(
-            title = stringResource(R.string.notification_detail_error_title),
-            message = stringResource(R.string.notification_detail_error_message),
-            actionLabel = stringResource(R.string.notification_detail_retry),
-            onAction = { onEvent(UiEvent.OnRetryClicked) },
-            modifier = Modifier.align(Alignment.Center),
-        )
+        LoadStatus.NOT_FOUND, LoadStatus.DELETED -> NotificationGoneState(onGoBack = { onEvent(UiEvent.OnBackClicked) })
+        LoadStatus.ERROR -> NotificationLoadErrorState(onRetry = { onEvent(UiEvent.OnRetryClicked) })
     }
 }
 
+@Suppress("LongParameterList") // one callback per menu entry
 @Composable
 private fun OverflowMenu(
     isAppLaunchable: Boolean,
+    isRerunning: Boolean,
+    canRerun: Boolean,
+    showCreateRule: Boolean,
     onOpenApp: () -> Unit,
-    onCheckRule: () -> Unit,
+    onRerun: () -> Unit,
+    onCreateRule: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    fun item(action: () -> Unit): () -> Unit = {
+        expanded = false
+        action()
+    }
     Box(modifier = modifier) {
         IconButton(onClick = { expanded = true }) {
             Icon(
@@ -248,28 +227,19 @@ private fun OverflowMenu(
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (isAppLaunchable) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.notification_detail_menu_open_app)) },
-                    onClick = {
-                        expanded = false
-                        onOpenApp()
-                    },
-                )
+                DropdownMenuItem(text = { Text(stringResource(R.string.notification_detail_menu_open_app)) }, onClick = item(onOpenApp))
             }
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.notification_detail_menu_check_rule)) },
-                onClick = {
-                    expanded = false
-                    onCheckRule()
+                text = {
+                    Text(stringResource(if (isRerunning) R.string.notification_detail_testing_rules else R.string.notification_detail_test_rules))
                 },
+                enabled = canRerun,
+                onClick = item(onRerun),
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.notification_detail_menu_delete)) },
-                onClick = {
-                    expanded = false
-                    onDelete()
-                },
-            )
+            if (showCreateRule) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.notification_detail_create_rule)) }, onClick = item(onCreateRule))
+            }
+            DropdownMenuItem(text = { Text(stringResource(R.string.notification_detail_menu_delete)) }, onClick = item(onDelete))
         }
     }
 }
@@ -296,41 +266,44 @@ private fun NotificationDetailContent(
     modifier: Modifier = Modifier,
 ) {
     val notification = uiState.notification ?: return
+    val tokens = NotificappTheme.tokens
     var showUpdateConfirm by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = FabClearance),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = tokens.spacing.gutter, vertical = tokens.spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.sectionGap),
     ) {
-        item(key = "notification") {
-            NotificationCard(notification = notification, redactedByRule = uiState.redactedByRule)
-        }
-        item(key = "header") {
-            MatchedRulesHeader(
-                count = uiState.executions.size,
-                isTesting = uiState.isPreviewLoading,
-                testEnabled = !uiState.isPreviewLoading && !uiState.isApplyingUpdate,
-                onTestRules = { onEvent(UiEvent.OnTestRulesClicked) },
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-        if (uiState.executions.isEmpty()) {
-            item(key = "empty") {
-                EmptyExecutions(onCreateRule = { onEvent(UiEvent.OnCreateRuleClicked) })
-            }
-        } else {
-            items(items = uiState.executions, key = { it.execution.id }) { details ->
-                ExecutionCard(
-                    details = details,
-                    onOpenRule = { details.ruleId?.let { onEvent(UiEvent.OnOpenRuleClicked(it)) } },
-                    onOpenTrace = { details.ruleId?.let { onEvent(UiEvent.OnOpenRuleTraceClicked(it)) } },
+        item(key = "outcome") {
+            Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.cardGap)) {
+                NotificationHeader(notification = notification, redactedByRule = uiState.redactedByRule)
+                OutcomeSummaryCard(
+                    outcome = uiState.outcome,
+                    onCreateRule = if (uiState.executions.isEmpty()) ({ onEvent(UiEvent.OnCreateRuleClicked) }) else null,
                 )
             }
         }
+        if (uiState.outcome.savedData.isNotEmpty()) {
+            item(key = "saved-data") { SavedDataSection(fields = uiState.outcome.savedData) }
+        }
+        if (uiState.executions.isNotEmpty()) {
+            item(key = "ran") {
+                RulesRanSection(executions = uiState.executions, onOpenTrace = { onEvent(UiEvent.OnOpenRuleTraceClicked(it)) })
+            }
+        }
+        item(key = "not-run") {
+            RulesNotRunSection(
+                status = uiState.notRunStatus,
+                rules = uiState.rulesNotRun,
+                appName = notification.appName,
+                anyRuleRan = uiState.executions.isNotEmpty(),
+                onOpenTrace = { onEvent(UiEvent.OnOpenRuleTraceClicked(it)) },
+                onRetry = { onEvent(UiEvent.OnRetryNotRunClicked) },
+            )
+        }
     }
 
-    DetailSheets(uiState = uiState, appName = notification.appName, onEvent = onEvent, onApply = { showUpdateConfirm = true })
+    DetailSheets(uiState = uiState, onEvent = onEvent, onApply = { showUpdateConfirm = true })
 
     val preview = uiState.preview
     if (showUpdateConfirm && preview != null) {
@@ -345,19 +318,9 @@ private fun NotificationDetailContent(
     }
 }
 
-/** The bottom sheets of the screen: the rule picker and the "test current rules" preview. */
+/** The bottom sheet of the screen: the "test current rules" preview. */
 @Composable
-private fun DetailSheets(uiState: UiState, appName: String, onEvent: (UiEvent) -> Unit, onApply: () -> Unit) {
-    uiState.rulePicker?.let { picker ->
-        RulePickerSheet(
-            picker = picker,
-            appName = appName,
-            onChoose = { onEvent(UiEvent.OnRuleChosen(it)) },
-            onRetry = { onEvent(UiEvent.OnCheckRuleClicked) },
-            onDismiss = { onEvent(UiEvent.OnRulePickerDismissed) },
-        )
-    }
-
+private fun DetailSheets(uiState: UiState, onEvent: (UiEvent) -> Unit, onApply: () -> Unit) {
     if (uiState.preview != null || uiState.previewFailure != null) {
         TestRulesPreviewSheet(
             preview = uiState.preview,
