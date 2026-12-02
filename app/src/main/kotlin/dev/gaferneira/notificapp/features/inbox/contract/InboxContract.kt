@@ -25,8 +25,8 @@ data class InboxUiState(
  * [selectedApps] (OR across apps; empty selection = every app), optionally logged at or after
  * [since]. There is no sort option, so every field counts as a filter.
  *
- * [since] is a per-visit date window (epoch millis, inclusive) set by the route (e.g. Home's
- * "Last 7 days" tiles); it is never persisted with the saved filter.
+ * [since] is a per-visit date window (epoch millis, inclusive) seeded by the route (e.g. Home's
+ * "Last 7 days" tiles) and editable from the filter sheet; it is never persisted with the saved filter.
  */
 data class InboxFilter(
     val selectedApps: Set<String> = emptySet(),

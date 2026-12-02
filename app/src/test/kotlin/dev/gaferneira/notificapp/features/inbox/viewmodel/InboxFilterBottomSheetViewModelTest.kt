@@ -150,17 +150,17 @@ class InboxFilterBottomSheetViewModelTest {
     }
 
     @Test
-    fun `given only a since window, when initialized, then clear all is not enabled`() = runTest(testDispatcher) {
+    fun `given only a since window, when initialized, then clear all is enabled`() = runTest(testDispatcher) {
         val viewModel = createViewModel()
 
         viewModel.send(UiEvent.Init(InboxFilter(since = 1_000L)))
 
         viewModel.uiState.value.draft.since shouldBe 1_000L
-        viewModel.uiState.value.hasActiveFilters shouldBe false
+        viewModel.uiState.value.hasActiveFilters shouldBe true
     }
 
     @Test
-    fun `given a since window and other filters, when clear all, then the window is kept`() = runTest(testDispatcher) {
+    fun `given a since window and other filters, when clear all, then the window is cleared too`() = runTest(testDispatcher) {
         val viewModel = createViewModel()
         viewModel.send(UiEvent.Init(InboxFilter(since = 1_000L)))
         viewModel.send(UiEvent.OnAppToggle("com.a"))
@@ -169,8 +169,30 @@ class InboxFilterBottomSheetViewModelTest {
 
         viewModel.send(UiEvent.OnClearAll)
 
-        viewModel.uiState.value.draft shouldBe InboxFilter(since = 1_000L)
+        viewModel.uiState.value.draft shouldBe InboxFilter()
         viewModel.uiState.value.hasActiveFilters shouldBe false
+    }
+
+    @Test
+    fun `given a draft, when the since date is changed, then the draft and the count query use it`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        viewModel.send(UiEvent.Init(InboxFilter()))
+
+        viewModel.send(UiEvent.OnSinceChange(5_000L))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.uiState.value.draft.since shouldBe 5_000L
+        sinceRequests.last() shouldBe 5_000L
+    }
+
+    @Test
+    fun `given a since window, when the since date is removed, then the draft has no bound`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        viewModel.send(UiEvent.Init(InboxFilter(since = 1_000L)))
+
+        viewModel.send(UiEvent.OnSinceChange(null))
+
+        viewModel.uiState.value.draft.since shouldBe null
     }
 
     @Test

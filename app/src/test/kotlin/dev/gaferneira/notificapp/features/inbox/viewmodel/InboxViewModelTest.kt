@@ -354,6 +354,17 @@ class InboxViewModelTest {
         }
 
         @Test
+        fun `given a route since, when the sheet applies a different date, then the paging query and state use it`() = runTest(testDispatcher) {
+            val viewModel = createViewModel(since = windowStart)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(InboxEvent.OnFilterChange(InboxFilter(since = windowStart + 1_000L)))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.filter.since shouldBe windowStart + 1_000L
+        }
+
+        @Test
         fun `given the user removed the since, when the ViewModel is restored, then the since stays removed`() = runTest(testDispatcher) {
             val savedStateHandle = SavedStateHandle()
             val viewModel = createViewModel(since = windowStart, savedStateHandle = savedStateHandle)

@@ -2,6 +2,7 @@ package dev.gaferneira.notificapp.features.inbox.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -11,19 +12,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -45,6 +54,12 @@ import dev.gaferneira.notificapp.features.inbox.contract.InboxFilter
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilterContract
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilterContract.AppOption
 import dev.gaferneira.notificapp.features.inbox.viewmodel.InboxFilterBottomSheetViewModel
+import dev.gaferneira.notificapp.features.inbox.viewmodel.sinceFromPickerMillis
+import dev.gaferneira.notificapp.features.inbox.viewmodel.sinceToPickerMillis
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter as Status
 
 /**
@@ -118,6 +133,7 @@ internal fun InboxFilterSheetContent(
                 modifier = Modifier.semantics { heading() },
             )
             StatusSection(status = uiState.draft.status, onEvent = onEvent)
+            SinceSection(since = uiState.draft.since, onEvent = onEvent)
             if (uiState.hasAppOptions) {
                 AppsSection(uiState = uiState, onEvent = onEvent, onChooseApps = { showAppPicker = true })
             } else {
@@ -170,6 +186,74 @@ private fun StatusSection(
                 )
             }
         }
+    }
+}
+
+/** The lower date bound: its current value, a picker to change it and a way to remove it. */
+@Composable
+private fun SinceSection(
+    since: Long?,
+    onEvent: (InboxFilterContract.UiEvent) -> Unit,
+) {
+    val tokens = NotificappTheme.tokens
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val zone = remember { ZoneId.systemDefault() }
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.md)) {
+        FilterSectionTitle(stringResource(R.string.inbox_filter_section_since))
+        Text(
+            text = since?.let { stringResource(R.string.inbox_filter_chip_since, formatter.format(Instant.ofEpochMilli(it).atZone(zone))) }
+                ?: stringResource(R.string.inbox_filter_since_any),
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.colors.textSecondary,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { showPicker = true }) {
+                Text(stringResource(R.string.inbox_filter_since_choose))
+            }
+            if (since != null) {
+                TextButton(onClick = { onEvent(InboxFilterContract.UiEvent.OnSinceChange(null)) }) {
+                    Text(stringResource(R.string.inbox_filter_since_clear))
+                }
+            }
+        }
+    }
+
+    if (showPicker) {
+        SinceDatePickerDialog(
+            since = since,
+            zone = zone,
+            onConfirm = {
+                onEvent(InboxFilterContract.UiEvent.OnSinceChange(it))
+                showPicker = false
+            },
+            onDismiss = { showPicker = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SinceDatePickerDialog(
+    since: Long?,
+    zone: ZoneId,
+    onConfirm: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = since?.let { sinceToPickerMillis(it, zone) })
+    val picked = state.selectedDateMillis
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(enabled = picked != null, onClick = { picked?.let { onConfirm(sinceFromPickerMillis(it, zone)) } }) {
+                Text(stringResource(R.string.rules_ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rules_cancel)) } },
+    ) {
+        DatePicker(state = state)
     }
 }
 

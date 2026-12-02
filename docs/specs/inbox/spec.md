@@ -36,7 +36,7 @@ The outcome summary (applied rule count, any failed action, dry run only) MUST c
 
 ### Requirement: Quick filters
 
-The system SHALL show a search field and a chip row: All / Handled / Not handled (single-select, applying and persisting the same filter as the filter sheet), followed by a dismissible chip for an active "Since" window and for each selected app. Each dismissible chip MUST describe itself as "Remove filter <label>" and remove only that filter. The top bar MUST show "Inbox", a back arrow and a filter button badged with the number of active filter dimensions.
+The system SHALL show a search field and a chip row: All / Handled / Not handled (single-select, applying and persisting the same filter as the filter sheet), followed by a dismissible chip for an active "Since" date and for each selected app. Each dismissible chip MUST describe itself as "Remove filter <label>" and remove only that filter. The top bar MUST show "Inbox", a back arrow and a filter button badged with the number of active filter dimensions.
 
 #### Scenario: Choosing Handled
 - **GIVEN** the Inbox with no status filter
@@ -56,3 +56,17 @@ The Inbox SHALL show a layout-matched skeleton while loading, an error card with
 - **GIVEN** notification access is off
 - **WHEN** the Inbox is shown
 - **THEN** the attention row "Notification access is off. Tap to turn it on." is visible
+
+### Requirement: Editable Since date
+
+The filter sheet SHALL include a "Since" section showing the current lower date bound (or "Any date") with a date picker to change it (the start of the picked day, device time zone) and a control to remove it. The bound is seeded by the route (e.g. Home's "Last 7 days" tiles), applies with the rest of the sheet's draft, and is never persisted with the saved filter. Clear all in the sheet MUST reset it together with status and apps, and the sheet's live count MUST honor the drafted date.
+
+#### Scenario: Changing the date
+- **GIVEN** the Inbox opened from "Last 7 days"
+- **WHEN** the user picks another date in the filter sheet and applies
+- **THEN** the Since chip shows the new date and the list only has notifications from that day on
+
+#### Scenario: Clearing the date
+- **GIVEN** an active Since date
+- **WHEN** the user taps Clear all in the sheet, or the chip's remove control
+- **THEN** the date bound is gone and no Since chip is shown

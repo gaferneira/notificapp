@@ -248,6 +248,10 @@
     <string name="inbox_filter_cd">Filter notifications</string>
     <string name="inbox_filter_section_status">Status</string>
     <string name="inbox_filter_chip_since">Since %1$s</string>
+    <string name="inbox_filter_section_since">Since</string>
+    <string name="inbox_filter_since_any">Any date</string>
+    <string name="inbox_filter_since_choose">Choose date</string>
+    <string name="inbox_filter_since_clear">Clear date</string>
     <string name="inbox_filter_section_apps">Apps</string>
     <string name="inbox_filter_apps_any">Any app</string>
     <string name="inbox_filter_apps_group_with">Apps with notifications</string>

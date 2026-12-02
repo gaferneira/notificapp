@@ -3,6 +3,9 @@ package dev.gaferneira.notificapp.features.inbox.viewmodel
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilter
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** Maps the persisted settings to the feature-level [InboxFilter]. */
 internal fun InboxFilterSettings.toInboxFilter(): InboxFilter = InboxFilter(
@@ -22,3 +25,14 @@ internal fun NotificationStatusFilter.toIsProcessed(): Boolean? = when (this) {
     NotificationStatusFilter.UNPROCESSED -> false
     NotificationStatusFilter.ALL -> null
 }
+
+/**
+ * The `since` bound for a day picked in a Material date picker (UTC-midnight millis): the start of
+ * that day in [zone], so the whole day is included.
+ */
+internal fun sinceFromPickerMillis(pickerMillis: Long, zone: ZoneId): Long = Instant.ofEpochMilli(pickerMillis).atZone(ZoneOffset.UTC).toLocalDate()
+    .atStartOfDay(zone).toInstant().toEpochMilli()
+
+/** Inverse of [sinceFromPickerMillis]: the UTC-midnight millis that seed the date picker. */
+internal fun sinceToPickerMillis(since: Long, zone: ZoneId): Long = Instant.ofEpochMilli(since).atZone(zone).toLocalDate()
+    .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
