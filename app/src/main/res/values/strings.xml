@@ -636,6 +636,30 @@
     <string name="rules_selection_exit_cd">Exit selection</string>
     <string name="rules_selection_save_cd">Save selected rules to file</string>
     <string name="rules_selection_share_cd">Share selected rules</string>
+    <string name="rules_selection_select_all_cd">Select all rules</string>
+    <string name="rules_selection_delete_cd">Delete selected rules</string>
+    <string name="rules_selection_enable_cd">Enable selected rules</string>
+    <string name="rules_selection_disable_cd">Disable selected rules</string>
+    <plurals name="rules_bulk_delete_title">
+        <item quantity="one">Delete %1$d rule?</item>
+        <item quantity="other">Delete %1$d rules?</item>
+    </plurals>
+    <string name="rules_bulk_delete_message">This also removes their captured data and history. This can\'t be undone.</string>
+    <string name="rules_bulk_delete_confirm">Delete</string>
+    <string name="rules_bulk_delete_cancel">Cancel</string>
+    <plurals name="rules_bulk_deleted">
+        <item quantity="one">%1$d rule deleted</item>
+        <item quantity="other">%1$d rules deleted</item>
+    </plurals>
+    <plurals name="rules_bulk_enabled">
+        <item quantity="one">%1$d rule enabled</item>
+        <item quantity="other">%1$d rules enabled</item>
+    </plurals>
+    <plurals name="rules_bulk_disabled">
+        <item quantity="one">%1$d rule disabled</item>
+        <item quantity="other">%1$d rules disabled</item>
+    </plurals>
+    <string name="rules_error_bulk_delete">Couldn\'t delete the rules</string>
     <string name="rules_share_chooser_title">Share rules</string>
     <string name="rules_export_saved">Rules saved</string>
     <string name="rules_error_export">Couldn\'t export the rules</string>

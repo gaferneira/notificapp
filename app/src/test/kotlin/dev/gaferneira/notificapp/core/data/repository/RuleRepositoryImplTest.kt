@@ -183,6 +183,34 @@ class RuleRepositoryImplTest {
     }
 
     @Test
+    fun `deleteRules deletes all ids in one dao transaction`() = runTest(testDispatcher) {
+        coEvery { ruleDao.deleteRulesWithRelatedData(listOf("r1", "r2")) } returns Unit
+
+        val result = repository.deleteRules(listOf("r1", "r2"))
+
+        result.isSuccess shouldBe true
+        coVerify(exactly = 1) { ruleDao.deleteRulesWithRelatedData(listOf("r1", "r2")) }
+    }
+
+    @Test
+    fun `deleteRules maps a dao failure to a Result failure`() = runTest(testDispatcher) {
+        coEvery { ruleDao.deleteRulesWithRelatedData(any()) } throws IllegalStateException("boom")
+
+        repository.deleteRules(listOf("r1")).isFailure shouldBe true
+    }
+
+    @Test
+    fun `setRulesActive delegates to the dao and skips it for no ids`() = runTest(testDispatcher) {
+        coEvery { ruleDao.setActiveForRules(any(), any()) } returns Unit
+
+        repository.setRulesActive(listOf("r1", "r2"), false).isSuccess shouldBe true
+        repository.setRulesActive(emptyList(), true).isSuccess shouldBe true
+
+        coVerify(exactly = 1) { ruleDao.setActiveForRules(listOf("r1", "r2"), false) }
+        coVerify(exactly = 0) { ruleDao.setActiveForRules(emptyList(), any()) }
+    }
+
+    @Test
     fun `toggleRuleActive delegates to the dao`() = runTest(testDispatcher) {
         coEvery { ruleDao.toggleActive("r1") } returns Unit
 

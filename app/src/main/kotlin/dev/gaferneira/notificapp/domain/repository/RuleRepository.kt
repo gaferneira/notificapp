@@ -55,6 +55,16 @@ interface RuleRepository {
     suspend fun deleteRule(id: String): Result<Unit>
 
     /**
+     * Delete several rules atomically (all or none), with the same cascade as [deleteRule].
+     */
+    suspend fun deleteRules(ids: Collection<String>): Result<Unit>
+
+    /**
+     * Enable or disable several rules atomically (all or none).
+     */
+    suspend fun setRulesActive(ids: Collection<String>, active: Boolean): Result<Unit>
+
+    /**
      * Toggle a rule's active state.
      */
     suspend fun toggleRuleActive(id: String): Result<Unit>

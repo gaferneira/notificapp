@@ -136,6 +136,13 @@ class RulesViewModel @Inject constructor(
             RulesEvent.OnExportConfirmed,
             RulesEvent.OnExportCancelled,
             -> onSelectionExportEvent(event)
+            RulesEvent.OnSelectAllClicked,
+            RulesEvent.OnDeleteSelectedClicked,
+            RulesEvent.OnDeleteSelectedConfirmed,
+            RulesEvent.OnDeleteSelectedCancelled,
+            RulesEvent.OnEnableSelectedClicked,
+            RulesEvent.OnDisableSelectedClicked,
+            -> onBulkSelectionEvent(event)
             is RulesEvent.OnImportRuleToggled,
             is RulesEvent.OnImportSelectAllChanged,
             RulesEvent.OnImportConfirmed,
@@ -178,6 +185,18 @@ class RulesViewModel @Inject constructor(
             is RulesEvent.OnSaveLocationChosen -> onSaveLocationChosen(event.uri)
             RulesEvent.OnExportConfirmed -> onExportConfirmed()
             RulesEvent.OnExportCancelled -> setState { copy(pendingExport = null) }
+            else -> Unit
+        }
+    }
+
+    private fun onBulkSelectionEvent(event: RulesEvent) {
+        when (event) {
+            RulesEvent.OnSelectAllClicked -> selectAllVisible()
+            RulesEvent.OnDeleteSelectedClicked -> if (uiState.value.selectedRuleIds.isNotEmpty()) setState { copy(showDeleteConfirmation = true) }
+            RulesEvent.OnDeleteSelectedCancelled -> setState { copy(showDeleteConfirmation = false) }
+            RulesEvent.OnDeleteSelectedConfirmed -> deleteSelected()
+            RulesEvent.OnEnableSelectedClicked -> setSelectedActive(true)
+            RulesEvent.OnDisableSelectedClicked -> setSelectedActive(false)
             else -> Unit
         }
     }
@@ -297,7 +316,53 @@ class RulesViewModel @Inject constructor(
     }
 
     private fun clearSelection() {
-        setState { copy(isSelecting = false, selectedRuleIds = emptySet()) }
+        setState { copy(isSelecting = false, selectedRuleIds = emptySet(), showDeleteConfirmation = false) }
+    }
+
+    /** Selects every rule in the current (filtered) list; starts multi-select if needed. */
+    private fun selectAllVisible() {
+        val visible = (uiState.value.rules as? Resource.Success)?.data.orEmpty().map { it.id }.toSet()
+        if (visible.isEmpty()) return
+        setState { copy(isSelecting = true, selectedRuleIds = visible) }
+    }
+
+    /** Ids still present among the selection (a selected rule may have been deleted elsewhere meanwhile). */
+    private fun selectedExistingIds(): List<String> = uiState.value.let { state ->
+        state.allRules.map { it.id }.filter { it in state.selectedRuleIds }
+    }
+
+    private fun deleteSelected() {
+        val ids = selectedExistingIds()
+        setState { copy(showDeleteConfirmation = false) }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            ruleRepository.deleteRules(ids)
+                .onSuccess {
+                    clearSelection()
+                    sendEffect(RulesEffect.ShowSuccess(UiText.PluralResource(R.plurals.rules_bulk_deleted, ids.size, arrayOf(ids.size))))
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to delete ${ids.size} rules")
+                    sendEffect(RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_bulk_delete)))
+                }
+        }
+    }
+
+    private fun setSelectedActive(active: Boolean) {
+        val ids = selectedExistingIds()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            ruleRepository.setRulesActive(ids, active)
+                .onSuccess {
+                    clearSelection()
+                    val message = if (active) R.plurals.rules_bulk_enabled else R.plurals.rules_bulk_disabled
+                    sendEffect(RulesEffect.ShowSuccess(UiText.PluralResource(message, ids.size, arrayOf(ids.size))))
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to set ${ids.size} rules active=$active")
+                    sendEffect(RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_toggle)))
+                }
+        }
     }
 
     /** Builds one file for the selected rules; with webhooks inside, the user confirms first. */

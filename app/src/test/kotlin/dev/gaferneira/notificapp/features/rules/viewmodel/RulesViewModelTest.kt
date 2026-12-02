@@ -529,6 +529,104 @@ class RulesViewModelTest {
         }
 
         @Test
+        fun `select all selects every visible rule`() {
+            viewModel.onEvent(RulesEvent.OnSelectAllClicked)
+
+            val state = viewModel.uiState.value
+            state.isSelecting shouldBe true
+            state.selectedRuleIds shouldBe setOf("r1", "r2")
+        }
+
+        @Test
+        fun `select all respects the active search`() {
+            viewModel.onEvent(RulesEvent.OnSearchQueryChange("zzz-no-match"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(RulesEvent.OnSelectAllClicked)
+
+            viewModel.uiState.value.isSelecting shouldBe false
+        }
+
+        @Test
+        fun `delete asks for confirmation first and cancel keeps everything`() = runTest(testDispatcher) {
+            select("r1")
+
+            viewModel.onEvent(RulesEvent.OnDeleteSelectedClicked)
+            viewModel.uiState.value.showDeleteConfirmation shouldBe true
+            ruleRepository.currentRules().size shouldBe 2
+
+            viewModel.onEvent(RulesEvent.OnDeleteSelectedCancelled)
+            viewModel.uiState.value.showDeleteConfirmation shouldBe false
+            viewModel.uiState.value.selectedRuleIds shouldBe setOf("r1")
+            ruleRepository.currentRules().size shouldBe 2
+        }
+
+        @Test
+        fun `confirming delete removes the selected rules, exits selection and reports the count`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1", "r2")
+                viewModel.onEvent(RulesEvent.OnDeleteSelectedClicked)
+
+                viewModel.onEvent(RulesEvent.OnDeleteSelectedConfirmed)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                ruleRepository.currentRules() shouldBe emptyList()
+                viewModel.uiState.value.isSelecting shouldBe false
+                viewModel.uiState.value.showDeleteConfirmation shouldBe false
+                awaitItem() shouldBe RulesEffect.ShowSuccess(UiText.PluralResource(R.plurals.rules_bulk_deleted, 2, arrayOf(2)))
+            }
+        }
+
+        @Test
+        fun `a failed bulk delete keeps the rules and the selection and shows an error`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1")
+                ruleRepository.bulkError = IllegalStateException("db")
+                viewModel.onEvent(RulesEvent.OnDeleteSelectedClicked)
+
+                viewModel.onEvent(RulesEvent.OnDeleteSelectedConfirmed)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                ruleRepository.currentRules().size shouldBe 2
+                viewModel.uiState.value.selectedRuleIds shouldBe setOf("r1")
+                awaitItem() shouldBe RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_bulk_delete))
+            }
+        }
+
+        @Test
+        fun `enable and disable apply to every selected rule and exit selection`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1", "r2")
+
+                viewModel.onEvent(RulesEvent.OnDisableSelectedClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                ruleRepository.currentRules().none { it.isActive } shouldBe true
+                viewModel.uiState.value.isSelecting shouldBe false
+                awaitItem() shouldBe RulesEffect.ShowSuccess(UiText.PluralResource(R.plurals.rules_bulk_disabled, 2, arrayOf(2)))
+
+                viewModel.onEvent(RulesEvent.OnSelectAllClicked)
+                viewModel.onEvent(RulesEvent.OnEnableSelectedClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+                ruleRepository.currentRules().all { it.isActive } shouldBe true
+                awaitItem() shouldBe RulesEffect.ShowSuccess(UiText.PluralResource(R.plurals.rules_bulk_enabled, 2, arrayOf(2)))
+            }
+        }
+
+        @Test
+        fun `a failed bulk enable keeps the selection and shows an error`() = runTest(testDispatcher) {
+            viewModel.effect.test {
+                select("r1")
+                ruleRepository.bulkError = IllegalStateException("db")
+
+                viewModel.onEvent(RulesEvent.OnEnableSelectedClicked)
+                testDispatcher.scheduler.advanceUntilIdle()
+
+                viewModel.uiState.value.selectedRuleIds shouldBe setOf("r1")
+                awaitItem() shouldBe RulesEffect.ShowError(UiText.StringResource(R.string.rules_error_toggle))
+            }
+        }
+
+        @Test
         fun `clearing the selection exits the mode`() {
             select("r1", "r2")
 
