@@ -4,7 +4,7 @@
 Defines the full-screen, call-style presentation of a ringing alarm: lock-screen display, large controls, per-alarm presentation and background options, and the fallback to the notification when full-screen intent is unavailable.
 ## Requirements
 ### Requirement: Ringing alarm presents a full-screen call-style UI
-While an alarm is ringing, the system SHALL present a full-screen, phone-call-style UI (`AlarmActivity`) launched via a full-screen intent attached to the ongoing alarm notification. The full-screen UI SHALL be shown in addition to — not instead of — the ongoing notification, so the notification remains the fallback surface. The `AlarmCallScreen`'s root `Surface` SHALL render the alarm action's configured background: the current app theme background when the type is `NONE` or unset, the selected preset color/gradient when `PRESET`, or the persisted custom image (via Coil `AsyncImage`) when `IMAGE`. If an `IMAGE` background fails to load (e.g. permission revoked, file deleted), the surface SHALL fall back to the theme background rather than failing to render.
+While an alarm is ringing, the system SHALL present a full-screen, phone-call-style UI (`AlarmActivity`) launched via a full-screen intent attached to the ongoing alarm notification. The full-screen UI SHALL be shown in addition to — not instead of — the ongoing notification, so the notification remains the fallback surface. The `AlarmScreenContent`'s root `Surface` SHALL render the alarm action's configured background: the current app theme background when the type is `NONE` or unset, the selected preset color/gradient when `PRESET`, or the persisted custom image (via Coil `AsyncImage`) when `IMAGE`. If an `IMAGE` background fails to load (e.g. permission revoked, file deleted), the surface SHALL fall back to the theme background rather than failing to render.
 
 #### Scenario: Full-screen alarm shown when the alarm rings
 - **WHEN** an alarm starts ringing and the full-screen intent can be presented
@@ -14,12 +14,12 @@ While an alarm is ringing, the system SHALL present a full-screen, phone-call-st
 #### Scenario: Full-screen alarm renders the configured preset background
 - GIVEN a `CREATE_ALARM` action configured with a `PRESET` background
 - WHEN the alarm rings and the full-screen UI is shown
-- THEN the `AlarmCallScreen` surface renders the selected preset color/gradient
+- THEN the `AlarmScreenContent` surface renders the selected preset color/gradient
 
 #### Scenario: Full-screen alarm renders the configured custom image background
 - GIVEN a `CREATE_ALARM` action configured with an `IMAGE` background whose URI is still accessible
 - WHEN the alarm rings and the full-screen UI is shown
-- THEN the `AlarmCallScreen` surface renders the persisted image
+- THEN the `AlarmScreenContent` surface renders the persisted image
 
 #### Scenario: Image background fails to load
 - GIVEN a `CREATE_ALARM` action configured with an `IMAGE` background whose URI is no longer accessible
