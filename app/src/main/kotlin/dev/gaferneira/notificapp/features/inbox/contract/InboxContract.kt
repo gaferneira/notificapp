@@ -101,7 +101,7 @@ sealed interface InboxOutcome {
 
 /**
  * Sealed class representing items in the paginated inbox list.
- * Used with PagingData.insertSeparators() to add day headers.
+ * Used with PagingData.insertSeparators() to add day and app-run headers.
  */
 sealed class InboxListItem {
     /**
@@ -109,6 +109,13 @@ sealed class InboxListItem {
      * "Today", "Yesterday" or a locale-aware date.
      */
     data class DayHeader(val epochDay: Long) : InboxListItem()
+
+    /**
+     * Header opening a run of consecutive notifications from the same app: a new run starts whenever
+     * another app's notification (or a day header) sits in between. [anchorId] is the id of the run's
+     * first notification, which keeps the header's list key stable.
+     */
+    data class AppRunHeader(val packageName: String, val appName: String, val anchorId: String) : InboxListItem()
 
     /**
      * A notification row in the list.

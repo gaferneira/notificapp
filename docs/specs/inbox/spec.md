@@ -16,6 +16,15 @@ The system SHALL list notifications newest first, opening each calendar day (dev
 - **THEN** three headers ("Today", "Yesterday", a date) each open their day's card
 - **AND** every row shows only its time
 
+### Requirement: Chronological app runs
+
+Inside each day the system SHALL group only consecutive notifications of the same app: a header (small app icon and name) opens each run, and the run's rows are drawn as one card. When another app's notification sits between two notifications of an app, the second one starts a new run (A, A, B, A shows three runs; A, A, A shows one). Runs are computed over the time-ordered paged stream, so they MUST NOT split at a page boundary, and a new day always opens a new run.
+
+#### Scenario: Interleaved apps
+- **GIVEN** today's notifications, newest first, from apps A, A, B, A
+- **WHEN** the Inbox is shown
+- **THEN** three app headers (A, B, A) open three cards of 2, 1 and 1 rows
+
 ### Requirement: Compact row and outcome indicator
 
 Each row SHALL show the app icon, the title (one line) with the time, and "App · content preview" (one line). A trailing indicator MUST show what the rules did, with icon and label together: handled (green check, "N rules"), dry run only (amber flask, "Dry run"), any failed action (red alert, "Failed"). A notification no rule touched MUST show no indicator. Precedence: failed, then handled, then dry run only. Tapping a row opens Notification Detail.

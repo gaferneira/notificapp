@@ -46,6 +46,7 @@ import timber.log.Timber
  * - Pager is recreated when filters change via flatMapLatest
  * - cachedIn(viewModelScope) preserves data across configuration changes
  * - Day headers are inserted via PagingData.insertSeparators() when the calendar day changes
+ * - App-run headers follow when the app changes between consecutive rows (chronological runs, not per-app grouping)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = InboxViewModel.Factory::class)
@@ -102,6 +103,7 @@ class InboxViewModel @AssistedInject constructor(
                         .map { it.toNotificationItem() }
                         .map { InboxListItem.NotificationRow(it) }
                         .insertSeparators { before, after -> dayHeaderBetween(before, after) }
+                        .insertSeparators<InboxListItem, InboxListItem> { before, after -> appRunHeaderBetween(before, after) }
                 }
             }
             .cachedIn(viewModelScope)
