@@ -1,6 +1,5 @@
 <resources>
     <!-- Onboarding -->
-    <string name="onboarding_privacy_first">Privacidad ante todo</string>
     <string name="onboarding_headline">Convierte tus notificaciones en acciones automáticas.</string>
     <string name="onboarding_description">Tus reglas, ejecutándose localmente. Privacidad total.</string>
     <string name="onboarding_get_started">Comenzar</string>
@@ -25,8 +24,8 @@
     <string name="onboarding_highlight_5_description">Un motor de reglas para banca, entregas, chats de trabajo, cualquier app que envíe una notificación.</string>
     <string name="onboarding_highlight_5_trigger_label">Cualquier app</string>
     <string name="onboarding_highlight_5_action_label">Motor de reglas</string>
-    <string name="onboarding_highlight_trigger_label">DISPARADOR</string>
-    <string name="onboarding_highlight_action_label">ACCIÓN</string>
+    <string name="onboarding_highlight_when_label">Cuando</string>
+    <string name="onboarding_highlight_do_label">Hacer</string>
     <string name="onboarding_permission_back_cd">Volver</string>
     <string name="onboarding_permission_title">Permisos</string>
     <string name="onboarding_permission_headline">Habilitar acceso a notificaciones</string>

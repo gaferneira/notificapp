@@ -83,7 +83,7 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun OnboardingScreenContent(
+internal fun OnboardingScreenContent(
     uiState: OnboardingContract.UiState,
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -133,14 +133,16 @@ private fun OnboardingScreenContent(
     }
 }
 
-// Preview
-@Preview(showBackground = true, device = "id:pixel_5")
 @Composable
-private fun OnboardingScreenValueStatementPreview() {
+private fun OnboardingPreviewContent(
+    step: OnboardingContract.OnboardingStep,
+    showPermissionDeniedHint: Boolean = false,
+) {
     NotificappTheme {
         OnboardingScreenContent(
             uiState = OnboardingContract.UiState(
-                currentStep = OnboardingContract.OnboardingStep.VALUE_STATEMENT,
+                currentStep = step,
+                showPermissionDeniedHint = showPermissionDeniedHint,
             ),
             onEvent = {},
         )
@@ -149,41 +151,20 @@ private fun OnboardingScreenValueStatementPreview() {
 
 @Preview(showBackground = true, device = "id:pixel_5")
 @Composable
-private fun OnboardingScreenPermissionExplanationPreview() {
-    NotificappTheme {
-        OnboardingScreenContent(
-            uiState = OnboardingContract.UiState(
-                currentStep = OnboardingContract.OnboardingStep.PERMISSION_EXPLANATION,
-            ),
-            onEvent = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, device = "id:pixel_5")
-@Composable
-private fun OnboardingScreenPermissionDeniedPreview() {
-    NotificappTheme {
-        OnboardingScreenContent(
-            uiState = OnboardingContract.UiState(
-                currentStep = OnboardingContract.OnboardingStep.PERMISSION_EXPLANATION,
-                showPermissionDeniedHint = true,
-            ),
-            onEvent = {},
-        )
-    }
-}
+private fun OnboardingScreenValueStatementPreview() = OnboardingPreviewContent(OnboardingContract.OnboardingStep.VALUE_STATEMENT)
 
 @Preview(showBackground = true, device = "id:pixel_5", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun OnboardingScreenPermissionDeniedPreviewDark() {
-    NotificappTheme {
-        OnboardingScreenContent(
-            uiState = OnboardingContract.UiState(
-                currentStep = OnboardingContract.OnboardingStep.PERMISSION_EXPLANATION,
-                showPermissionDeniedHint = true,
-            ),
-            onEvent = {},
-        )
-    }
-}
+private fun OnboardingScreenValueStatementPreviewDark() = OnboardingPreviewContent(OnboardingContract.OnboardingStep.VALUE_STATEMENT)
+
+@Preview(showBackground = true, device = "id:pixel_5")
+@Composable
+private fun OnboardingScreenPermissionExplanationPreview() = OnboardingPreviewContent(OnboardingContract.OnboardingStep.PERMISSION_EXPLANATION)
+
+@Preview(showBackground = true, device = "id:pixel_5", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun OnboardingScreenPermissionDeniedPreviewDark() = OnboardingPreviewContent(OnboardingContract.OnboardingStep.PERMISSION_EXPLANATION, showPermissionDeniedHint = true)
+
+@Preview(showBackground = true, device = "id:pixel_5", fontScale = 2f)
+@Composable
+private fun OnboardingScreenPermissionDeniedPreviewLargeFont() = OnboardingPreviewContent(OnboardingContract.OnboardingStep.PERMISSION_EXPLANATION, showPermissionDeniedHint = true)

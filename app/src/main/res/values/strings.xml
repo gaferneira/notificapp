@@ -324,7 +324,6 @@
     <string name="monitoring_tile_subtitle_paused">Paused</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_privacy_first">Privacy first</string>
     <string name="onboarding_headline">Turn your notifications into automated action.</string>
     <string name="onboarding_description">Your rules, running locally. Total privacy.</string>
     <string name="onboarding_get_started">Get started</string>
@@ -351,8 +350,8 @@
     <string name="onboarding_highlight_5_description">One rule engine for banking, delivery, work chat — any app that sends a notification.</string>
     <string name="onboarding_highlight_5_trigger_label">Any app</string>
     <string name="onboarding_highlight_5_action_label">Rule engine</string>
-    <string name="onboarding_highlight_trigger_label">TRIGGER</string>
-    <string name="onboarding_highlight_action_label">ACTION</string>
+    <string name="onboarding_highlight_when_label">When</string>
+    <string name="onboarding_highlight_do_label">Do</string>
     <string name="onboarding_permission_back_cd">Go back</string>
     <string name="onboarding_permission_title">Permissions</string>
     <string name="onboarding_permission_headline">Enable Notification Access</string>

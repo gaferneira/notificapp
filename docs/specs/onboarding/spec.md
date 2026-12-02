@@ -96,3 +96,15 @@ Headlines SHALL expose heading semantics, the progress indicator SHALL expose "S
 - GIVEN TalkBack is on and step 2 is shown
 - WHEN focus lands on the progress indicator
 - THEN "Step 2 of 3" is announced
+
+### Requirement: Design-system presentation
+Both steps SHALL use the design system (ADR 017) with tokens only. Step 1 SHALL show a brand hero (app logo, name, headline, description) above a carousel whose pages each explain a capability with a When -> Do pair, a "Get started" button, the "Processed locally on your device" line and the Privacy Policy link. Step 2 SHALL show a back button, the progress dots, a brand hero with the headline, a non-interactive access status ("Turn on in system settings"), the three reasons access is needed, the data disclosure, and, pinned at the bottom, the optional denied hint, the "Grant access" button, the privacy line and the Privacy Policy link. The step dots and carousel dots SHALL use the design system's page dot.
+
+#### Scenario: Carousel pages show a When -> Do pair
+- GIVEN the Value Statement is shown
+- WHEN the user swipes the carousel
+- THEN the next highlight is shown with its "When" and "Do" rows and the position reads "Page 2 of 5"
+
+#### Scenario: Denied hint sits with the call to action
+- GIVEN the Permission step is shown after returning from settings without access
+- THEN the "Access not enabled yet" hint is shown directly above the "Grant access" button

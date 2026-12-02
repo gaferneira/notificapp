@@ -34,13 +34,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.BuildConfig
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.AppLogo
 import dev.gaferneira.notificapp.core.designsystem.component.BrandHeroContainer
 import dev.gaferneira.notificapp.core.designsystem.component.GroupedListCard
 import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.AppLinks
-import dev.gaferneira.notificapp.core.ui.components.AppLogo
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Routes

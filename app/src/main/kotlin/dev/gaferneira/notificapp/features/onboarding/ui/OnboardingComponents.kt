@@ -1,32 +1,31 @@
 package dev.gaferneira.notificapp.features.onboarding.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.PagerDot
+import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.AppLinks
 
 /**
- * Progress bars for the initial-setup flow, drawn the same way as App Selection's indicator so
+ * Progress dots for the initial-setup flow, the same [PagerDot]s as App Selection's indicator so
  * the three steps (value statement, permission, app selection) read as one flow.
  *
  * @param currentStep Zero-based index of the active step.
@@ -43,21 +42,31 @@ internal fun StepProgressIndicator(currentStep: Int, totalSteps: Int, modifier: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(totalSteps) { index ->
-            val color = if (index == currentStep) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-            }
-            val width = if (index == currentStep) 24.dp else 8.dp
-            Box(
-                modifier = Modifier
-                    .clearAndSetSemantics {}
-                    .padding(horizontal = 4.dp)
-                    .size(width = width, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(color),
-            )
+            PagerDot(selected = index == currentStep, modifier = Modifier.clearAndSetSemantics {})
         }
+    }
+}
+
+/** The "processed locally on your device" privacy line shown under each step's call to action. */
+@Composable
+internal fun ProcessedLocallyLine(modifier: Modifier = Modifier) {
+    val tokens = NotificappTheme.tokens
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.xs, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Lock,
+            contentDescription = null,
+            modifier = Modifier.size(tokens.sizes.indicatorDot * 2),
+            tint = tokens.colors.textSecondary,
+        )
+        Text(
+            text = stringResource(R.string.onboarding_processed_locally),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.colors.textSecondary,
+        )
     }
 }
 
