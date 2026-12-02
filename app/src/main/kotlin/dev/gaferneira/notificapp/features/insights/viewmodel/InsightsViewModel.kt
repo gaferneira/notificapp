@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.features.insights.viewmodel
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gaferneira.notificapp.R
@@ -27,9 +28,10 @@ import javax.inject.Inject
 @HiltViewModel
 class InsightsViewModel @Inject constructor(
     private val insightsRepository: InsightsRepository,
-) : MviViewModel<InsightsUiState, InsightsEvent, InsightsEffect>(InsightsUiState()) {
+    private val savedStateHandle: SavedStateHandle,
+) : MviViewModel<InsightsUiState, InsightsEvent, InsightsEffect>(InsightsUiState(period = savedStateHandle.restorePeriod())) {
 
-    private val period = MutableStateFlow(InsightsPeriod.DAYS_7)
+    private val period = MutableStateFlow(uiState.value.period)
 
     /** Bumped by retry: the repository flow completes after a failure, so recovery means re-collecting. */
     private val reloadCount = MutableStateFlow(0)
@@ -124,10 +126,12 @@ class InsightsViewModel @Inject constructor(
     private fun windowStart(): Long? = uiState.value.summary?.windowStart
 
     private fun changePeriod(newPeriod: InsightsPeriod) {
-        if (newPeriod == period.value) return
+        val normalized = newPeriod.clamped()
+        if (normalized == period.value) return
         dismissActionBreakdown() // its rows belong to the old period
-        setState { copy(period = newPeriod, isLoading = true, error = null, fullListSheet = null) }
-        period.value = newPeriod
+        setState { copy(period = normalized, isLoading = true, error = null, fullListSheet = null) }
+        savedStateHandle.savePeriod(normalized)
+        period.value = normalized
     }
 
     private fun changeChartMetric(metric: TrendMetric) {
@@ -189,3 +193,42 @@ class InsightsViewModel @Inject constructor(
         }
     }
 }
+
+/** A custom range longer than [MAX_CUSTOM_DAYS] keeps its end and moves its start up, bounding the chart's bar count. */
+private fun InsightsPeriod.clamped(): InsightsPeriod = when (this) {
+    is InsightsPeriod.Custom -> if (dayCount > MAX_CUSTOM_DAYS) copy(startEpochDay = endEpochDay - (MAX_CUSTOM_DAYS - 1)) else this
+    is InsightsPeriod.Preset -> this
+}
+
+private fun SavedStateHandle.savePeriod(period: InsightsPeriod) {
+    when (period) {
+        is InsightsPeriod.Preset -> {
+            this[KEY_PRESET_DAYS] = period.days
+            this[KEY_CUSTOM_START] = null
+            this[KEY_CUSTOM_END] = null
+        }
+        is InsightsPeriod.Custom -> {
+            this[KEY_PRESET_DAYS] = null
+            this[KEY_CUSTOM_START] = period.startEpochDay
+            this[KEY_CUSTOM_END] = period.endEpochDay
+        }
+    }
+}
+
+/** The period saved by [savePeriod]; the default (7 days) when nothing, or something unusable, was saved. */
+private fun SavedStateHandle.restorePeriod(): InsightsPeriod {
+    val days = get<Int>(KEY_PRESET_DAYS)
+    val start = get<Long>(KEY_CUSTOM_START)
+    val end = get<Long>(KEY_CUSTOM_END)
+    return when {
+        days != null && days > 0 -> InsightsPeriod.Preset(days)
+        start != null && end != null && start <= end -> InsightsPeriod.Custom(start, end).clamped()
+        else -> InsightsPeriod.DAYS_7
+    }
+}
+
+/** Longest custom range, in days: a year of daily bars. */
+internal const val MAX_CUSTOM_DAYS = 366
+private const val KEY_PRESET_DAYS = "insights_period_days"
+private const val KEY_CUSTOM_START = "insights_period_custom_start"
+private const val KEY_CUSTOM_END = "insights_period_custom_end"

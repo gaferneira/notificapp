@@ -49,7 +49,7 @@ class UnitTotalsTest {
             value("v3", FIELD_A, "GBP", 7.0),
         )
 
-        val totals = database.extractedFieldValueDao().observeNumericTotalsSince(0L).first()
+        val totals = database.extractedFieldValueDao().observeNumericTotalsBetween(0L, Long.MAX_VALUE).first()
 
         totals.map { Triple(it.fieldId, it.unit, it.sum) }.toSet() shouldBe setOf(
             Triple(FIELD_A, "EUR", 15.0),
@@ -65,7 +65,7 @@ class UnitTotalsTest {
             value("v2", FIELD_B, "SEK", 200.0),
         )
 
-        val totals = database.extractedFieldValueDao().observeNumericTotalsSince(0L).first()
+        val totals = database.extractedFieldValueDao().observeNumericTotalsBetween(0L, Long.MAX_VALUE).first()
 
         totals.map { Triple(it.fieldId, it.unit, it.sum) }.toSet() shouldBe setOf(
             Triple(FIELD_A, "USD", 20.0),
@@ -77,7 +77,7 @@ class UnitTotalsTest {
     fun `values without a unit form their own total next to unit totals`() = runBlocking<Unit> {
         seed(value("v1", FIELD_A, null, 3.0), value("v2", FIELD_A, "SEK", 4.0))
 
-        val totals = database.extractedFieldValueDao().observeNumericTotalsSince(0L).first()
+        val totals = database.extractedFieldValueDao().observeNumericTotalsBetween(0L, Long.MAX_VALUE).first()
 
         totals.map { it.unit to it.sum }.toSet() shouldBe setOf(null to 3.0, "SEK" to 4.0)
     }

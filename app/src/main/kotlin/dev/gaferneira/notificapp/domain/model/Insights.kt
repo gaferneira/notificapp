@@ -4,10 +4,40 @@ import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 
-/** Look-back window of the Insights dashboard, expressed in local calendar days (today included). */
-enum class InsightsPeriod(val days: Int) {
-    DAYS_7(7),
-    DAYS_30(30),
+/**
+ * Window of the Insights dashboard, in local calendar days: a [Preset] look-back ending today, or a
+ * [Custom] user-picked range. Days are inclusive on both ends.
+ */
+sealed interface InsightsPeriod {
+    /** Number of local calendar days the window covers. */
+    val dayCount: Int
+
+    /** The last [days] local days, today included. */
+    data class Preset(val days: Int) : InsightsPeriod {
+        init {
+            require(days > 0) { "days must be positive" }
+        }
+
+        override val dayCount: Int get() = days
+    }
+
+    /** Inclusive range of local days, as epoch days ([java.time.LocalDate.toEpochDay]); [startEpochDay] <= [endEpochDay]. */
+    data class Custom(val startEpochDay: Long, val endEpochDay: Long) : InsightsPeriod {
+        init {
+            require(startEpochDay <= endEpochDay) { "start must not be after end" }
+        }
+
+        override val dayCount: Int get() = (endEpochDay - startEpochDay + 1).toInt()
+    }
+
+    companion object {
+        val DAYS_7: InsightsPeriod = Preset(7)
+        val DAYS_30: InsightsPeriod = Preset(30)
+        val DAYS_90: InsightsPeriod = Preset(90)
+
+        /** Quick options offered next to the custom range, shortest first. */
+        val PRESETS: List<InsightsPeriod> = listOf(DAYS_7, DAYS_30, DAYS_90)
+    }
 }
 
 /** Success / failed / skipped action counts for one [ActionType]. Suppressed outcomes count as skipped. */
@@ -91,6 +121,7 @@ data class WebhookHealth(
  *
  * @property period The period this snapshot was computed for; the UI renders labels and the chart from it, not from the selected toggle
  * @property windowStart Inclusive epoch-millis start of the period (first local midnight); every count uses it
+ * @property windowEnd Exclusive epoch-millis end of the period (local midnight after the last day); every count uses it
  * @property handledCount Notifications processed by at least one rule (the Inbox "Processed" list) in the period
  * @property trends Daily counts per [TrendMetric] for every local day of the period, oldest first, zero-filled;
  *   each series sums to the matching count above (rule runs match no tile)
@@ -103,6 +134,7 @@ data class WebhookHealth(
 data class InsightsSummary(
     val period: InsightsPeriod,
     val windowStart: Long,
+    val windowEnd: Long,
     val capturedCount: Int,
     val handledCount: Int,
     val actionsRunCount: Int,

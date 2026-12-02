@@ -80,6 +80,7 @@ class FakeInsightsRepository(initial: InsightsSummary = emptySummary()) : Insigh
         fun emptySummary(hasAnyRules: Boolean = false) = InsightsSummary(
             period = InsightsPeriod.DAYS_7,
             windowStart = WINDOW_START,
+            windowEnd = WINDOW_START + 7 * 24 * 60 * 60 * 1000,
             capturedCount = 0,
             handledCount = 0,
             actionsRunCount = 0,

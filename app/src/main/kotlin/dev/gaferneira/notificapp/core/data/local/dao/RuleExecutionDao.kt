@@ -192,7 +192,7 @@ internal interface RuleExecutionDao {
     fun observeRuleActivity(since: Long): Flow<List<RuleActivityRow>>
 
     /**
-     * Rule matches per local calendar day since [since] (epoch millis), non-dry-run only. Days
+     * Rule matches per local calendar day in [since, until) (epoch millis), non-dry-run only. Days
      * without matches are omitted; the repository zero-fills them. Same `localtime` bucketing as
      * `DataBrowserDao.getTrend`. Assumes SQLite's `localtime` equals `ZoneId.systemDefault()`, which
      * `InsightsRepositoryImpl` uses to zero-fill the missing days.
@@ -201,37 +201,37 @@ internal interface RuleExecutionDao {
         """
         SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', 'localtime') AS date, COUNT(*) AS count
         FROM rule_executions
-        WHERE was_dry_run = 0 AND created_at >= :since
+        WHERE was_dry_run = 0 AND created_at >= :since AND created_at < :until
         GROUP BY date
         ORDER BY date ASC
         """,
     )
-    fun observeDailyCountsSince(since: Long): Flow<List<TrendPoint>>
+    fun observeDailyCountsBetween(since: Long, until: Long): Flow<List<TrendPoint>>
 
-    /** Raw `action_results` JSON of every non-dry-run execution since [since] that recorded any. */
+    /** Raw `action_results` JSON of every non-dry-run execution in [since, until) that recorded any. */
     @Query(
         """
         SELECT action_results FROM rule_executions
-        WHERE was_dry_run = 0 AND created_at >= :since AND action_results != '[]'
+        WHERE was_dry_run = 0 AND created_at >= :since AND created_at < :until AND action_results != '[]'
         """,
     )
-    fun observeActionResultsSince(since: Long): Flow<List<String>>
+    fun observeActionResultsBetween(since: Long, until: Long): Flow<List<String>>
 
     /**
-     * Raw `action_results` JSON per local calendar day since [since], same filter and `localtime`
-     * bucketing as [observeDailyCountsSince]; the repository counts the failed ones per day.
+     * Raw `action_results` JSON per local calendar day in [since, until), same filter and `localtime`
+     * bucketing as [observeDailyCountsBetween]; the repository counts the failed ones per day.
      */
     @Query(
         """
         SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', 'localtime') AS date, action_results AS actionResults
         FROM rule_executions
-        WHERE was_dry_run = 0 AND created_at >= :since AND action_results != '[]'
+        WHERE was_dry_run = 0 AND created_at >= :since AND created_at < :until AND action_results != '[]'
         """,
     )
-    fun observeDailyActionResultsSince(since: Long): Flow<List<DailyOutcomesRow>>
+    fun observeDailyActionResultsBetween(since: Long, until: Long): Flow<List<DailyOutcomesRow>>
 
     /**
-     * Raw `action_results` JSON with the owning rule, same filter as [observeActionResultsSince]. Each
+     * Raw `action_results` JSON with the owning rule, same filter as [observeActionResultsBetween]. Each
      * entry carries its own action type snapshot, so the repository can group per (action type, rule)
      * without consulting the current rule. Deleted rules (`LEFT JOIN`) have a null `ruleId` and their
      * snapshot name.
@@ -241,13 +241,13 @@ internal interface RuleExecutionDao {
         SELECT re.rule_id AS ruleId, COALESCE(r.name, re.rule_name) AS ruleName, re.action_results AS actionResults
         FROM rule_executions re
         LEFT JOIN rules r ON re.rule_id = r.id
-        WHERE re.was_dry_run = 0 AND re.created_at >= :since AND re.action_results != '[]'
+        WHERE re.was_dry_run = 0 AND re.created_at >= :since AND re.created_at < :until AND re.action_results != '[]'
         """,
     )
-    fun observeRuleActionResultsSince(since: Long): Flow<List<RuleOutcomesRow>>
+    fun observeRuleActionResultsBetween(since: Long, until: Long): Flow<List<RuleOutcomesRow>>
 
     /**
-     * Most active rules by non-dry-run runs since [since], busiest first, capped at [limit].
+     * Most active rules by non-dry-run runs in [since, until), busiest first, capped at [limit].
      * Includes deleted rules (`LEFT JOIN`): they have a null `ruleId` and their snapshot name.
      */
     @Query(
@@ -255,13 +255,13 @@ internal interface RuleExecutionDao {
         SELECT re.rule_id AS ruleId, COALESCE(r.name, re.rule_name) AS ruleName, COUNT(*) AS runCount
         FROM rule_executions re
         LEFT JOIN rules r ON re.rule_id = r.id
-        WHERE re.was_dry_run = 0 AND re.created_at >= :since
+        WHERE re.was_dry_run = 0 AND re.created_at >= :since AND re.created_at < :until
         GROUP BY re.rule_id, COALESCE(r.name, re.rule_name)
         ORDER BY runCount DESC, ruleName ASC, re.rule_id ASC
         LIMIT :limit
         """,
     )
-    fun observeTopRulesSince(since: Long, limit: Int): Flow<List<RuleActivity>>
+    fun observeTopRulesBetween(since: Long, until: Long, limit: Int): Flow<List<RuleActivity>>
 }
 
 /** An execution together with its extracted field values (see [RuleExecutionDao.observeExecutionsForNotification]). */
@@ -301,8 +301,8 @@ internal data class RecentActivityRow(
     val executedAt: Long,
 )
 
-/** Projection for [RuleExecutionDao.observeDailyActionResultsSince]. */
+/** Projection for [RuleExecutionDao.observeDailyActionResultsBetween]. */
 internal data class DailyOutcomesRow(val date: String, val actionResults: String)
 
-/** Projection for [RuleExecutionDao.observeRuleActionResultsSince]. */
+/** Projection for [RuleExecutionDao.observeRuleActionResultsBetween]. */
 internal data class RuleOutcomesRow(val ruleId: String?, val ruleName: String, val actionResults: String)

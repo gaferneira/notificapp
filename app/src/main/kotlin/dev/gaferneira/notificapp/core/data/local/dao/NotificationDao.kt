@@ -398,36 +398,44 @@ internal interface NotificationDao {
     @Query("SELECT COUNT(*) FROM notifications WHERE is_processed = 1 AND timestamp >= :since")
     fun observeProcessedCountSince(since: Long): Flow<Int>
 
+    /** Count notifications logged in [since, until) (epoch millis): the Insights overview tile for a bounded window. */
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :since AND timestamp < :until")
+    fun observeCountBetween(since: Long, until: Long): Flow<Int>
+
+    /** Count processed notifications logged in [since, until); same predicate as [observeProcessedCountSince] plus the upper bound. */
+    @Query("SELECT COUNT(*) FROM notifications WHERE is_processed = 1 AND timestamp >= :since AND timestamp < :until")
+    fun observeProcessedCountBetween(since: Long, until: Long): Flow<Int>
+
     /**
-     * Captured notifications per local calendar day since [since] (epoch millis); sums to
-     * [observeCountSince]. Days without notifications are omitted (the repository zero-fills them).
-     * Same `localtime` bucketing as `RuleExecutionDao.observeDailyCountsSince`.
+     * Captured notifications per local calendar day in [since, until) (epoch millis); sums to
+     * [observeCountBetween]. Days without notifications are omitted (the repository zero-fills them).
+     * Same `localtime` bucketing as `RuleExecutionDao.observeDailyCountsBetween`.
      */
     @Query(
         """
         SELECT strftime('%Y-%m-%d', timestamp / 1000, 'unixepoch', 'localtime') AS date, COUNT(*) AS count
         FROM notifications
-        WHERE timestamp >= :since
+        WHERE timestamp >= :since AND timestamp < :until
         GROUP BY date
         ORDER BY date ASC
         """,
     )
-    fun observeDailyCountsSince(since: Long): Flow<List<TrendPoint>>
+    fun observeDailyCountsBetween(since: Long, until: Long): Flow<List<TrendPoint>>
 
-    /** Processed notifications per local calendar day since [since]; sums to [observeProcessedCountSince]. */
+    /** Processed notifications per local calendar day in [since, until); sums to [observeProcessedCountBetween]. */
     @Query(
         """
         SELECT strftime('%Y-%m-%d', timestamp / 1000, 'unixepoch', 'localtime') AS date, COUNT(*) AS count
         FROM notifications
-        WHERE is_processed = 1 AND timestamp >= :since
+        WHERE is_processed = 1 AND timestamp >= :since AND timestamp < :until
         GROUP BY date
         ORDER BY date ASC
         """,
     )
-    fun observeDailyProcessedCountsSince(since: Long): Flow<List<TrendPoint>>
+    fun observeDailyProcessedCountsBetween(since: Long, until: Long): Flow<List<TrendPoint>>
 
     /**
-     * Busiest source apps by notifications logged at or after [since], capped at [limit]. The label
+     * Busiest source apps by notifications logged in [since, until), capped at [limit]. The label
      * is the package's most recent `app_name` (ties on timestamp broken by `id`), not an arbitrary
      * row of the group.
      */
@@ -438,13 +446,13 @@ internal interface NotificationDao {
             WHERE n2.package_name = notifications.package_name
             ORDER BY n2.timestamp DESC, n2.id DESC LIMIT 1
         ) AS appName, package_name AS packageName, COUNT(*) AS count FROM notifications
-        WHERE timestamp >= :since
+        WHERE timestamp >= :since AND timestamp < :until
         GROUP BY package_name
         ORDER BY count DESC, package_name ASC
         LIMIT :limit
         """,
     )
-    fun observeTopAppsSince(since: Long, limit: Int): Flow<List<AppActivity>>
+    fun observeTopAppsBetween(since: Long, until: Long, limit: Int): Flow<List<AppActivity>>
 }
 
 /** Projection for [NotificationDao.observeAppsWithLatestName]. */

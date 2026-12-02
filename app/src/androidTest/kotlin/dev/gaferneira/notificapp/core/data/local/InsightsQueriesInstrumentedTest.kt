@@ -43,20 +43,38 @@ class InsightsQueriesInstrumentedTest {
     }
 
     @Test
-    fun observeDailyCountsSince_excludes_dry_runs() = runBlocking<Unit> {
+    fun between_queries_include_the_start_and_exclude_the_end() = runBlocking<Unit> {
+        seedRule("r1", "Rule")
+        seedNotification("n-before", "com.a", "App", 999L)
+        seedNotification("n-start", "com.a", "App", 1_000L)
+        seedNotification("n-inside", "com.a", "App", 1_999L)
+        seedNotification("n-end", "com.a", "App", 2_000L)
+        val executions = database.ruleExecutionDao()
+        executions.upsert(execution("e-start", "r1", "n-start", createdAt = 1_000L))
+        executions.upsert(execution("e-end", "r1", "n-end", createdAt = 2_000L))
+
+        database.notificationDao().observeCountBetween(1_000L, 2_000L).first() shouldBe 2
+        database.notificationDao().observeDailyCountsBetween(1_000L, 2_000L).first().sumOf { it.count } shouldBe 2
+        database.notificationDao().observeTopAppsBetween(1_000L, 2_000L, 5).first().single().count shouldBe 2
+        executions.observeDailyCountsBetween(1_000L, 2_000L).first().sumOf { it.count } shouldBe 1
+        executions.observeTopRulesBetween(1_000L, 2_000L, 5).first().single().runCount shouldBe 1
+    }
+
+    @Test
+    fun observeDailyCountsBetween_excludes_dry_runs() = runBlocking<Unit> {
         seedRule("r1", "Rule")
         seedNotification("n1", "com.a", "App", 1_000L)
         val dao = database.ruleExecutionDao()
         dao.upsert(execution("e1", "r1", "n1", createdAt = millisAt(DAY, 10), dryRun = false))
         dao.upsert(execution("e2", "r1", "n1", createdAt = millisAt(DAY, 11), dryRun = true))
 
-        val daily = dao.observeDailyCountsSince(0L).first()
+        val daily = dao.observeDailyCountsBetween(0L, Long.MAX_VALUE).first()
 
         daily.map { it.date to it.count } shouldBe listOf(DAY.toString() to 1)
     }
 
     @Test
-    fun observeDailyCountsSince_buckets_by_local_day_across_the_midnight_boundary() = runBlocking<Unit> {
+    fun observeDailyCountsBetween_buckets_by_local_day_across_the_midnight_boundary() = runBlocking<Unit> {
         seedRule("r1", "Rule")
         seedNotification("n1", "com.a", "App", 1_000L)
         val dao = database.ruleExecutionDao()
@@ -64,7 +82,7 @@ class InsightsQueriesInstrumentedTest {
         dao.upsert(execution("e2", "r1", "n1", createdAt = millisAt(DAY.plusDays(1), 0, 1)))
         dao.upsert(execution("e3", "r1", "n1", createdAt = millisAt(DAY.plusDays(1), 12)))
 
-        val daily = dao.observeDailyCountsSince(0L).first()
+        val daily = dao.observeDailyCountsBetween(0L, Long.MAX_VALUE).first()
 
         daily.map { it.date to it.count } shouldBe listOf(DAY.toString() to 1, DAY.plusDays(1).toString() to 2)
     }
@@ -78,17 +96,17 @@ class InsightsQueriesInstrumentedTest {
         dao.upsert(seedNotificationEntity("n4", "com.a", "App", millisAt(DAY.minusDays(5), 12))) // before the window
         val since = millisAt(DAY, 0)
 
-        val captured = dao.observeDailyCountsSince(since).first()
-        val handled = dao.observeDailyProcessedCountsSince(since).first()
+        val captured = dao.observeDailyCountsBetween(since, Long.MAX_VALUE).first()
+        val handled = dao.observeDailyProcessedCountsBetween(since, Long.MAX_VALUE).first()
 
         captured.map { it.date to it.count } shouldBe listOf(DAY.toString() to 1, DAY.plusDays(1).toString() to 2)
         handled.map { it.date to it.count } shouldBe listOf(DAY.toString() to 1, DAY.plusDays(1).toString() to 1)
-        captured.sumOf { it.count } shouldBe dao.observeCountSince(since).first()
-        handled.sumOf { it.count } shouldBe dao.observeProcessedCountSince(since).first()
+        captured.sumOf { it.count } shouldBe dao.observeCountBetween(since, Long.MAX_VALUE).first()
+        handled.sumOf { it.count } shouldBe dao.observeProcessedCountBetween(since, Long.MAX_VALUE).first()
     }
 
     @Test
-    fun observeDailyActionResultsSince_keeps_only_live_executions_with_outcomes() = runBlocking<Unit> {
+    fun observeDailyActionResultsBetween_keeps_only_live_executions_with_outcomes() = runBlocking<Unit> {
         seedRule("r1", "Rule")
         seedNotification("n1", "com.a", "App", 1_000L)
         val dao = database.ruleExecutionDao()
@@ -96,13 +114,13 @@ class InsightsQueriesInstrumentedTest {
         dao.upsert(execution("e2", "r1", "n1", createdAt = millisAt(DAY, 11), outcomes = result("FAILED"), dryRun = true))
         dao.upsert(execution("e3", "r1", "n1", createdAt = millisAt(DAY, 12), outcomes = null))
 
-        val rows = dao.observeDailyActionResultsSince(0L).first()
+        val rows = dao.observeDailyActionResultsBetween(0L, Long.MAX_VALUE).first()
 
         rows.map { it.date to it.actionResults } shouldBe listOf(DAY.toString() to result("FAILED"))
     }
 
     @Test
-    fun observeRuleActionResultsSince_joins_the_rule_name_and_keeps_deleted_rules_with_a_null_id() = runBlocking<Unit> {
+    fun observeRuleActionResultsBetween_joins_the_rule_name_and_keeps_deleted_rules_with_a_null_id() = runBlocking<Unit> {
         seedRule("r1", "Renamed")
         seedNotification("n1", "com.a", "App", 1_000L)
         val dao = database.ruleExecutionDao()
@@ -111,7 +129,7 @@ class InsightsQueriesInstrumentedTest {
         dao.upsert(execution("e3", "r1", "n1", createdAt = 7_000L, outcomes = result("SUCCESS"), dryRun = true))
         dao.upsert(execution("e4", "r1", "n1", createdAt = 100L, outcomes = result("SUCCESS"))) // before the window
 
-        val rows = dao.observeRuleActionResultsSince(1_000L).first()
+        val rows = dao.observeRuleActionResultsBetween(1_000L, Long.MAX_VALUE).first()
 
         rows.map { Triple(it.ruleId, it.ruleName, it.actionResults) }.toSet() shouldBe setOf(
             Triple("r1", "Renamed", result("SUCCESS")),
@@ -120,7 +138,7 @@ class InsightsQueriesInstrumentedTest {
     }
 
     @Test
-    fun observeNumericTotalsSince_sums_only_non_null_NUMBER_and_CURRENCY_values() = runBlocking<Unit> {
+    fun observeNumericTotalsBetween_sums_only_non_null_NUMBER_and_CURRENCY_values() = runBlocking<Unit> {
         seedRule("r1", "Rule")
         seedNotification("n1", "com.a", "App", 1_000L)
         database.ruleDao().upsertActions(listOf(RuleActionEntity(id = "a1", ruleId = "r1", type = "SAVE_DATA")))
@@ -146,7 +164,7 @@ class InsightsQueriesInstrumentedTest {
             ),
         )
 
-        val totals = database.extractedFieldValueDao().observeNumericTotalsSince(0L).first()
+        val totals = database.extractedFieldValueDao().observeNumericTotalsBetween(0L, Long.MAX_VALUE).first()
 
         totals.size shouldBe 1
         totals.single().fieldId shouldBe "f-amount"
@@ -155,7 +173,7 @@ class InsightsQueriesInstrumentedTest {
     }
 
     @Test
-    fun observeQuietRulesSince_lists_only_settled_active_rules_without_a_recent_real_execution() = runBlocking<Unit> {
+    fun observeQuietRulesBetween_lists_only_settled_active_rules_without_a_recent_real_execution() = runBlocking<Unit> {
         seedRule("busy", "Busy")
         seedRule("fresh", "Fresh", updatedAt = 9_000L)
         seedRule("quiet", "Quiet")
@@ -176,7 +194,7 @@ class InsightsQueriesInstrumentedTest {
     }
 
     @Test
-    fun observeTopRulesSince_breaks_ties_by_name_then_id() = runBlocking<Unit> {
+    fun observeTopRulesBetween_breaks_ties_by_name_then_id() = runBlocking<Unit> {
         seedRule("r3", "Beta")
         seedRule("r2", "Beta")
         seedRule("r1", "Alpha")
@@ -187,13 +205,13 @@ class InsightsQueriesInstrumentedTest {
         executions.upsert(execution("e-extra", "r4", "n1", createdAt = 5_000L))
         executions.upsert(execution("e-extra2", "r4", "n1", createdAt = 5_000L))
 
-        val top = executions.observeTopRulesSince(0L, 10).first()
+        val top = executions.observeTopRulesBetween(0L, Long.MAX_VALUE, 10).first()
 
         top.map { it.ruleId } shouldBe listOf("r4", "r1", "r2", "r3")
     }
 
     @Test
-    fun observeTopAppsSince_uses_the_latest_app_name_and_breaks_ties_by_package() = runBlocking<Unit> {
+    fun observeTopAppsBetween_uses_the_latest_app_name_and_breaks_ties_by_package() = runBlocking<Unit> {
         val dao = database.notificationDao()
         dao.upsert(seedNotificationEntity("n1", "com.b", "Old B", 1_000L))
         dao.upsert(seedNotificationEntity("n2", "com.b", "New B", 3_000L))
@@ -204,7 +222,7 @@ class InsightsQueriesInstrumentedTest {
         dao.upsert(seedNotificationEntity("n7", "com.d", "App D", 2_000L))
         dao.upsert(seedNotificationEntity("n8", "com.d", "App D", 2_100L))
 
-        val top = dao.observeTopAppsSince(500L, 5).first()
+        val top = dao.observeTopAppsBetween(500L, Long.MAX_VALUE, 5).first()
 
         // com.a and com.d tie at 2; package_name ASC decides. com.c is outside the window.
         top shouldBe listOf(AppActivity("com.b", "New B", 3), AppActivity("com.a", "App A", 2), AppActivity("com.d", "App D", 2))

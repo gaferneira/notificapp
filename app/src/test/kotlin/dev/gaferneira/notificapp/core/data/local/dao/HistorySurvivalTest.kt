@@ -181,7 +181,7 @@ class HistorySurvivalTest {
         seed()
         ruleDao.deleteRuleWithRelatedData(RULE_ID)
 
-        val totals = database.extractedFieldValueDao().observeNumericTotalsSince(0L).first()
+        val totals = database.extractedFieldValueDao().observeNumericTotalsBetween(0L, Long.MAX_VALUE).first()
         totals.size shouldBe 1
         totals.single().ruleId shouldBe null
         totals.single().ruleName shouldBe "Bank purchases"
@@ -191,7 +191,7 @@ class HistorySurvivalTest {
         totals.single().sum shouldBe 42.5
         totals.single().count shouldBe 1
 
-        val topRules = database.ruleExecutionDao().observeTopRulesSince(0L, 10).first()
+        val topRules = database.ruleExecutionDao().observeTopRulesBetween(0L, Long.MAX_VALUE, 10).first()
         topRules.map { it.ruleId to it.ruleName } shouldBe listOf(null to "Bank purchases")
 
         val recent = database.ruleExecutionDao().observeRecentActivity(10).first()
@@ -203,7 +203,7 @@ class HistorySurvivalTest {
         seed()
         ruleDao.upsert(rule().copy(name = "Renamed"))
 
-        database.ruleExecutionDao().observeTopRulesSince(0L, 10).first()
+        database.ruleExecutionDao().observeTopRulesBetween(0L, Long.MAX_VALUE, 10).first()
             .map { it.ruleId to it.ruleName } shouldBe listOf(RULE_ID to "Renamed")
     }
 

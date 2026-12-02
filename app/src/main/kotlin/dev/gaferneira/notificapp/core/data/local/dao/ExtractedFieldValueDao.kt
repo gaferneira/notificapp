@@ -130,19 +130,19 @@ internal interface ExtractedFieldValueDao {
     @Query("SELECT COUNT(*) FROM extracted_field_values")
     suspend fun getCount(): Int
 
-    /** Count of extracted values from non-dry-run executions since [since] (epoch millis). */
+    /** Count of extracted values from non-dry-run executions in [since, until) (epoch millis). */
     @Query(
         """
         SELECT COUNT(*) FROM extracted_field_values efv
         JOIN rule_executions re ON efv.rule_execution_id = re.id
-        WHERE re.was_dry_run = 0 AND re.created_at >= :since
+        WHERE re.was_dry_run = 0 AND re.created_at >= :since AND re.created_at < :until
         """,
     )
-    fun observeCountSince(since: Long): Flow<Int>
+    fun observeCountBetween(since: Long, until: Long): Flow<Int>
 
     /**
      * Sum and count of `value_number` per NUMBER/CURRENCY field and unit over non-dry-run executions
-     * since [since]; most-populated first. Values in different units (e.g. EUR vs GBP, or an unknown
+     * in [since, until); most-populated first. Values in different units (e.g. EUR vs GBP, or an unknown
      * unit) are never summed together. Values that failed numeric parsing are ignored.
      *
      * History survives rule/field deletion, so rule and field are `LEFT JOIN`ed: a deleted rule or
@@ -159,12 +159,12 @@ internal interface ExtractedFieldValueDao {
         JOIN rule_executions re ON efv.rule_execution_id = re.id
         LEFT JOIN rule_fields rf ON efv.rule_field_id = rf.id
         LEFT JOIN rules r ON re.rule_id = r.id
-        WHERE re.was_dry_run = 0 AND re.created_at >= :since
+        WHERE re.was_dry_run = 0 AND re.created_at >= :since AND re.created_at < :until
         AND efv.field_type IN ('NUMBER', 'CURRENCY') AND efv.value_number IS NOT NULL
         GROUP BY efv.rule_field_id, COALESCE(rf.name, efv.field_name), efv.field_type, efv.value_unit,
                  re.rule_id, COALESCE(r.name, re.rule_name)
         ORDER BY count DESC, ruleName ASC, fieldName ASC, efv.rule_field_id ASC, efv.value_unit ASC
         """,
     )
-    fun observeNumericTotalsSince(since: Long): Flow<List<FieldTotal>>
+    fun observeNumericTotalsBetween(since: Long, until: Long): Flow<List<FieldTotal>>
 }

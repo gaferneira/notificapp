@@ -8,12 +8,17 @@ Defines the Insights dashboard, the Data tab (bottom-nav label "Insights"): a co
 
 ### Requirement: Period dropdown
 
-The top bar SHALL offer a dropdown with the options "7 days" and "30 days" (default 7 days). The period covers local calendar days, today included. Selecting a different period SHALL recompute the period-based content, close the full-list sheet and dismiss the action breakdown sheet (its rows belong to the old period); selecting the already-selected period SHALL do nothing. The dropdown SHALL NOT be shown in the full-screen error state.
+The top bar SHALL offer a dropdown with the options "7 days", "30 days", "90 days" and "Custom range" (default 7 days). A preset covers the last N local calendar days, today included. "Custom range" SHALL open a date range picker (title "Select dates", Apply / Cancel) in which future days are not selectable; a single tapped day is a one-day range and Apply is disabled until a day is chosen. Applying SHALL select a custom period covering the first through the last chosen local day, inclusive; the dropdown then SHALL show the range as a localized short date range (for example "1/5/26 – 1/12/26") instead of a preset label. Every period-based figure SHALL be bounded on both ends (start of the first day, inclusive, to the start of the day after the last day, exclusive), and the Activity chart SHALL have exactly one bar per day of the range (bars are labeled with weekday names for ranges of up to 7 days, day of month otherwise). A custom range longer than 366 days SHALL keep its end day and have its start moved up to 366 days. The selected period SHALL survive process recreation (saved state). Selecting a different period SHALL recompute the period-based content, close the full-list sheet and dismiss the action breakdown sheet (its rows belong to the old period); selecting the already-selected period SHALL do nothing. The dropdown SHALL NOT be shown in the full-screen error state. The quiet-rules logic of the attention row always uses its own fixed 30-day window and is unaffected by the selected period.
 
 #### Scenario: Switching to 30 days
 - GIVEN Insights shows the 7 day period
 - WHEN the user opens the top-bar dropdown and selects "30 days"
 - THEN the stats, activity chart and breakdown card reflect the last 30 local days
+
+#### Scenario: Choosing a custom range
+- GIVEN Insights shows the 7 day period
+- WHEN the user selects "Custom range", picks Jan 5 to Jan 12 and taps Apply
+- THEN the dropdown shows that range and every figure and the chart cover exactly Jan 5 through Jan 12 inclusive (8 bars)
 
 #### Scenario: Selecting the current period
 - GIVEN Insights shows the 7 day period

@@ -9,16 +9,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -34,12 +42,14 @@ import dev.gaferneira.notificapp.core.ui.navigation.MainBottomNav
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
+import dev.gaferneira.notificapp.core.ui.text.currentLocale
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEffect
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEvent
 import dev.gaferneira.notificapp.features.insights.contract.InsightsUiState
 import dev.gaferneira.notificapp.features.insights.viewmodel.InsightsViewModel
+import java.time.LocalDate
 
 /** Opacity of the dashboard while a period switch or retry reloads it. */
 private const val REFRESHING_ALPHA = 0.5f
@@ -110,7 +120,10 @@ internal fun InsightsScreenContent(
     }
 }
 
-/** Title plus the period dropdown; the dropdown is hidden in the full-screen error state, where it would do nothing. */
+/**
+ * Title plus the period dropdown: the quick presets and a "Custom range" entry (null option) that
+ * opens the date range picker. The dropdown is hidden in the full-screen error state, where it would do nothing.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InsightsTopBar(
@@ -121,16 +134,24 @@ private fun InsightsTopBar(
     modifier: Modifier = Modifier,
 ) {
     val tokens = NotificappTheme.tokens
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    val locale = currentLocale()
     TopAppBar(
         title = { Text(text = stringResource(R.string.insights_title), color = tokens.colors.textPrimary) },
         modifier = modifier,
         actions = {
             if (showPeriod) {
-                DropdownPill(
+                DropdownPill<InsightsPeriod?>(
                     selected = period,
-                    options = InsightsPeriod.entries,
-                    optionLabel = { stringResource(it.labelRes()) },
-                    onSelect = onPeriodChange,
+                    options = InsightsPeriod.PRESETS + null,
+                    optionLabel = { option ->
+                        when (option) {
+                            null -> stringResource(R.string.insights_period_custom)
+                            is InsightsPeriod.Custom -> option.rangeLabel(locale)
+                            is InsightsPeriod.Preset -> stringResource(option.labelRes())
+                        }
+                    },
+                    onSelect = { option -> if (option == null) pickerOpen = true else onPeriodChange(option) },
                     modifier = Modifier.padding(end = tokens.spacing.sm),
                     loading = refreshing,
                 )
@@ -138,12 +159,69 @@ private fun InsightsTopBar(
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = tokens.colors.canvas),
     )
+    if (pickerOpen) {
+        CustomPeriodDialog(
+            current = period as? InsightsPeriod.Custom,
+            onConfirm = {
+                pickerOpen = false
+                onPeriodChange(it)
+            },
+            onDismiss = { pickerOpen = false },
+        )
+    }
+}
+
+/** Date range picker for a custom period; future days are not selectable. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomPeriodDialog(
+    current: InsightsPeriod.Custom?,
+    onConfirm: (InsightsPeriod.Custom) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val todayMillis = remember { epochDayToPickerMillis(LocalDate.now().toEpochDay()) }
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = current?.let { epochDayToPickerMillis(it.startEpochDay) },
+        initialSelectedEndDateMillis = current?.let { epochDayToPickerMillis(it.endEpochDay) },
+        selectableDates = remember(todayMillis) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= todayMillis
+
+                override fun isSelectableYear(year: Int): Boolean = year <= LocalDate.now().year
+            }
+        },
+    )
+    val start = state.selectedStartDateMillis
+    // A single tapped day is a one-day range.
+    val end = state.selectedEndDateMillis ?: start
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        modifier = modifier,
+        confirmButton = {
+            TextButton(
+                enabled = start != null && end != null,
+                onClick = {
+                    if (start != null && end != null) {
+                        onConfirm(InsightsPeriod.Custom(pickerMillisToEpochDay(start), pickerMillisToEpochDay(end)))
+                    }
+                },
+            ) { Text(stringResource(R.string.insights_period_custom_apply)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.insights_period_custom_cancel)) } },
+    ) {
+        DateRangePicker(
+            state = state,
+            title = { Text(text = stringResource(R.string.insights_period_custom_title), modifier = Modifier.padding(NotificappTheme.tokens.spacing.lg)) },
+        )
+    }
 }
 
 @StringRes
-private fun InsightsPeriod.labelRes(): Int = when (this) {
-    InsightsPeriod.DAYS_7 -> R.string.insights_period_7_days
-    InsightsPeriod.DAYS_30 -> R.string.insights_period_30_days
+private fun InsightsPeriod.Preset.labelRes(): Int = when (days) {
+    7 -> R.string.insights_period_7_days
+    30 -> R.string.insights_period_30_days
+    else -> R.string.insights_period_90_days
 }
 
 @Composable

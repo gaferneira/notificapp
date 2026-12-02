@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.features.insights.viewmodel
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.UiText
@@ -53,7 +54,7 @@ class InsightsViewModelTest {
 
     private fun populated(captured: Int) = emptySummary(hasAnyRules = true).copy(capturedCount = captured)
 
-    private fun createViewModel() = InsightsViewModel(repository)
+    private fun createViewModel(savedStateHandle: SavedStateHandle = SavedStateHandle()) = InsightsViewModel(repository, savedStateHandle)
 
     @Test
     fun `initial load observes DAYS_7 and exposes the summary`() = runTest(testDispatcher) {
@@ -85,6 +86,71 @@ class InsightsViewModelTest {
         repository.requestedPeriods shouldBe listOf(InsightsPeriod.DAYS_7, InsightsPeriod.DAYS_30)
         viewModel.uiState.value.period shouldBe InsightsPeriod.DAYS_30
         viewModel.uiState.value.summary?.capturedCount shouldBe 99
+    }
+
+    @Test
+    fun `period change to 90 days requests that preset`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onEvent(InsightsEvent.OnPeriodChange(InsightsPeriod.DAYS_90))
+        advanceUntilIdle()
+
+        repository.requestedPeriods shouldBe listOf(InsightsPeriod.DAYS_7, InsightsPeriod.DAYS_90)
+        viewModel.uiState.value.period shouldBe InsightsPeriod.DAYS_90
+    }
+
+    @Test
+    fun `selecting a custom range requests it and exposes it as the period`() = runTest(testDispatcher) {
+        val custom = InsightsPeriod.Custom(startEpochDay = 20_000L, endEpochDay = 20_009L)
+        repository.setSummary(populated(captured = 42), custom)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onEvent(InsightsEvent.OnPeriodChange(custom))
+        advanceUntilIdle()
+
+        repository.requestedPeriods shouldBe listOf(InsightsPeriod.DAYS_7, custom)
+        viewModel.uiState.value.period shouldBe custom
+        viewModel.uiState.value.summary?.capturedCount shouldBe 42
+    }
+
+    @Test
+    fun `a custom range longer than a year keeps its end and is shortened`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onEvent(InsightsEvent.OnPeriodChange(InsightsPeriod.Custom(startEpochDay = 10_000L, endEpochDay = 20_000L)))
+        advanceUntilIdle()
+
+        val period = viewModel.uiState.value.period as InsightsPeriod.Custom
+        period.endEpochDay shouldBe 20_000L
+        period.dayCount shouldBe MAX_CUSTOM_DAYS
+    }
+
+    @Test
+    fun `a selected custom range survives recreation through the saved state`() = runTest(testDispatcher) {
+        val handle = SavedStateHandle()
+        val custom = InsightsPeriod.Custom(startEpochDay = 20_000L, endEpochDay = 20_009L)
+        createViewModel(handle).onEvent(InsightsEvent.OnPeriodChange(custom))
+        advanceUntilIdle()
+
+        val restored = createViewModel(handle)
+        advanceUntilIdle()
+
+        restored.uiState.value.period shouldBe custom
+        repository.requestedPeriods.last() shouldBe custom
+    }
+
+    @Test
+    fun `a selected preset survives recreation and replaces a previous custom range`() = runTest(testDispatcher) {
+        val handle = SavedStateHandle()
+        val first = createViewModel(handle)
+        first.onEvent(InsightsEvent.OnPeriodChange(InsightsPeriod.Custom(20_000L, 20_009L)))
+        first.onEvent(InsightsEvent.OnPeriodChange(InsightsPeriod.DAYS_90))
+        advanceUntilIdle()
+
+        createViewModel(handle).uiState.value.period shouldBe InsightsPeriod.DAYS_90
     }
 
     @Test
@@ -576,7 +642,7 @@ class InsightsViewModelTest {
 
         viewModel.uiState.value.attention.hasIssues shouldBe false
         viewModel.uiState.value.attention.failingWebhooks shouldBe persistentListOf()
-        InsightsViewModel(FakeInsightsRepository()).uiState.value.attention.hasIssues shouldBe false
+        InsightsViewModel(FakeInsightsRepository(), SavedStateHandle()).uiState.value.attention.hasIssues shouldBe false
     }
 
     @Test

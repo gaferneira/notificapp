@@ -91,20 +91,20 @@ class InsightsRepositoryImplTest {
         failedDaily: List<DailyOutcomesRow> = emptyList(),
         ruleOutcomes: List<RuleOutcomesRow> = emptyList(),
     ) {
-        every { notificationDao.observeCountSince(any()) } returns flowOf(captured)
-        every { notificationDao.observeProcessedCountSince(any()) } returns flowOf(handled)
-        every { extractedFieldValueDao.observeCountSince(any()) } returns flowOf(values)
+        every { notificationDao.observeCountBetween(any(), any()) } returns flowOf(captured)
+        every { notificationDao.observeProcessedCountBetween(any(), any()) } returns flowOf(handled)
+        every { extractedFieldValueDao.observeCountBetween(any(), any()) } returns flowOf(values)
         every { ruleDao.observeCount() } returns flowOf(ruleCount)
-        every { ruleExecutionDao.observeDailyCountsSince(any()) } returns dailyFlow
-        every { notificationDao.observeDailyCountsSince(any()) } returns flowOf(capturedDaily)
-        every { notificationDao.observeDailyProcessedCountsSince(any()) } returns flowOf(handledDaily)
-        every { ruleExecutionDao.observeDailyActionResultsSince(any()) } returns flowOf(failedDaily)
-        every { ruleExecutionDao.observeRuleActionResultsSince(any()) } returns flowOf(ruleOutcomes)
-        every { extractedFieldValueDao.observeNumericTotalsSince(any()) } returns flowOf(totals)
-        every { ruleExecutionDao.observeTopRulesSince(any(), any()) } returns flowOf(topRules)
+        every { ruleExecutionDao.observeDailyCountsBetween(any(), any()) } returns dailyFlow
+        every { notificationDao.observeDailyCountsBetween(any(), any()) } returns flowOf(capturedDaily)
+        every { notificationDao.observeDailyProcessedCountsBetween(any(), any()) } returns flowOf(handledDaily)
+        every { ruleExecutionDao.observeDailyActionResultsBetween(any(), any()) } returns flowOf(failedDaily)
+        every { ruleExecutionDao.observeRuleActionResultsBetween(any(), any()) } returns flowOf(ruleOutcomes)
+        every { extractedFieldValueDao.observeNumericTotalsBetween(any(), any()) } returns flowOf(totals)
+        every { ruleExecutionDao.observeTopRulesBetween(any(), any(), any()) } returns flowOf(topRules)
         every { ruleDao.observeQuietRulesSince(any(), any()) } returns flowOf(quiet)
-        every { notificationDao.observeTopAppsSince(any(), any()) } returns flowOf(topApps)
-        every { ruleExecutionDao.observeActionResultsSince(any()) } returns flowOf(outcomes)
+        every { notificationDao.observeTopAppsBetween(any(), any(), any()) } returns flowOf(topApps)
+        every { ruleExecutionDao.observeActionResultsBetween(any(), any()) } returns flowOf(outcomes)
     }
 
     private suspend fun TestScope.summary(period: InsightsPeriod = InsightsPeriod.DAYS_7): InsightsSummary = repository().observeSummary(period).first().getOrThrow()
@@ -147,7 +147,7 @@ class InsightsRepositoryImplTest {
     fun `given the 30 day period, when observing, then trend spans 30 days and since is the first local midnight`() = runTest {
         stubDaos()
         val sinceSlot = mutableListOf<Long>()
-        every { ruleExecutionDao.observeDailyCountsSince(capture(sinceSlot)) } returns flowOf(emptyList())
+        every { ruleExecutionDao.observeDailyCountsBetween(capture(sinceSlot), any()) } returns flowOf(emptyList())
 
         val trend = summary(InsightsPeriod.DAYS_30).trends.getValue(TrendMetric.RULE_RUNS)
 
@@ -173,15 +173,95 @@ class InsightsRepositoryImplTest {
     fun `given the 7 day period, when observing, then windowStart is the bound every overview count uses`() = runTest {
         stubDaos()
         val bounds = mutableListOf<Long>()
-        every { notificationDao.observeCountSince(capture(bounds)) } returns flowOf(0)
-        every { notificationDao.observeProcessedCountSince(capture(bounds)) } returns flowOf(0)
-        every { extractedFieldValueDao.observeCountSince(capture(bounds)) } returns flowOf(0)
-        every { extractedFieldValueDao.observeNumericTotalsSince(capture(bounds)) } returns flowOf(emptyList())
+        val untilBounds = mutableListOf<Long>()
+        every { notificationDao.observeCountBetween(capture(bounds), capture(untilBounds)) } returns flowOf(0)
+        every { notificationDao.observeProcessedCountBetween(capture(bounds), capture(untilBounds)) } returns flowOf(0)
+        every { extractedFieldValueDao.observeCountBetween(capture(bounds), capture(untilBounds)) } returns flowOf(0)
+        every { extractedFieldValueDao.observeNumericTotalsBetween(capture(bounds), capture(untilBounds)) } returns flowOf(emptyList())
 
         val result = summary()
 
         result.windowStart shouldBe LocalDate.of(2026, 3, 9).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         bounds shouldBe List(4) { result.windowStart }
+        // Upper bound is the local midnight after today, so the whole current day counts.
+        result.windowEnd shouldBe LocalDate.of(2026, 3, 16).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        untilBounds shouldBe List(4) { result.windowEnd }
+    }
+
+    @Test
+    fun `given a custom range, when observing, then every query is bounded to its first midnight and the midnight after its last day`() = runTest {
+        stubDaos()
+        val sinceBounds = mutableListOf<Long>()
+        val untilBounds = mutableListOf<Long>()
+        every { notificationDao.observeCountBetween(capture(sinceBounds), capture(untilBounds)) } returns flowOf(0)
+        every { notificationDao.observeDailyCountsBetween(capture(sinceBounds), capture(untilBounds)) } returns flowOf(emptyList())
+        every { ruleExecutionDao.observeTopRulesBetween(capture(sinceBounds), capture(untilBounds), any()) } returns flowOf(emptyList())
+        every { ruleExecutionDao.observeActionResultsBetween(capture(sinceBounds), capture(untilBounds)) } returns flowOf(emptyList())
+        val first = LocalDate.of(2026, 1, 10)
+        val last = LocalDate.of(2026, 1, 12)
+
+        val result = summary(InsightsPeriod.Custom(first.toEpochDay(), last.toEpochDay()))
+
+        val zone = ZoneId.systemDefault()
+        result.windowStart shouldBe first.atStartOfDay(zone).toInstant().toEpochMilli()
+        result.windowEnd shouldBe last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        sinceBounds shouldBe List(4) { result.windowStart }
+        untilBounds shouldBe List(4) { result.windowEnd }
+    }
+
+    @Test
+    fun `given a custom range in the past, when observing, then trend buckets cover exactly its days`() = runTest {
+        stubDaos(daily = listOf(TrendPoint("2026-01-11", 4)))
+
+        val trend = summary(InsightsPeriod.Custom(LocalDate.of(2026, 1, 10).toEpochDay(), LocalDate.of(2026, 1, 13).toEpochDay()))
+            .trends.getValue(TrendMetric.RULE_RUNS)
+
+        trend.map { it.date } shouldBe listOf("2026-01-10", "2026-01-11", "2026-01-12", "2026-01-13")
+        trend.map { it.count } shouldBe listOf(0, 4, 0, 0)
+    }
+
+    @Test
+    fun `given a one-day custom range, when observing, then the trend has a single bucket`() = runTest {
+        stubDaos()
+        val day = LocalDate.of(2026, 2, 1).toEpochDay()
+
+        summary(InsightsPeriod.Custom(day, day)).trends.getValue(TrendMetric.NOTIFICATIONS).map { it.date } shouldBe listOf("2026-02-01")
+    }
+
+    @Test
+    fun `given the 90 day preset, when observing, then the trend spans 90 days ending today`() = runTest {
+        stubDaos()
+
+        val trend = summary(InsightsPeriod.DAYS_90).trends.getValue(TrendMetric.RULE_RUNS)
+
+        trend.size shouldBe 90
+        trend.last().date shouldBe "2026-03-15"
+    }
+
+    @Test
+    fun `given a custom range, when quiet rules are observed, then they still use the fixed 30 day window`() = runTest {
+        stubDaos()
+        val quietSince = mutableListOf<Long>()
+        every { ruleDao.observeQuietRulesSince(capture(quietSince), any()) } returns flowOf(emptyList())
+
+        summary(InsightsPeriod.Custom(LocalDate.of(2025, 1, 1).toEpochDay(), LocalDate.of(2025, 1, 5).toEpochDay()))
+
+        quietSince shouldBe listOf(NOW - THIRTY_DAYS_MILLIS)
+    }
+
+    @Test
+    fun `given a custom range, when observing the breakdown, then the query is bounded on both ends`() = runTest {
+        val sinceSlot = mutableListOf<Long>()
+        val untilSlot = mutableListOf<Long>()
+        every { ruleExecutionDao.observeRuleActionResultsBetween(capture(sinceSlot), capture(untilSlot)) } returns flowOf(emptyList())
+        val first = LocalDate.of(2026, 1, 10)
+        val last = LocalDate.of(2026, 1, 12)
+
+        repository().observeActionBreakdown(null, InsightsPeriod.Custom(first.toEpochDay(), last.toEpochDay())).first()
+
+        val zone = ZoneId.systemDefault()
+        sinceSlot.single() shouldBe first.atStartOfDay(zone).toInstant().toEpochMilli()
+        untilSlot.single() shouldBe last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
     }
 
     @Test
@@ -229,8 +309,8 @@ class InsightsRepositoryImplTest {
 
         result.topRules shouldBe rules
         result.topApps shouldBe apps
-        verify { ruleExecutionDao.observeTopRulesSince(any(), 50) }
-        verify { notificationDao.observeTopAppsSince(any(), 50) }
+        verify { ruleExecutionDao.observeTopRulesBetween(any(), any(), 50) }
+        verify { notificationDao.observeTopAppsBetween(any(), any(), 50) }
     }
 
     @Test
@@ -350,7 +430,7 @@ class InsightsRepositoryImplTest {
             ruleOutcomes = listOf(RuleOutcomesRow("r1", "Alpha", results(WEBHOOK to "SUCCESS", DISMISS to "FAILED"))),
         )
         val sinceSlot = mutableListOf<Long>()
-        every { ruleExecutionDao.observeRuleActionResultsSince(capture(sinceSlot)) } returns flowOf(listOf(RuleOutcomesRow("r1", "Alpha", results(WEBHOOK to "SUCCESS", DISMISS to "FAILED"))))
+        every { ruleExecutionDao.observeRuleActionResultsBetween(capture(sinceSlot), any()) } returns flowOf(listOf(RuleOutcomesRow("r1", "Alpha", results(WEBHOOK to "SUCCESS", DISMISS to "FAILED"))))
 
         val rows = repository().observeActionBreakdown(ActionType.SEND_WEBHOOK, InsightsPeriod.DAYS_7).first().getOrThrow()
 
@@ -361,7 +441,7 @@ class InsightsRepositoryImplTest {
     @Test
     fun `given a failing DAO flow, when observing the breakdown, then a mapped Failure result is emitted`() = runTest {
         stubDaos()
-        every { ruleExecutionDao.observeRuleActionResultsSince(any()) } returns flow { throw IllegalStateException("db exploded") }
+        every { ruleExecutionDao.observeRuleActionResultsBetween(any(), any()) } returns flow { throw IllegalStateException("db exploded") }
 
         val result = repository().observeActionBreakdown(null, InsightsPeriod.DAYS_7).first()
 
