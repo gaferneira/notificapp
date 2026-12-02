@@ -14,9 +14,9 @@ import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
+import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
 import dev.gaferneira.notificapp.domain.model.RuleField
-import dev.gaferneira.notificapp.domain.model.RuleRef
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.TrendPoint
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
@@ -70,7 +70,7 @@ private fun sampleSummary() = InsightsSummary(
         RuleActivity("r5", "Parking", 4),
         RuleActivity("r6", "Newsletters", 2),
     ),
-    quietRules = persistentListOf(RuleRef("r3", "Parcel delivered")),
+    quietRules = persistentListOf(QuietRule("r3", "Parcel delivered", 12)),
     actionOutcomes = persistentMapOf(
         ActionType.SAVE_DATA to OutcomeCounts(success = 30, failed = 0, skipped = 2),
         ActionType.DISMISS_NOTIFICATION to OutcomeCounts(success = 9, failed = 3, skipped = 0),

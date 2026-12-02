@@ -11,7 +11,6 @@ import dev.gaferneira.notificapp.core.data.local.entity.RuleConditionEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleFieldEntity
 import dev.gaferneira.notificapp.core.data.local.entity.RuleTargetAppEntity
-import dev.gaferneira.notificapp.domain.model.RuleRef
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -341,18 +340,22 @@ internal interface RuleDao {
     fun observeCount(): Flow<Int>
 
     /**
-     * Enabled rules with no non-dry-run execution at or after [since] (epoch millis), last saved at or
-     * before [settledBefore]: a rule created or edited recently has not had time to match anything yet.
+     * Enabled rules with no non-dry-run execution at or after [since] (epoch millis) whose last save
+     * (the later of creation and last edit) was at or before [settledBefore]: a rule created or edited
+     * recently has not had time to match anything yet. [QuietRuleRow.lastSavedAt] lets callers size the quiet span.
      */
     @Query(
         """
-        SELECT r.id AS ruleId, r.name AS ruleName FROM rules r
-        WHERE r.is_active = 1 AND r.updated_at <= :settledBefore AND NOT EXISTS (
+        SELECT r.id AS ruleId, r.name AS ruleName, MAX(r.created_at, r.updated_at) AS lastSavedAt FROM rules r
+        WHERE r.is_active = 1 AND MAX(r.created_at, r.updated_at) <= :settledBefore AND NOT EXISTS (
             SELECT 1 FROM rule_executions re
             WHERE re.rule_id = r.id AND re.was_dry_run = 0 AND re.created_at >= :since
         )
         ORDER BY r.name ASC, r.id ASC
         """,
     )
-    fun observeQuietRulesSince(since: Long, settledBefore: Long): Flow<List<RuleRef>>
+    fun observeQuietRulesSince(since: Long, settledBefore: Long): Flow<List<QuietRuleRow>>
 }
+
+/** Projection for [RuleDao.observeQuietRulesSince]: [lastSavedAt] is the later of the rule's creation and last edit. */
+internal data class QuietRuleRow(val ruleId: String, val ruleName: String, val lastSavedAt: Long)

@@ -7,7 +7,7 @@ import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
-import dev.gaferneira.notificapp.domain.model.RuleRef
+import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
 import dev.gaferneira.notificapp.domain.model.WebhookHealth
@@ -603,7 +603,7 @@ class InsightsViewModelTest {
 
     @Test
     fun `quiet rules are an attention issue`() = runTest(testDispatcher) {
-        val quiet = RuleRef("r1", "Quiet")
+        val quiet = QuietRule("r1", "Quiet", 12)
         val viewModel = loadedWith(populated(1).copy(quietRules = persistentListOf(quiet)))
 
         viewModel.uiState.value.attention.quietRules.shouldContainExactly(quiet)

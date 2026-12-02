@@ -1509,7 +1509,10 @@
         <item quantity="one">%d run</item>
         <item quantity="other">%d runs</item>
     </plurals>
-    <string name="insights_quiet_rule_hint">No runs in the last 30 days</string>
+    <plurals name="insights_quiet_rule_hint">
+        <item quantity="one">No runs in the last %d day</item>
+        <item quantity="other">No runs in the last %d days</item>
+    </plurals>
     <string name="insights_action_sheet_title_all">Actions by rule</string>
     <string name="insights_action_sheet_empty">No action results in this period</string>
     <plurals name="insights_outcome_succeeded">

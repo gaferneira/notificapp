@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.core.common.Failure
 import dev.gaferneira.notificapp.core.data.local.dao.DailyOutcomesRow
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
+import dev.gaferneira.notificapp.core.data.local.dao.QuietRuleRow
 import dev.gaferneira.notificapp.core.data.local.dao.RuleDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleExecutionDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleOutcomesRow
@@ -17,9 +18,9 @@ import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
+import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
 import dev.gaferneira.notificapp.domain.model.RuleField
-import dev.gaferneira.notificapp.domain.model.RuleRef
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.TrendPoint
 import dev.gaferneira.notificapp.domain.model.Webhook
@@ -81,7 +82,7 @@ class InsightsRepositoryImplTest {
         daily: List<TrendPoint> = emptyList(),
         totals: List<FieldTotal> = emptyList(),
         topRules: List<RuleActivity> = emptyList(),
-        quiet: List<RuleRef> = emptyList(),
+        quiet: List<QuietRuleRow> = emptyList(),
         topApps: List<AppActivity> = emptyList(),
         outcomes: List<String> = emptyList(),
         dailyFlow: Flow<List<TrendPoint>> = flowOf(daily),
@@ -236,12 +237,12 @@ class InsightsRepositoryImplTest {
     fun `given each period, when observing, then quiet rules always look back 30 days`() = runTest {
         stubDaos()
         val quietSince = mutableListOf<Long>()
-        every { ruleDao.observeQuietRulesSince(capture(quietSince), any()) } returns flowOf(listOf(RuleRef("q", "Quiet")))
+        every { ruleDao.observeQuietRulesSince(capture(quietSince), any()) } returns flowOf(listOf(QuietRuleRow("q", "Quiet", NOW - THIRTY_DAYS_MILLIS - 1)))
 
         val sevenDays = summary(InsightsPeriod.DAYS_7)
         summary(InsightsPeriod.DAYS_30)
 
-        sevenDays.quietRules shouldBe listOf(RuleRef("q", "Quiet"))
+        sevenDays.quietRules shouldBe listOf(QuietRule("q", "Quiet", 30))
         quietSince shouldBe listOf(NOW - THIRTY_DAYS_MILLIS, NOW - THIRTY_DAYS_MILLIS)
     }
 
@@ -254,6 +255,20 @@ class InsightsRepositoryImplTest {
         summary()
 
         settledBefore shouldBe listOf(NOW - SEVEN_DAYS_MILLIS)
+    }
+
+    @Test
+    fun `given a rule saved 10 days ago, when observing, then its quiet span is 10 days`() = runTest {
+        stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 10 * DAY_MILLIS - 5_000L)))
+
+        summary().quietRules shouldBe listOf(QuietRule("q", "Quiet", 10))
+    }
+
+    @Test
+    fun `given a rule saved over 30 days ago, when observing, then its quiet span is capped at the window`() = runTest {
+        stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 90 * DAY_MILLIS)))
+
+        summary().quietRules shouldBe listOf(QuietRule("q", "Quiet", 30))
     }
 
     @Test
@@ -364,6 +379,7 @@ class InsightsRepositoryImplTest {
         val DISMISS = ActionType.DISMISS_NOTIFICATION
         val NOW: Long = ZonedDateTime.of(2026, 3, 15, 12, 0, 0, 0, ZoneId.systemDefault()).toInstant().toEpochMilli()
         const val THIRTY_DAYS_MILLIS = 30L * 24 * 60 * 60 * 1000
+        const val DAY_MILLIS = 24L * 60 * 60 * 1000
         const val SEVEN_DAYS_MILLIS = 7L * 24 * 60 * 60 * 1000
     }
 }

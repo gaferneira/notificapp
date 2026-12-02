@@ -71,7 +71,7 @@ private sealed interface AttentionItem {
 private fun InsightsAttention.rows(): List<AttentionItem> = buildList {
     if (failingWebhooks.isNotEmpty()) add(WebhooksItem(failingWebhooks.map { it.name }))
     if (failedActions > 0) add(FailedActionsItem(failedActions))
-    quietRules.forEach { add(QuietRuleItem(it.ruleId, it.ruleName)) }
+    quietRules.forEach { add(QuietRuleItem(it.ruleId, it.ruleName, it.quietDays)) }
 }
 
 private class WebhooksItem(private val names: List<String>) : AttentionItem {
@@ -98,12 +98,12 @@ private class FailedActionsItem(private val count: Int) : AttentionItem {
     }
 }
 
-private class QuietRuleItem(private val ruleId: String, private val ruleName: String) : AttentionItem {
+private class QuietRuleItem(private val ruleId: String, private val ruleName: String, private val quietDays: Int) : AttentionItem {
     @Composable
     override fun Content(onEvent: (InsightsEvent) -> Unit) {
         InsightsRow(
             title = ruleName,
-            subtitle = stringResource(R.string.insights_quiet_rule_hint),
+            subtitle = pluralStringResource(R.plurals.insights_quiet_rule_hint, quietDays, quietDays),
             icon = Icons.Outlined.BedtimeOff,
             onClick = { onEvent(InsightsEvent.OnRuleClick(ruleId)) },
         )

@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.core.common.toFailureResult
 import dev.gaferneira.notificapp.core.data.local.dao.DailyOutcomesRow
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
+import dev.gaferneira.notificapp.core.data.local.dao.QuietRuleRow
 import dev.gaferneira.notificapp.core.data.local.dao.RuleDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleExecutionDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleOutcomesRow
@@ -20,8 +21,8 @@ import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
+import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
-import dev.gaferneira.notificapp.domain.model.RuleRef
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.TrendPoint
 import dev.gaferneira.notificapp.domain.model.Webhook
@@ -114,7 +115,7 @@ internal class InsightsRepositoryImpl @Inject constructor(
 
         return combine(
             overviewFlow(since),
-            breakdownFlow(since, quietSince, settledBefore),
+            breakdownFlow(since, quietSince, settledBefore, nowMillis),
             actionStatsFlow(since),
             webhookHealthFlow(),
             trendsFlow(since),
@@ -146,12 +147,12 @@ internal class InsightsRepositoryImpl @Inject constructor(
         ruleDao.observeCount(),
     ) { captured, handled, values, rules -> Overview(captured, handled, values, rules) }
 
-    private fun breakdownFlow(since: Long, quietSince: Long, settledBefore: Long): Flow<Breakdown> = combine(
+    private fun breakdownFlow(since: Long, quietSince: Long, settledBefore: Long, nowMillis: Long): Flow<Breakdown> = combine(
         extractedFieldValueDao.observeNumericTotalsSince(since),
         ruleExecutionDao.observeTopRulesSince(since, TOP_LIMIT),
         ruleDao.observeQuietRulesSince(quietSince, settledBefore),
         notificationDao.observeTopAppsSince(since, TOP_LIMIT),
-    ) { totals, top, quiet, apps -> Breakdown(totals, top, quiet, apps) }
+    ) { totals, top, quiet, apps -> Breakdown(totals, top, quiet.map { it.toQuietRule(nowMillis) }, apps) }
 
     /** Sparse daily counts per [TrendMetric], in enum order; each series uses the predicate of its tile. */
     private fun trendsFlow(since: Long): Flow<Map<TrendMetric, List<TrendPoint>>> = combine(
@@ -195,12 +196,18 @@ internal class InsightsRepositoryImpl @Inject constructor(
         }
     }
 
+    /** The span the rule has been quiet: since it was last saved, never more than the 30-day window. */
+    private fun QuietRuleRow.toQuietRule(nowMillis: Long): QuietRule {
+        val daysSinceSaved = ((nowMillis - lastSavedAt) / DAY_MILLIS).coerceIn(1L, QUIET_WINDOW_DAYS)
+        return QuietRule(ruleId, ruleName, daysSinceSaved.toInt())
+    }
+
     private data class Overview(val captured: Int, val handled: Int, val values: Int, val ruleCount: Int)
 
     private data class Breakdown(
         val fieldTotals: List<FieldTotal>,
         val topRules: List<RuleActivity>,
-        val quietRules: List<RuleRef>,
+        val quietRules: List<QuietRule>,
         val topApps: List<AppActivity>,
     )
 
@@ -211,6 +218,8 @@ internal class InsightsRepositoryImpl @Inject constructor(
 
         // A rule saved (created or edited) less than a week ago is not flagged as quiet yet.
         const val QUIET_GRACE_MILLIS = 7L * 24 * 60 * 60 * 1000
+        const val QUIET_WINDOW_DAYS = 30L
+        const val DAY_MILLIS = 24L * 60 * 60 * 1000
     }
 }
 

@@ -1523,7 +1523,11 @@
         <item quantity="many">%d de ejecuciones</item>
         <item quantity="other">%d ejecuciones</item>
     </plurals>
-    <string name="insights_quiet_rule_hint">Sin ejecuciones en los últimos 30 días</string>
+    <plurals name="insights_quiet_rule_hint">
+        <item quantity="one">Sin ejecuciones en el último día</item>
+        <item quantity="many">Sin ejecuciones en los últimos %d de días</item>
+        <item quantity="other">Sin ejecuciones en los últimos %d días</item>
+    </plurals>
     <string name="insights_action_sheet_title_all">Acciones por regla</string>
     <string name="insights_action_sheet_empty">Sin resultados de acciones en este período</string>
     <plurals name="insights_outcome_succeeded">
