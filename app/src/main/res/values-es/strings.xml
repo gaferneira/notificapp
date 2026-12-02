@@ -1069,7 +1069,6 @@
     <string name="inbox_empty_enable_access">Activar acceso</string>
     <string name="app_selection_search_hint">Buscar apps…</string>
     <string name="app_selection_back_cd">Volver</string>
-    <string name="app_selection_title">Seleccionar apps</string>
     <string name="app_selection_header_title">Selecciona las fuentes de datos</string>
     <string name="app_selection_header_subtitle">Elige las apps que quieres monitorear. No se monitorea nada hasta que selecciones al menos una. Puedes cambiarlo más tarde.</string>
     <plurals name="app_selection_selected_count">
@@ -1084,7 +1083,11 @@
     <string name="app_selection_save_count">Guardar (%1$d seleccionadas)</string>
     <string name="app_selection_footer_local">PROCESADO LOCALMENTE EN TU DISPOSITIVO</string>
     <string name="app_selection_empty">No se encontraron apps</string>
-    <string name="app_selection_empty_search">Ninguna app coincide con \"%1$s\"</string>
+    <string name="app_selection_filter_selected">Seleccionadas</string>
+    <string name="app_selection_search_clear">Borrar búsqueda</string>
+    <string name="app_selection_loading_description">Cargando apps</string>
+    <string name="app_selection_error_title">No se pudieron cargar tus apps</string>
+    <string name="app_selection_empty_message">Las apps que pueden enviar notificaciones aparecen aquí cuando están instaladas.</string>
     <string name="app_selection_retry">Reintentar</string>
     <string name="app_selection_error_load">No se pudieron cargar las apps: %1$s</string>
     <string name="app_selection_category_email">Correo</string>
@@ -1602,9 +1605,9 @@
     <string name="backup_unlocking">Revisando la copia…</string>
     <string name="backup_preview_date">Creada el %1$s</string>
     <string name="backup_preview_version">Versión de Notificapp %1$s</string>
-    <string name="backup_preview_rules">Reglas: %1$d</string>
-    <string name="backup_preview_webhooks">Webhooks: %1$d</string>
-    <string name="backup_preview_apps">Apps monitoreadas: %1$d</string>
+    <string name="backup_stat_rules">Reglas</string>
+    <string name="backup_stat_webhooks">Webhooks</string>
+    <string name="backup_stat_apps">Apps monitoreadas</string>
     <string name="backup_preview_history">Historial: %1$d notificaciones, %2$d ejecuciones de reglas</string>
     <string name="backup_preview_no_history">Historial: no incluido</string>
     <string name="backup_restore_history">Restaurar también el historial</string>

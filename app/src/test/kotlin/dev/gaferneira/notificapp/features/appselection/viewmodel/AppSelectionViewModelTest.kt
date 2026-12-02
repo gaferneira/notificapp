@@ -5,9 +5,11 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.model.AppCategoryKey
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.SelectedApp
 import dev.gaferneira.notificapp.domain.repository.InstalledAppsRepository
+import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.AppFilter
 import dev.gaferneira.notificapp.features.appselection.contract.AppSelectionContract.UiEvent
 import dev.gaferneira.notificapp.testutil.fakes.FakeSelectedAppRepository
 import io.kotest.matchers.shouldBe
@@ -299,6 +301,70 @@ class AppSelectionViewModelTest {
             viewModel.onEvent(UiEvent.OnSearchQueryChanged("ban"))
 
             viewModel.uiState.value.filteredApps.map { it.packageName } shouldBe listOf("com.b")
+        }
+    }
+
+    @Nested
+    inner class FilterTests {
+
+        private val apps = listOf(
+            AppInfo("com.mail", "Mail", AppCategoryKey.EMAIL),
+            AppInfo("com.chat", "Chat", AppCategoryKey.MESSAGING),
+            AppInfo("com.bank", "Bank", AppCategoryKey.FINANCIAL),
+            AppInfo("com.other", "Other"),
+        )
+
+        @Test
+        fun `category counts list only apps that have a category`() = runTest(testDispatcher) {
+            val viewModel = buildViewModel(apps)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.categoryCounts.map { it.key to it.count }.toSet() shouldBe
+                setOf(AppCategoryKey.EMAIL to 1, AppCategoryKey.MESSAGING to 1, AppCategoryKey.FINANCIAL to 1)
+        }
+
+        @Test
+        fun `a category filter keeps only that category`() = runTest(testDispatcher) {
+            val viewModel = buildViewModel(apps)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(UiEvent.OnFilterSelected(AppFilter.Category(AppCategoryKey.FINANCIAL)))
+
+            viewModel.uiState.value.filteredApps.map { it.packageName } shouldBe listOf("com.bank")
+        }
+
+        @Test
+        fun `the selected filter keeps only selected apps and follows toggles`() = runTest(testDispatcher) {
+            val viewModel = buildViewModel(apps)
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.onEvent(UiEvent.OnAppToggled("com.chat", true))
+
+            viewModel.onEvent(UiEvent.OnFilterSelected(AppFilter.Selected))
+
+            viewModel.uiState.value.filteredApps.map { it.packageName } shouldBe listOf("com.chat")
+        }
+
+        @Test
+        fun `filter and search combine`() = runTest(testDispatcher) {
+            val viewModel = buildViewModel(apps)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(UiEvent.OnFilterSelected(AppFilter.Category(AppCategoryKey.EMAIL)))
+            viewModel.onEvent(UiEvent.OnSearchQueryChanged("bank"))
+
+            viewModel.uiState.value.filteredApps.size shouldBe 0
+            viewModel.uiState.value.isFilteredOrSearching shouldBe true
+        }
+
+        @Test
+        fun `select all applies only to the filtered apps`() = runTest(testDispatcher) {
+            val viewModel = buildViewModel(apps)
+            testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.onEvent(UiEvent.OnFilterSelected(AppFilter.Category(AppCategoryKey.EMAIL)))
+
+            viewModel.onEvent(UiEvent.OnSelectAllToggled)
+
+            viewModel.uiState.value.selectedPackageNames shouldBe setOf("com.mail")
         }
     }
 

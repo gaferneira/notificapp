@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
@@ -48,6 +47,7 @@ fun RuleTemplateCard(
     descriptionMaxLines: Int = Int.MAX_VALUE,
     statusText: String? = null,
 ) {
+    val tokens = NotificappTheme.tokens
     NotificappCard(
         modifier = modifier
             .clip(shape)
@@ -58,15 +58,15 @@ fun RuleTemplateCard(
         style = style,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBadge(icon = getCategoryIcon(category))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(tokens.spacing.xxs)) {
                 Text(
                     text = category.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.colors.textSecondary,
                 )
                 Text(
                     text = name,
@@ -76,7 +76,7 @@ fun RuleTemplateCard(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.colors.textSecondary,
                     maxLines = descriptionMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -84,14 +84,14 @@ fun RuleTemplateCard(
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = tokens.colorScheme.primary,
                     )
                 }
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
+                tint = tokens.colors.textMuted,
             )
         }
     }

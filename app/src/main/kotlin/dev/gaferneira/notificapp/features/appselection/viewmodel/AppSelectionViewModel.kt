@@ -53,6 +53,7 @@ class AppSelectionViewModel @Inject constructor(
             is UiEvent.OnAppToggled -> toggleAppSelection(event.packageName, event.isSelected)
             is UiEvent.OnSelectAllToggled -> toggleSelectAll()
             is UiEvent.OnSearchQueryChanged -> setState { copy(searchQuery = event.query) }
+            is UiEvent.OnFilterSelected -> setState { copy(filter = event.filter) }
             is UiEvent.OnContinueClicked -> saveSelectionsAndContinue()
             is UiEvent.OnBackClicked -> navigateBack()
             is UiEvent.OnDismissError -> setState { copy(error = null) }
@@ -166,7 +167,7 @@ class AppSelectionViewModel @Inject constructor(
     }
 
     /**
-     * Select or deselect every currently filtered (search-visible) app in one action.
+     * Select or deselect every currently filtered (filter and search visible) app in one action.
      * Deselects if all filtered apps are already selected, otherwise selects them all.
      */
     private fun toggleSelectAll() {

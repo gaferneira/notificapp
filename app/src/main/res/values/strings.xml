@@ -1223,7 +1223,6 @@
     <string name="inbox_empty_enable_access">Turn on access</string>
     <string name="app_selection_search_hint">Search apps…</string>
     <string name="app_selection_back_cd">Go back</string>
-    <string name="app_selection_title">Select apps</string>
     <string name="app_selection_header_title">Select data sources</string>
     <string name="app_selection_header_subtitle">Choose the apps you want to monitor. Nothing is monitored until you select at least one. You can change this later.</string>
     <plurals name="app_selection_selected_count">
@@ -1237,7 +1236,11 @@
     <string name="app_selection_save_count">Save (%1$d selected)</string>
     <string name="app_selection_footer_local">PROCESSED LOCALLY ON YOUR DEVICE</string>
     <string name="app_selection_empty">No apps found</string>
-    <string name="app_selection_empty_search">No apps match \"%1$s\"</string>
+    <string name="app_selection_filter_selected">Selected</string>
+    <string name="app_selection_search_clear">Clear search</string>
+    <string name="app_selection_loading_description">Loading apps</string>
+    <string name="app_selection_error_title">Couldn\'t load your apps</string>
+    <string name="app_selection_empty_message">Apps that can send notifications appear here once they are installed.</string>
     <string name="app_selection_retry">Retry</string>
     <string name="app_selection_error_load">Failed to load apps: %1$s</string>
     <string name="app_selection_category_email">Email</string>
@@ -1583,9 +1586,9 @@
     <string name="backup_unlocking">Checking the backup…</string>
     <string name="backup_preview_date">Created %1$s</string>
     <string name="backup_preview_version">Notificapp version %1$s</string>
-    <string name="backup_preview_rules">Rules: %1$d</string>
-    <string name="backup_preview_webhooks">Webhooks: %1$d</string>
-    <string name="backup_preview_apps">Monitored apps: %1$d</string>
+    <string name="backup_stat_rules">Rules</string>
+    <string name="backup_stat_webhooks">Webhooks</string>
+    <string name="backup_stat_apps">Monitored apps</string>
     <string name="backup_preview_history">History: %1$d notifications, %2$d rule runs</string>
     <string name="backup_preview_no_history">History: not included</string>
     <string name="backup_restore_history">Restore history too</string>

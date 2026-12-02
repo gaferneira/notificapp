@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -257,7 +256,7 @@ private fun ClearDataDialog(
             TextButton(onClick = onConfirm) {
                 Text(
                     text = stringResource(R.string.settings_clear_data_confirm),
-                    color = MaterialTheme.colorScheme.error,
+                    color = NotificappTheme.tokens.colorScheme.error,
                 )
             }
         },

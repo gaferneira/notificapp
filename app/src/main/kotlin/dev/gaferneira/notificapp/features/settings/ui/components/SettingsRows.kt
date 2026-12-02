@@ -60,13 +60,13 @@ internal fun SettingsRow(
         IconBadge(
             icon = icon,
             style = if (destructive) destructiveBadgeStyle else compactBadgeStyle,
-            iconTint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            iconTint = if (destructive) tokens.colorScheme.error else tokens.colorScheme.primary,
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = if (destructive) MaterialTheme.colorScheme.error else tokens.colors.textPrimary,
+                color = if (destructive) tokens.colorScheme.error else tokens.colors.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

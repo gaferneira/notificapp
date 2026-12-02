@@ -24,6 +24,8 @@ object AppSelectionContract {
         val selectedPackageNames: Set<String> = emptySet(),
         /** Current search query */
         val searchQuery: String = "",
+        /** Quick filter applied on top of the search query */
+        val filter: AppFilter = AppFilter.All,
         /** Whether data is loading */
         val isLoading: Boolean = true,
         /** Error message if loading failed */
@@ -32,19 +34,40 @@ object AppSelectionContract {
         val isInitialSetup: Boolean? = null,
     ) {
         /**
-         * Apps matching the search query, in stable display order. Lazy so the filtering runs at most
-         * once per state instance rather than on every read during composition.
+         * Apps matching the quick [filter] and the search query, in stable display order. Lazy so the
+         * filtering runs at most once per state instance rather than on every read during composition.
          */
         val filteredApps: ImmutableList<AppInfo> by lazy(LazyThreadSafetyMode.NONE) {
-            if (searchQuery.isBlank()) {
+            if (searchQuery.isBlank() && filter == AppFilter.All) {
                 availableApps
             } else {
                 availableApps.filter { app ->
-                    app.name.contains(searchQuery, ignoreCase = true) ||
-                        app.packageName.contains(searchQuery, ignoreCase = true)
+                    matchesFilter(app) && matchesSearch(app)
                 }.toImmutableList()
             }
         }
+
+        /** How many installed apps each category holds, in first-seen order; apps without a category are not listed. */
+        val categoryCounts: ImmutableList<CategoryCount> by lazy(LazyThreadSafetyMode.NONE) {
+            availableApps.mapNotNull { it.category }
+                .groupingBy { it }.eachCount()
+                .map { (key, count) -> CategoryCount(key, count) }
+                .toImmutableList()
+        }
+
+        /** Whether a search or quick filter is narrowing the list (so an empty list means "no match", not "no apps"). */
+        val isFilteredOrSearching: Boolean
+            get() = filter != AppFilter.All || searchQuery.isNotBlank()
+
+        private fun matchesFilter(app: AppInfo): Boolean = when (filter) {
+            AppFilter.All -> true
+            AppFilter.Selected -> app.packageName in selectedPackageNames
+            is AppFilter.Category -> app.category == filter.key
+        }
+
+        private fun matchesSearch(app: AppInfo): Boolean = searchQuery.isBlank() ||
+            app.name.contains(searchQuery, ignoreCase = true) ||
+            app.packageName.contains(searchQuery, ignoreCase = true)
 
         /** Whether at least one app is selected */
         val hasSelection: Boolean
@@ -59,6 +82,21 @@ object AppSelectionContract {
             filteredApps.isNotEmpty() && filteredApps.all { selectedPackageNames.contains(it.packageName) }
         }
     }
+
+    /** Quick filter over the installed apps. */
+    sealed interface AppFilter {
+        /** Every app. */
+        data object All : AppFilter
+
+        /** Only the apps currently selected. */
+        data object Selected : AppFilter
+
+        /** Only the apps of one category (an `AppCategoryKey`). */
+        data class Category(val key: String) : AppFilter
+    }
+
+    /** An app category and how many installed apps belong to it. */
+    data class CategoryCount(val key: String, val count: Int)
 
     /**
      * UI Events from user interactions.
@@ -75,6 +113,9 @@ object AppSelectionContract {
 
         /** User typed in search field */
         data class OnSearchQueryChanged(val query: String) : UiEvent()
+
+        /** User picked a quick filter chip */
+        data class OnFilterSelected(val filter: AppFilter) : UiEvent()
 
         /** User clicked Continue/Save button */
         data object OnContinueClicked : UiEvent()

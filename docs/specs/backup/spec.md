@@ -33,7 +33,7 @@ The key SHALL be derived from the user's password with PBKDF2WithHmacSHA256 (at 
 
 ### Requirement: Create a backup
 
-Settings → Data → "Backup & restore" SHALL open a screen where the user creates a backup. The user chooses whether to include history (off by default, with an approximate count and size hint of what would be added), enters a password of at least 8 characters and confirms it, then picks a destination with the system document picker. The screen SHALL warn that a forgotten password cannot be recovered. Creating SHALL run off the main thread with a progress indicator, block other actions while it runs, and remove a half-written file if it fails. The passwords SHALL be cleared after a successful backup.
+Settings → Data → "Backup & restore" SHALL open a screen with two cards, "Create a backup" and "Restore a backup"; in the first the user creates a backup. The user chooses whether to include history (off by default, with an approximate count and size hint of what would be added), enters a password of at least 8 characters and confirms it, then picks a destination with the system document picker. "Create backup" SHALL stay disabled until the password is valid and confirmed. The screen SHALL warn that a forgotten password cannot be recovered. Creating SHALL run off the main thread with a progress indicator, block other actions while it runs, and remove a half-written file if it fails. The passwords SHALL be cleared after a successful backup.
 
 #### Scenario: Password rules
 - GIVEN the create form
@@ -47,7 +47,7 @@ Settings → Data → "Backup & restore" SHALL open a screen where the user crea
 
 ### Requirement: Restore a backup
 
-The user SHALL choose a file (system picker accepting any file, or a backup opened from outside the app), after which the app checks the magic header and rejects anything else without asking for a password. After the password is entered the screen SHALL show a preview from the manifest (creation date, app version, counts of rules, webhooks and monitored apps, and whether and how much history is included). If history is present, "Restore history too" SHALL default to on. Restoring SHALL require a confirmation dialog that states current data will be replaced. A backup with a newer container format version or a newer database schema version than the app SHALL be rejected with an "update the app" message before anything is changed.
+The user SHALL choose a file (system picker accepting any file, or a backup opened from outside the app), after which the app checks the magic header and rejects anything else without asking for a password. After the password is entered the screen SHALL show a preview from the manifest: creation date and app version, the counts of rules, webhooks and monitored apps as three stat tiles, and whether and how much history is included. A destructive warning SHALL state that restoring replaces everything currently in the app. If history is present, "Restore history too" SHALL default to on. Restoring SHALL require a confirmation dialog that states current data will be replaced. A backup with a newer container format version or a newer database schema version than the app SHALL be rejected with an "update the app" message before anything is changed.
 
 #### Scenario: Preview before anything changes
 - GIVEN a valid backup and its password

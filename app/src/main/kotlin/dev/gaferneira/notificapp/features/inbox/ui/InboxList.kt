@@ -16,6 +16,7 @@ import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
+import dev.gaferneira.notificapp.core.designsystem.component.groupedRowPosition
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.components.FilterEmptyState
 import dev.gaferneira.notificapp.features.inbox.contract.InboxListItem
@@ -87,7 +88,7 @@ private fun InboxList(
                 is InboxListItem.DayHeader -> DayHeaderItem(item = item, isFirst = index == 0)
                 is InboxListItem.NotificationRow -> InboxRow(
                     notification = item.notification,
-                    position = rowPosition(
+                    position = groupedRowPosition(
                         hasRowAbove = index > 0 && notifications.peek(index - 1) is InboxListItem.NotificationRow,
                         hasRowBelow = index + 1 < notifications.itemCount && notifications.peek(index + 1) is InboxListItem.NotificationRow,
                     ),
