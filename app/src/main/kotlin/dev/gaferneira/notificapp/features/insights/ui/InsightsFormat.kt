@@ -1,6 +1,6 @@
 package dev.gaferneira.notificapp.features.insights.ui
 
-import dev.gaferneira.notificapp.core.ui.components.BarChartEntry
+import dev.gaferneira.notificapp.core.designsystem.component.BarChartEntry
 import dev.gaferneira.notificapp.core.ui.text.integerFormat
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.RuleField

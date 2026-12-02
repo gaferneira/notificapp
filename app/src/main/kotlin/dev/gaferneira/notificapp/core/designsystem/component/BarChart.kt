@@ -1,6 +1,6 @@
 @file:Suppress("MatchingDeclarationName") // Compose component file; the composable shares the file with its small input type
 
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.designsystem.component
 
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
@@ -51,7 +51,6 @@ data class BarChartEntry(val label: String, val value: Int, val description: Str
 private const val MAX_FULL_LABELS = 7
 private const val BAR_FILL_FRACTION = 0.6f
 private val MIN_VISIBLE_BAR = 2.dp
-private val BAR_CORNER = 2.dp
 
 /**
  * Simple bar chart of per-day counts, drawn on a Canvas (no dependency, no animation).
@@ -76,9 +75,7 @@ fun BarChart(
     onBarSelected: ((Int) -> Unit)? = null,
     chartHeight: Dp = 120.dp,
 ) {
-    val barColor = MaterialTheme.colorScheme.primary
-    val mutedBarColor = MaterialTheme.colorScheme.primaryContainer
-    val baselineColor = MaterialTheme.colorScheme.outlineVariant
+    val tokens = NotificappTheme.tokens
     // Reset to the last bar (today) whenever the data changes, e.g. on a period switch.
     var selectedIndex by remember(entries) { mutableIntStateOf(entries.lastIndex) }
     val tapRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -90,7 +87,7 @@ fun BarChart(
             .clearAndSetSemantics {
                 this.contentDescription = if (selectedText == null) contentDescription else "$contentDescription. $selectedText"
             },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacing.xs),
     ) {
         BarChartHeader(maxLabel = maxLabel, selectedText = selectedText)
         Canvas(
@@ -107,9 +104,9 @@ fun BarChart(
                     }
                 },
         ) {
-            val baselineHeight = 1.dp.toPx()
+            val baselineHeight = tokens.border.hairline.toPx()
             drawRect(
-                color = baselineColor,
+                color = tokens.colors.hairline,
                 topLeft = Offset(0f, size.height - baselineHeight),
                 size = Size(size.width, baselineHeight),
             )
@@ -125,10 +122,10 @@ fun BarChart(
                 val slotIndex = if (rtl) entries.lastIndex - index else index
                 val left = slotIndex * slot + (slot - barWidth) / 2f
                 drawRoundRect(
-                    color = if (index == selectedIndex) barColor else mutedBarColor,
+                    color = if (index == selectedIndex) tokens.colorScheme.primary else tokens.iconBadgeContainerStrong,
                     topLeft = Offset(left, available - barHeight),
                     size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(BAR_CORNER.toPx()),
+                    cornerRadius = CornerRadius(tokens.spacing.xxs.toPx()),
                 )
             }
         }
@@ -140,18 +137,19 @@ fun BarChart(
 @Composable
 private fun BarChartHeader(maxLabel: String?, selectedText: String?) {
     if (maxLabel == null && selectedText == null) return
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val tokens = NotificappTheme.tokens
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
         Text(
             text = maxLabel.orEmpty(),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = tokens.colors.textSecondary,
             maxLines = 1,
         )
         Text(
             text = selectedText.orEmpty(),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+            color = tokens.colorScheme.primary,
             textAlign = TextAlign.End,
             maxLines = 1,
             modifier = Modifier.weight(1f),
@@ -163,7 +161,7 @@ private fun BarChartHeader(maxLabel: String?, selectedText: String?) {
 private fun BarChartLabels(entries: ImmutableList<BarChartEntry>) {
     if (entries.isEmpty()) return
     val style = MaterialTheme.typography.labelSmall
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val color = NotificappTheme.tokens.colors.textSecondary
     if (entries.size <= MAX_FULL_LABELS) {
         Row(modifier = Modifier.fillMaxWidth()) {
             entries.forEach { entry ->

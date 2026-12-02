@@ -38,14 +38,17 @@ Step-by-step checklists for recurring implementation tasks. Referenced from `CLA
 3. Add a config composable in `features/ruleeditor/ui/actionconfig/` and one `when` branch in `ActionBottomSheet.kt`'s `ActionsContent` (don't grow the sheet itself, it only dispatches)
 4. Record execution outcome on the `RuleExecution`
 
-## Adding a New core/ui Component
+## Adding a Shared UI Component
 
-Shared, reusable visual primitives (cards, badges, pills, indicators — anything used by 2+ screens) belong in `core/ui/components/`, styled with the Compose Styles API (`docs/adr/`… see `OnboardingScreen.kt`'s `HighlightCard`/`PermissionToggleCard` for the reference example). Screen-specific one-offs stay inline in the screen file.
+Anything used by 2+ screens is shared; screen-specific one-offs stay inline in the screen file. Where it goes depends on whether it knows about the domain:
+
+- **Domain-free visuals** (cards, badges, pills, indicators, charts, sheet parts: plain parameters only) go in `core/designsystem/component/`, styled with the Compose Styles API (see `OnboardingScreen.kt`'s `HighlightCard`/`PermissionToggleCard`). This package must not import `domain`, `features`, `core.ui`, `core.data` or `core.extraction` (rule `design-system-isolation`).
+- **Domain-aware shared UI** (takes rules, apps, actions, etc.) goes in `core/ui/{app,rule,mapping,text}`. The old `core/ui/components` package no longer exists and rule `no-core-ui-components` blocks it.
 
 1. Add a `Style` default in `core/designsystem/theme/Styles.kt` (`NotificappStyles`), built from `NotificappTokens` (colors/spacing/shapes) — never a literal `Color(...).copy(alpha = ...)` or a raw `RoundedCornerShape(N.dp)`.
-2. Create the composable in `core/ui/components/`, taking `style: Style = Style` and applying it via `Modifier.styleable(styleState, NotificappStyles.xStyle then style)` (or the component's built-in `style` param if one exists).
+2. Create the composable in the right package above, taking `style: Style = Style` and applying it via `Modifier.styleable(styleState, NotificappStyles.xStyle then style)` (or the component's built-in `style` param if one exists).
 3. Only fall back to a plain `Modifier`/`Surface` color/shape param for actual Material components (`Button`, `Card`, `TextField`) — Material doesn't support `Style` yet, so leave those as-is.
-4. `./gradlew architectureCheck` enforces this: a `.copy(alpha = ...)` inside `core/ui/components/*` fails the build (rule `design-system-styling`, `config/architecture/baseline.txt`).
+4. `./gradlew architectureCheck` enforces this: a `.copy(alpha = ...)` inside `core/designsystem/component/*` or `core/ui/**` fails the build (rule `design-system-styling`, `config/architecture/baseline.txt`).
 
 ## Adding/Translating a User-Facing String
 

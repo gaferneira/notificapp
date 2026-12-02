@@ -37,8 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
+import dev.gaferneira.notificapp.core.designsystem.component.StatusPillTone
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.DryRunBadge
 import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.ExtractionPreview
 import dev.gaferneira.notificapp.domain.model.FieldChange
@@ -188,7 +188,13 @@ private fun MatchCard(match: RuleMatchPreview, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            if (match.isDryRun) DryRunBadge()
+            if (match.isDryRun) {
+                StatusPill(
+                    icon = Icons.Default.Info,
+                    text = stringResource(R.string.dry_run_badge),
+                    tone = StatusPillTone.Warning,
+                )
+            }
         }
         if (match.executionId == null) {
             StatusPill(

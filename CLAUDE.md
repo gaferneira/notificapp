@@ -29,7 +29,7 @@ Prefer these docs over inlining their content here. Read the relevant one **befo
 | Check architecture decisions & constraints | `docs/adr/*.md` (index in `docs/adr/README.md`) |
 | Check product direction, phases, known debt, out-of-scope | `docs/roadmap.md` |
 | See the full functional/feature map (conditions, extraction methods, actions, screens) | `docs/capabilities.md` — **keep in sync** (see rule below) |
-| Add a screen / repository / extraction method / action type / core/ui component | `docs/guides/common-patterns.md` |
+| Add a screen / repository / extraction method / action type / shared UI component | `docs/guides/common-patterns.md` |
 | Add or translate a user-facing string | `docs/guides/common-patterns.md` — "Adding/Translating a User-Facing String" (background: ADR 014) |
 | Wire a screen into navigation | `docs/guides/navigation-guide.md` (background: ADR 007) |
 | Understand the spec workflow (living specs + ODD) | `docs/specs/README.md` |
@@ -95,7 +95,7 @@ Future `:core:*` / `:feature:*` module split: see `docs/ARCHITECTURE.md` — "Pr
 
 Four layers: **Presentation** (`features/` + `core/ui`), **Domain** (`domain/`), **Data** (`core/data`), **Extraction** (`core/extraction`). Full responsibilities, screens, key domain models, and per-layer rules live in `docs/ARCHITECTURE.md` — "Clean Architecture Layers". Non-obvious constraints worth keeping in mind:
 
-- **Presentation**: never access repositories/DAOs from Composables — only through a ViewModel. Composables take `modifier: Modifier = Modifier` first; `@Preview` for light + dark. Shared visual primitives (cards, badges, pills, indicators) live in `core/ui/components/` and are styled with the Compose Styles API (`core/designsystem/theme/Styles.kt` + `NotificappTokens`). Tokens (colors derived from the app icon, type, spacing, radius) live only in `core/designsystem/theme` — ADR 017; there is no dynamic color instead of ad-hoc `.copy(alpha = ...)` tonal-color literals — see `docs/guides/common-patterns.md`, "Adding a New core/ui Component"; the `architectureCheck`'s `design-system-styling` rule blocks `.copy(alpha = ...)` patterns, while hardcoded shapes remain a convention enforced by review. Material components (`Button`, `Card`, `TextField`) don't support `Style` yet, so they keep their existing `MaterialTheme.colorScheme`-driven params.
+- **Presentation**: never access repositories/DAOs from Composables — only through a ViewModel. Composables take `modifier: Modifier = Modifier` first; `@Preview` for light + dark. Domain-free shared visuals (cards, badges, pills, indicators, charts) live in `core/designsystem/component/`; domain-aware shared UI lives in `core/ui/{app,rule,mapping,text}` (the old `core/ui/components` package no longer exists). Both are styled with the Compose Styles API (`core/designsystem/theme/Styles.kt` + `NotificappTokens`). Tokens (colors derived from the app icon, type, spacing, radius) live only in `core/designsystem/theme` — ADR 017; there is no dynamic color instead of ad-hoc `.copy(alpha = ...)` tonal-color literals — see `docs/guides/common-patterns.md`, "Adding a Shared UI Component"; the `architectureCheck`'s `design-system-styling` rule blocks `.copy(alpha = ...)` patterns, while hardcoded shapes remain a convention enforced by review. Material components (`Button`, `Card`, `TextField`) don't support `Style` yet, so they keep their existing `MaterialTheme.colorScheme`-driven params.
 - **Data**: repository interface + impl separation (ADR 005); return `Result<T>`, map failures to `core/common/Failure.kt` (ADR 006); never throw to ViewModels. Reactive via Flow; Paging3 for large lists.
 - **Extraction**: `RuleMatcher`, `FieldExtractor`, `RuleEngine` are pure Kotlin — zero I/O, zero coroutines, zero `core.data`/`domain.repository` imports. `NotificationNormalizer` is also pure (takes `RawNotificationData`); only `RawNotificationReader` in `features/notification/` touches Android `StatusBarNotification`/`PackageManager` APIs.
 
@@ -136,7 +136,7 @@ No `.git/hooks/pre-commit` is installed yet — these are enforced by CI / `./gr
 **Boy-scout baseline policy (TD-16):** the baseline is meant to shrink, not accumulate. When a PR meaningfully touches a file with baseline entries, fix those entries in the same PR and regenerate — the diff must show the count going *down*. Never regenerate to *add* entries except via the explicit rule above (intentionally accepted new debt, called out in the PR description).
 
 ### Architecture Check (`./gradlew architectureCheck`)
-Implemented in `buildSrc/src/main/kotlin/architecture-check.gradle.kts` (precompiled script plugin applied from `app/build.gradle.kts`), grandfathered violations in `config/architecture/baseline.txt`. Runs as part of `check`. Enforces twelve rules Detekt can't express:
+Implemented in `buildSrc/src/main/kotlin/architecture-check.gradle.kts` (precompiled script plugin applied from `app/build.gradle.kts`), grandfathered violations in `config/architecture/baseline.txt`. Runs as part of `check`. Enforces fourteen rules Detekt can't express:
 
 1. **Visibility** — `core/data/repository/*Impl` and every DAO/entity/mapper under `core/data/local` must be `internal`.
 2. **Dispatcher injection** (ADR 008) — no hardcoded `Dispatchers.IO`/`Default`/`Main` outside `core/di/DispatchersModule.kt`.
@@ -145,13 +145,15 @@ Implemented in `buildSrc/src/main/kotlin/architecture-check.gradle.kts` (precomp
 5. **Domain purity** — `domain/**` must never import `features/**` (graph flows `features → domain` only).
 6. **No raw exception leaks** — a repository/data-source catch must not return a raw exception via `Result.failure(...)`; map to `Failure` (ADR 006) first. Starts clean.
 7. **Contract purity** — a feature's `contract/` must not import `core.extraction` internals; map to a feature-owned model at the ViewModel boundary.
-8. **Design-system styling** — `core/ui/components/*` must not reintroduce ad-hoc `.copy(alpha = ...)` tonal-color literals; use `NotificappStyles`/`NotificappTokens` instead (Styles API). Only the alpha-copy pattern is matched; hardcoded shapes remain a convention enforced by review.
+8. **Design-system styling** — `core/designsystem/component/*` and `core/ui/**` must not reintroduce ad-hoc `.copy(alpha = ...)` tonal-color literals; use `NotificappStyles`/`NotificappTokens` instead (Styles API). Only the alpha-copy pattern is matched; hardcoded shapes remain a convention enforced by review.
 9. **Hardcoded strings** — `features/{ruleeditor,settings,appselection,onboarding,notificationdetail,insights,databrowser}/ui/**` (files named `*Previews.kt` exempt) must not contain `Text("...")`/`text = "..."`-style prose literals outside `@Preview` functions; use `stringResource` (ADR 014). A line may opt out with a trailing `// i18n-ignore: reason` (technical samples only). Starts clean.
 10. **Core independence** — `core/**` must never import `features/**` (graph flows `features → core`, never back; avoids package cycles). `core/di` is exempt: Hilt modules are the composition root and bind feature-owned implementations. Shared UI mappings/text that both features and `core/ui` need (e.g. `ActionType.ui()`, condition display text) live in `core/ui/mapping` and `core/ui/text`. Starts clean.
 11. **No REPLACE on conflict** (ADR 015) — `@Insert(onConflict = OnConflictStrategy.REPLACE)` is forbidden in `core/data/local/dao` (it cascades deletes into child rows); use `@Upsert`. Leaf tables opt out with a trailing `// replace-ok: reason`. Starts clean.
 12. **Design-system isolation** (ADR 017) — `core/designsystem/**` (tokens + domain-agnostic components) must not import `domain`, `features`, `core.ui`, `core.data` or `core.extraction`. Starts clean.
+13. **Hardcoded visuals** — migrated screens' `features/*/ui` (files named `*Previews.kt` exempt) must not contain `Color(0x...)` or numeric `.dp`/`.sp` literals; take values from `NotificappTheme.tokens`. Starts clean.
+14. **No `core/ui/components`** — the package was dissolved; no file may exist under `core/ui/components` and no main/test/androidTest file may import it. Put domain-free visuals in `core/designsystem/component`, domain-aware shared UI in `core/ui/{app,rule,mapping,text}`. Starts clean.
 
-All twelve rules start clean: `config/architecture/baseline.txt` is empty. It stays as a shrink-only escape hatch (never add entries except for intentionally accepted debt called out in the PR description); the build fails on any violation not in the baseline.
+All fourteen rules start clean: `config/architecture/baseline.txt` is empty. It stays as a shrink-only escape hatch (never add entries except for intentionally accepted debt called out in the PR description); the build fails on any violation not in the baseline.
 
 Not every audit finding is a mechanical rule — regex recompilation on hot paths (PERF-001/002) and N+1 DAO fan-out (PERF-008, DATA-01/03/05) need real data-flow analysis; a naive text-matching rule would be too fragile. Those stay as manual review checklist items in `.claude/commands/review-pr.md`.
 
@@ -177,6 +179,7 @@ Not every audit finding is a mechanical rule — regex recompilation on hot path
 | Notification processing pipeline / service | `.../core/notification/`, `.../features/notification/` |
 | MVI base classes / navigation | `.../core/ui/mvi/`, `.../core/ui/navigation/` |
 | Design tokens / theme / domain-free components | `.../core/designsystem/theme/`, `.../core/designsystem/component/` |
+| Domain-aware shared UI (app picker, rule cards/summary, text mappings) | `.../core/ui/app/`, `.../core/ui/rule/`, `.../core/ui/mapping/`, `.../core/ui/text/` |
 | Feature screens / ViewModels / contracts | `.../features/[feature]/` |
 | Hilt modules | `.../core/di/` |
 | Feature strings | `app/src/main/res/values/strings.xml` |

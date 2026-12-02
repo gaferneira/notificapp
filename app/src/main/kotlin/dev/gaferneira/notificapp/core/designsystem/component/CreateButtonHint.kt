@@ -1,11 +1,10 @@
-package dev.gaferneira.notificapp.core.ui.components
+package dev.gaferneira.notificapp.core.designsystem.component
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.gaferneira.notificapp.R
-import dev.gaferneira.notificapp.core.designsystem.component.InlineGlyphHint
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 
 /** "Or tap (+) anytime to create a rule your way", with a miniature of the coral create button inline. */

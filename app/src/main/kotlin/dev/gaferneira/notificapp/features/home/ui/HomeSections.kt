@@ -32,14 +32,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.CreateButtonHint
 import dev.gaferneira.notificapp.core.designsystem.component.GroupedListCard
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleTemplateInfo
 import dev.gaferneira.notificapp.core.ui.app.AppIcon
-import dev.gaferneira.notificapp.core.ui.components.CreateButtonHint
-import dev.gaferneira.notificapp.core.ui.components.RuleTemplateCard
+import dev.gaferneira.notificapp.core.ui.rule.RuleTemplateCard
 import dev.gaferneira.notificapp.features.home.contract.RecentActivityUi
 import dev.gaferneira.notificapp.features.home.contract.RecurringSuggestionUi
 import dev.gaferneira.notificapp.util.timeAgo

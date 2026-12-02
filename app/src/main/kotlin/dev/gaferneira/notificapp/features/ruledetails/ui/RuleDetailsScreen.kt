@@ -42,8 +42,8 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.rulesharing.RuleFile
 import dev.gaferneira.notificapp.core.ui.UiText
-import dev.gaferneira.notificapp.core.ui.components.ExportWebhooksDialog
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
+import dev.gaferneira.notificapp.core.ui.rule.ExportWebhooksDialog
 import dev.gaferneira.notificapp.core.ui.utils.shareRuleFile
 import dev.gaferneira.notificapp.domain.model.RuleStats
 import dev.gaferneira.notificapp.features.ruledetails.contract.RuleDetailsContract.UiEffect

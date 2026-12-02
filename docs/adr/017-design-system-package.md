@@ -67,3 +67,7 @@ Three tonal levels: **canvas** (tinted background) → **card** (white in light 
 - **Keep dynamic color as an opt-in setting:** adds a settings toggle and doubles the visual QA surface for little benefit; it can be revisited if users ask for it.
 - **Build a new token set beside `core/ui/theme`:** two systems would coexist indefinitely; rejected in favor of promoting and replacing the existing one.
 - **Separate Gradle module now:** contradicts ADR 003; the package boundary plus `architectureCheck` gives the same guarantees today.
+
+## Update
+
+The `core/ui/components` package has since been dissolved: domain-free primitives live in `core/designsystem/component`, domain-aware shared UI in `core/ui/{app,rule,mapping,text}`, and architecture rule 14 forbids the old path. The text above is kept as the historical record.

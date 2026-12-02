@@ -19,12 +19,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.RuleTemplateCard
 import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
 import dev.gaferneira.notificapp.core.ui.navigation.navOptions
+import dev.gaferneira.notificapp.core.ui.rule.RuleTemplateCard
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplateItem
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplatesEffect
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplatesEvent

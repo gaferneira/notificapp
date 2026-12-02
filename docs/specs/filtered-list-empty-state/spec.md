@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines how list screens (Inbox and Data) tell "there is no data at all" apart from "filters or search hide every result", and how the user recovers from the second case with one tap. The shared `FilterEmptyState` component lives in `core/ui/components` and takes plain parameters only.
+Defines how list screens (Inbox and Data) tell "there is no data at all" apart from "filters or search hide every result", and how the user recovers from the second case with one tap. The shared `FilterEmptyState` component lives in `core/designsystem/component` and takes plain parameters only.
 
 ## Requirements
 
 ### Requirement: Shared filtered-empty component
 
-The system SHALL provide a `FilterEmptyState` component in `core/ui/components` that shows the title "Nothing matches your filters" and a "Clear filters" action. The component MUST accept plain parameters (no feature or domain types), MUST be styled through the Styles API, and MUST NOT use ad-hoc `.copy(alpha = ...)` color literals. All visible text MUST come from `strings.xml`.
+The system SHALL provide a `FilterEmptyState` component in `core/designsystem/component` that shows the title "Nothing matches your filters" and a "Clear filters" action. The component MUST accept plain parameters (no feature or domain types), MUST be styled through the Styles API, and MUST NOT use ad-hoc `.copy(alpha = ...)` color literals. All visible text MUST come from `strings.xml`.
 
 #### Scenario: Component renders title and action
 - GIVEN `FilterEmptyState` is composed with a clear-filters callback

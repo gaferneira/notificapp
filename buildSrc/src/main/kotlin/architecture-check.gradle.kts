@@ -147,13 +147,13 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
             }
         }
 
-    // Rule 8: design-system-styling — core/ui/components/* are the shared design-system
-    // primitives (see docs/guides/common-patterns.md, "Adding a New core/ui Component"); they
+    // Rule 8: design-system-styling — core/designsystem/component/* and core/ui/** are the shared
+    // components (see docs/guides/common-patterns.md, "Adding a Shared UI Component"); they
     // must source visuals from NotificappStyles/NotificappTokens (Styles API) instead of
     // reintroducing the ad-hoc `.copy(alpha = ...)` tonal-color hack. This check matches only
     // the alpha-copy pattern; hardcoded shapes/dimensions remain a convention enforced by review.
     val adHocAlphaRegex = Regex("""\.copy\(\s*alpha\s*=""")
-    val componentDirs = listOf("core/ui/components", "core/designsystem/component")
+    val componentDirs = listOf("core/designsystem/component", "core/ui")
         .map { File(srcDir, "dev/gaferneira/notificapp/$it") }
         .filter { it.exists() }
     componentDirs.forEach { componentsDir ->
@@ -264,6 +264,27 @@ fun findArchViolations(srcDir: File): List<ArchViolation> {
         }
     }
 
+    // Rule 14: no-core-ui-components — the `core/ui/components` package was dissolved: domain-free
+    // visuals live in core/designsystem/component, domain-aware shared UI in core/ui/{app,rule,mapping,text}.
+    // No file may exist under it and nothing (main/test/androidTest) may import it.
+    val retiredComponentsDir = File(srcDir, "dev/gaferneira/notificapp/core/ui/components")
+    if (retiredComponentsDir.exists()) {
+        ktFiles(retiredComponentsDir).forEach { f -> violations += ArchViolation("no-core-ui-components", relPath(f), 1) }
+    }
+    val retiredImportRegex = Regex("""dev\.gaferneira\.notificapp\.core\.ui\.components\b""")
+    val srcRoot = srcDir.parentFile.parentFile
+    listOf(srcDir, File(srcRoot, "test"), File(srcRoot, "androidTest"))
+        .filter { it.exists() }
+        .forEach { root ->
+            ktFiles(root).forEach { f ->
+                f.readLines().forEachIndexed { idx, line ->
+                    if (retiredImportRegex.containsMatchIn(line)) {
+                        violations += ArchViolation("no-core-ui-components", relPath(f), idx + 1)
+                    }
+                }
+            }
+        }
+
     return violations.distinct().sortedBy { it.toString() }
 }
 
@@ -273,12 +294,13 @@ val architectureCheck =
         description = "Fails on NEW violations of Notificapp architecture rules not covered by Detekt " +
             "(data-layer visibility, dispatcher injection, MVI effect collection, platform statics in " +
             "ViewModels/domain, domain/features dependency direction, unmapped repository exceptions, " +
-            "contract purity, design-system styling, hardcoded rule-editor/settings/app-selection/onboarding/notification-detail/rules/inbox/backup/rule-templates UI strings, core -> features imports, OnConflictStrategy.REPLACE in DAOs, design-system isolation, hardcoded visuals in migrated screens). Pre-existing violations are grandfathered in " +
+            "contract purity, design-system styling, hardcoded rule-editor/settings/app-selection/onboarding/notification-detail/rules/inbox/backup/rule-templates UI strings, core -> features imports, OnConflictStrategy.REPLACE in DAOs, design-system isolation, hardcoded visuals in migrated screens, retired core/ui/components package). Pre-existing violations are grandfathered in " +
             "config/architecture/baseline.txt."
 
         val srcDir = file("src/main/kotlin")
         val baselineFile = file("$rootDir/config/architecture/baseline.txt")
         inputs.dir(srcDir)
+        listOf("test", "androidTest").map { file("src/$it/kotlin") }.filter { it.exists() }.forEach { inputs.dir(it) }
         inputs.file(baselineFile)
 
         doLast {

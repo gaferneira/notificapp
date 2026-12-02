@@ -18,10 +18,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.designsystem.component.BarChart
 import dev.gaferneira.notificapp.core.designsystem.component.DropdownPill
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
-import dev.gaferneira.notificapp.core.ui.components.BarChart
 import dev.gaferneira.notificapp.core.ui.text.currentLocale
 import dev.gaferneira.notificapp.core.ui.text.formatCount
 import dev.gaferneira.notificapp.core.ui.text.rememberIntegerFormat

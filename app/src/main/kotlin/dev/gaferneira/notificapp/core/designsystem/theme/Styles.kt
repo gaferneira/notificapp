@@ -13,7 +13,7 @@ val StyleScope.tokens: NotificappTokens
 
 /**
  * Component-level [Style] definitions for `core/designsystem/component` and the remaining
- * `core/ui/components`, built from [NotificappTokens] rather than ad-hoc `dp`/`.copy(alpha = ...)`
+ * `core/designsystem/component`, built from [NotificappTokens] rather than ad-hoc `dp`/`.copy(alpha = ...)`
  * literals in screens.
  *
  * Depth model (ADR 017): canvas → [cardStyle] (card color + hairline) → [innerPanelStyle] (tile).
