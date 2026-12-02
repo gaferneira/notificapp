@@ -9,8 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -53,7 +53,12 @@ data class NotificappTokens(
     val inactiveIndicator: Color get() = colors.hairline
 }
 
-val LocalNotificappTokens = staticCompositionLocalOf<NotificappTokens> {
+/**
+ * Deliberately a dynamic (not static) local: `Style` blocks read it via `currentValue`, which is
+ * only snapshot-observed for `compositionLocalOf`. With a static local, a theme switch leaves every
+ * already-resolved `Style` stale (the Style objects are equal), so cards keep the old colors.
+ */
+val LocalNotificappTokens = compositionLocalOf<NotificappTokens> {
     error("NotificappTokens not provided — wrap content in NotificappTheme")
 }
 
