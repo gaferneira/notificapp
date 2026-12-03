@@ -32,6 +32,7 @@ internal enum class RowKind {
  * @property earliest Oldest notification of the run (for the summary's time span)
  * @property hasRowAbove / [hasRowBelow] Card neighbours within the run, for the grouped card corners
  * @property gapAbove Whether a different app's row sits directly above, so the run's card needs spacing
+ * @property runStart / [runEnd] List indexes of the run's first and last row (inclusive), for selecting a whole run
  */
 internal data class RowPresentation(
     val kind: RowKind,
@@ -41,6 +42,8 @@ internal data class RowPresentation(
     val hasRowAbove: Boolean = false,
     val hasRowBelow: Boolean = false,
     val gapAbove: Boolean = false,
+    val runStart: Int = 0,
+    val runEnd: Int = 0,
 )
 
 /**
@@ -65,9 +68,9 @@ internal fun presentRow(
     val first = checkNotNull(noteAt(start))
     val gapAbove = index == start && start > 0 && peek(start - 1) is InboxListItem.NotificationRow
     return if (start == end) {
-        RowPresentation(RowKind.PLAIN, first.id, gapAbove = gapAbove)
+        RowPresentation(RowKind.PLAIN, first.id, gapAbove = gapAbove, runStart = start, runEnd = end)
     } else {
-        val run = RowPresentation(RowKind.NONE, first.id, end - start + 1, noteAt(end), gapAbove = gapAbove)
+        val run = RowPresentation(RowKind.NONE, first.id, end - start + 1, noteAt(end), gapAbove = gapAbove, runStart = start, runEnd = end)
         presentRunRow(run, isFirst = index == start, isLast = index == end, expanded = first.id in expandedRuns)
     }
 }
@@ -78,3 +81,6 @@ private fun presentRunRow(run: RowPresentation, isFirst: Boolean, isLast: Boolea
     isFirst -> run.copy(kind = RowKind.EXPANDED_FIRST, hasRowAbove = true, hasRowBelow = true)
     else -> run.copy(kind = RowKind.MEMBER, hasRowAbove = true, hasRowBelow = !isLast, gapAbove = false)
 }
+
+/** The notifications of the run [presentation] belongs to, read with [peek] (never loading). */
+internal fun runNotifications(presentation: RowPresentation, peek: (Int) -> InboxListItem?): List<NotificationItem> = (presentation.runStart..presentation.runEnd).mapNotNull { (peek(it) as? InboxListItem.NotificationRow)?.notification }

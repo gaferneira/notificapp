@@ -133,6 +133,12 @@ interface NotificationRepository {
     suspend fun deleteNotification(id: String): Result<Unit>
 
     /**
+     * Delete several notifications at the user's request (Inbox multi-select), each with its rule
+     * executions and extracted values, atomically: either all go or none does. Empty [ids] is a no-op.
+     */
+    suspend fun deleteNotifications(ids: List<String>): Result<Unit>
+
+    /**
      * Retention cleanup: delete notifications older than [timestamp]. Only the raw notifications go;
      * rule executions and extracted values stay until the user deletes them.
      */

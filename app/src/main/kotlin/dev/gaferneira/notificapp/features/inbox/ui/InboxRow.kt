@@ -2,7 +2,9 @@
 
 package dev.gaferneira.notificapp.features.inbox.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,24 +40,31 @@ import dev.gaferneira.notificapp.features.inbox.contract.InboxOutcome
 import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
 
 /**
+ * @param selected null in normal mode; otherwise multi-select is on and the row shows a checkbox (replacing
+ * the outcome indicator) and, when true, a tint.
+ *
  * One notification, compact (about 72dp): app icon | title and time / "App · preview" | outcome
  * indicator. Rows of the same day are drawn as one grouped card: [position] picks the corners, and
  * the shared edges become an inset hairline divider. Every text line is single-line so long titles
  * or large font scales never grow the row without bound.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun InboxRow(
     notification: NotificationItem,
     position: GroupedRowPosition,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean? = null,
 ) {
     val tokens = NotificappTheme.tokens
     Row(
         modifier = modifier
             .fillMaxWidth()
             .groupedRowBackground(position)
-            .clickable(onClick = onClick)
+            .background(if (selected == true) tokens.iconBadgeContainerSubtle else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .groupedRowBorder(position)
             .heightIn(min = tokens.sizes.minTouchTarget + tokens.spacing.xl)
             .padding(horizontal = tokens.spacing.cardPadding, vertical = tokens.spacing.md),
@@ -63,7 +73,7 @@ internal fun InboxRow(
     ) {
         AppIcon(packageName = notification.appPackageName, appName = notification.appName, size = tokens.sizes.iconBadge)
         InboxRowText(notification = notification, modifier = Modifier.weight(1f))
-        OutcomeIndicator(outcome = notification.outcome)
+        if (selected != null) Checkbox(checked = selected, onCheckedChange = null) else OutcomeIndicator(outcome = notification.outcome)
     }
 }
 

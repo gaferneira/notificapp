@@ -10,18 +10,24 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
+import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.domain.NotificationListenerStatusProvider
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
+import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
 import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
+import dev.gaferneira.notificapp.features.inbox.contract.InboxConfirmation
 import dev.gaferneira.notificapp.features.inbox.contract.InboxEffect
 import dev.gaferneira.notificapp.features.inbox.contract.InboxEvent
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilter
 import dev.gaferneira.notificapp.features.inbox.contract.InboxListItem
 import dev.gaferneira.notificapp.features.inbox.contract.InboxUiState
+import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
+import dev.gaferneira.notificapp.features.inbox.contract.SelectedNotification
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +55,7 @@ import timber.log.Timber
  * - Same-app runs are folded at render time (see presentRow): the paged stream stays one item per notification
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LongParameterList") // Hilt-injected collaborators
 @HiltViewModel(assistedFactory = InboxViewModel.Factory::class)
 class InboxViewModel @AssistedInject constructor(
     @Assisted visitArgs: InboxVisitArgs,
@@ -56,6 +63,7 @@ class InboxViewModel @AssistedInject constructor(
     private val listenerStatus: NotificationListenerStatusProvider,
     private val notificationRepository: NotificationRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val selectedAppRepository: SelectedAppRepository,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MviViewModel<InboxUiState, InboxEvent, InboxEffect>(
     InboxUiState(
@@ -179,8 +187,24 @@ class InboxViewModel @AssistedInject constructor(
                 saveFilter(InboxFilter())
             }
             is InboxEvent.OnRunToggled -> toggleRun(event.anchorId)
-            is InboxEvent.OnNotificationClick -> onNotificationClick(event.notificationId)
+            is InboxEvent.OnNotificationClick -> onNotificationClick(event.notification)
             is InboxEvent.OnResume -> checkNotificationListenerStatus()
+            else -> onSelectionEvent(event)
+        }
+    }
+
+    private fun onSelectionEvent(event: InboxEvent) {
+        when (event) {
+            is InboxEvent.OnNotificationLongClick -> toggleSelection(event.notification)
+            is InboxEvent.OnRunSelectionToggled -> toggleRunSelection(event.notifications)
+            is InboxEvent.OnSelectAllClicked -> selectAll(event.loaded)
+            InboxEvent.OnSelectionCleared -> clearSelection()
+            InboxEvent.OnDeleteSelectedClicked -> confirm(InboxConfirmation.DeleteSelected)
+            InboxEvent.OnShowOnlySelectedAppClicked -> showOnlySelectedApp()
+            InboxEvent.OnStopMonitoringClicked -> uiState.value.singleSelectedApp?.let { confirm(InboxConfirmation.StopMonitoring(it)) }
+            InboxEvent.OnConfirmationAccepted -> acceptConfirmation()
+            InboxEvent.OnConfirmationDismissed -> setState { copy(pendingConfirmation = null) }
+            else -> Unit
         }
     }
 
@@ -196,9 +220,8 @@ class InboxViewModel @AssistedInject constructor(
     }
 
     private fun updateSearchQuery(query: String) {
-        setState {
-            copy(searchQuery = query)
-        }
+        // A selection made under another search/filter could hide selected rows, so it ends here.
+        setState { copy(searchQuery = query, selection = emptyMap(), pendingConfirmation = null) }
     }
 
     /**
@@ -206,6 +229,7 @@ class InboxViewModel @AssistedInject constructor(
      * [SavedStateHandle]); the saved-filters collector in [loadSavedFilters] feeds it back to the state.
      */
     private fun saveFilter(filter: InboxFilter) {
+        setState { copy(selection = emptyMap(), pendingConfirmation = null) }
         if (filter.since != since) {
             // The window isn't persisted, so a change wouldn't re-emit through the collector.
             since = filter.since
@@ -232,8 +256,100 @@ class InboxViewModel @AssistedInject constructor(
         setState { copy(expandedRuns = expanded) }
     }
 
-    private fun onNotificationClick(notificationId: String) {
-        sendEffect(InboxEffect.NavigateToNotificationDetail(notificationId))
+    private fun onNotificationClick(notification: NotificationItem) {
+        // While selecting, a tap toggles the row instead of opening it.
+        if (uiState.value.isSelecting) {
+            toggleSelection(notification)
+        } else {
+            sendEffect(InboxEffect.NavigateToNotificationDetail(notification.id))
+        }
+    }
+
+    private fun NotificationItem.toSelected() = SelectedNotification(appPackageName, appName)
+
+    /** Toggles [notification] in the selection, starting multi-select if needed; emptying it ends the mode. */
+    private fun toggleSelection(notification: NotificationItem) {
+        setState {
+            val selected = if (notification.id in selection) selection - notification.id else selection + (notification.id to notification.toSelected())
+            copy(selection = selected, pendingConfirmation = null)
+        }
+    }
+
+    /** Selects all of a run's rows, or deselects them when every one is already selected. */
+    private fun toggleRunSelection(notifications: List<NotificationItem>) {
+        if (notifications.isEmpty()) return
+        setState {
+            val allSelected = notifications.all { it.id in selection }
+            val selected = if (allSelected) {
+                selection - notifications.map { it.id }.toSet()
+            } else {
+                selection + notifications.associate { it.id to it.toSelected() }
+            }
+            copy(selection = selected, pendingConfirmation = null)
+        }
+    }
+
+    /**
+     * Selects every notification loaded in the list (paging: the rest of a long history is not in
+     * memory), so "select all" means "all currently listed", like the Rules screen's.
+     */
+    private fun selectAll(loaded: List<NotificationItem>) {
+        if (loaded.isEmpty()) return
+        setState { copy(selection = loaded.associate { it.id to it.toSelected() }) }
+    }
+
+    private fun clearSelection() {
+        setState { copy(selection = emptyMap(), pendingConfirmation = null) }
+    }
+
+    private fun confirm(confirmation: InboxConfirmation) {
+        if (!uiState.value.isSelecting) return
+        setState { copy(pendingConfirmation = confirmation) }
+    }
+
+    private fun acceptConfirmation() {
+        val confirmation = uiState.value.pendingConfirmation ?: return
+        setState { copy(pendingConfirmation = null) }
+        when (confirmation) {
+            InboxConfirmation.DeleteSelected -> deleteSelected()
+            is InboxConfirmation.StopMonitoring -> stopMonitoring(confirmation)
+        }
+    }
+
+    private fun deleteSelected() {
+        val ids = uiState.value.selection.keys.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            notificationRepository.deleteNotifications(ids)
+                .onSuccess {
+                    clearSelection()
+                    sendEffect(InboxEffect.ShowMessage(UiText.PluralResource(R.plurals.inbox_bulk_deleted, ids.size, arrayOf(ids.size))))
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to delete ${ids.size} notifications")
+                    sendEffect(InboxEffect.ShowMessage(UiText.StringResource(R.string.inbox_error_bulk_delete)))
+                }
+        }
+    }
+
+    private fun showOnlySelectedApp() {
+        val app = uiState.value.singleSelectedApp ?: return
+        saveFilter(uiState.value.filter.copy(selectedApps = setOf(app.packageName)))
+    }
+
+    private fun stopMonitoring(confirmation: InboxConfirmation.StopMonitoring) {
+        val app = confirmation.app
+        viewModelScope.launch {
+            selectedAppRepository.removeApp(app.packageName)
+                .onSuccess {
+                    clearSelection()
+                    sendEffect(InboxEffect.ShowMessage(UiText.StringResource(R.string.notification_detail_monitoring_stopped, arrayOf(app.appName))))
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to stop monitoring ${app.packageName}")
+                    sendEffect(InboxEffect.ShowMessage(UiText.StringResource(R.string.notification_detail_message_monitoring_failed)))
+                }
+        }
     }
 }
 

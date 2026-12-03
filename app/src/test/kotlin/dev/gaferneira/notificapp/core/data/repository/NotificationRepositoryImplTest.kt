@@ -87,6 +87,31 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
+    fun `deleteNotifications delegates the ids to the dao`() = runTest(testDispatcher) {
+        coEvery { dao.deleteManyWithCollectedData(listOf("n1", "n2")) } returns Unit
+
+        val result = repository.deleteNotifications(listOf("n1", "n2"))
+
+        result.isSuccess shouldBe true
+        coVerify(exactly = 1) { dao.deleteManyWithCollectedData(listOf("n1", "n2")) }
+    }
+
+    @Test
+    fun `deleteNotifications with no ids succeeds without touching the dao`() = runTest(testDispatcher) {
+        val result = repository.deleteNotifications(emptyList())
+
+        result.isSuccess shouldBe true
+        coVerify(exactly = 0) { dao.deleteManyWithCollectedData(any()) }
+    }
+
+    @Test
+    fun `deleteNotifications maps a dao exception to Result_failure without throwing`() = runTest(testDispatcher) {
+        coEvery { dao.deleteManyWithCollectedData(any()) } throws SQLException("db locked")
+
+        repository.deleteNotifications(listOf("n1")).isFailure shouldBe true
+    }
+
+    @Test
     fun `getNotification returns null when the dao has no matching row`() = runTest(testDispatcher) {
         coEvery { dao.getById("missing") } returns null
 

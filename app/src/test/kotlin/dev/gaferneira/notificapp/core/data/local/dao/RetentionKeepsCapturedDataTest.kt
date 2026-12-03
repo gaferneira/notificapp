@@ -136,6 +136,40 @@ class RetentionKeepsCapturedDataTest {
     }
 
     @Test
+    fun `deleting several notifications removes their executions and values and leaves the others`() = runBlocking<Unit> {
+        database.notificationDao().upsert(
+            NotificationEntity(id = "notification-2", packageName = "com.example", appName = "Example", title = "t", content = "c", rawContent = "raw", timestamp = 2_000L),
+        )
+        database.notificationDao().upsert(
+            NotificationEntity(id = "notification-3", packageName = "com.example", appName = "Example", title = "t", content = "c", rawContent = "raw", timestamp = 3_000L),
+        )
+        database.ruleExecutionDao().upsert(
+            RuleExecutionEntity(id = "execution-3", notificationId = "notification-3", ruleId = RULE_ID, ruleName = "Bank", packageName = "com.example"),
+        )
+
+        database.notificationDao().deleteManyWithCollectedData(listOf(NOTIFICATION_ID, "notification-2"))
+
+        database.notificationDao().getCount() shouldBe 1
+        database.ruleExecutionDao().getAll().map { it.id } shouldBe listOf("execution-3")
+        database.extractedFieldValueDao().getCount() shouldBe 0
+    }
+
+    @Test
+    fun `deleting more notifications than one sql statement can bind works in chunks`() = runBlocking<Unit> {
+        val ids = (1..1_200).map { "bulk-$it" }
+        ids.forEach {
+            database.notificationDao().upsert(
+                NotificationEntity(id = it, packageName = "com.example", appName = "Example", title = "t", content = "c", rawContent = "raw", timestamp = 1L),
+            )
+        }
+
+        database.notificationDao().deleteManyWithCollectedData(ids + NOTIFICATION_ID)
+
+        database.notificationDao().getCount() shouldBe 0
+        database.ruleExecutionDao().getCount() shouldBe 0
+    }
+
+    @Test
     fun `deleting an app's data removes its executions even when their notification is already gone`() = runBlocking<Unit> {
         database.notificationDao().deleteOlderThan(before = 5_000L)
 

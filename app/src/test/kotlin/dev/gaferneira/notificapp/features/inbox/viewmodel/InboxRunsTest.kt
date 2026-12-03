@@ -76,4 +76,18 @@ class InboxRunsTest {
     fun `given a day header item, then it has no presentation`() {
         presentRow(0, 1, { InboxListItem.DayHeader(1L) }, emptySet()).kind shouldBe RowKind.NONE
     }
+
+    @Test
+    fun `runNotifications lists every row of the run a presentation belongs to`() {
+        val items = listOf(row("a", "1"), row("a", "2"), row("b", "3"), row("a", "4"))
+        val peek = { i: Int -> items.getOrNull(i) }
+
+        val summary = presentRow(0, items.size, peek, emptySet())
+        val hidden = presentRow(1, items.size, peek, emptySet())
+        val plain = presentRow(2, items.size, peek, emptySet())
+
+        runNotifications(summary, peek).map { it.id } shouldBe listOf("1", "2")
+        runNotifications(hidden, peek).map { it.id } shouldBe listOf("1", "2")
+        runNotifications(plain, peek).map { it.id } shouldBe listOf("3")
+    }
 }

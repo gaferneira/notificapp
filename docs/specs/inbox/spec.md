@@ -30,6 +30,26 @@ Inside each day the system SHALL fold only consecutive notifications of the same
 - **WHEN** the user taps its summary
 - **THEN** the three rows show under a "Show less" summary, and tapping the summary again hides them
 
+### Requirement: Multi-select and bulk actions
+
+A long press on a row, or on a collapsed run summary (which selects every row of the run), SHALL start selection mode; while it is on, a tap toggles a row (a run summary toggles all its rows) instead of opening it, rows show a checkbox in place of the outcome indicator and selected rows are tinted. The top bar MUST become a contextual bar with a close button, "N selected" (N counts notifications, never runs), select all, delete and an overflow menu; back and close leave the mode, as does deselecting the last row or changing the search or filters. "Select all" selects the notifications currently loaded and matching the search and filters (paging keeps the rest of a long history out of memory), not every match in the database.
+
+Delete SHALL ask "Delete N notifications?" and then remove the notifications together with their rule executions and extracted values, in one transaction (a failure removes none), and report the count in a snackbar. The overflow's "Show only this app" (replaces the app filter with that app, persisted like the filter sheet, and leaves selection) and "Stop monitoring <app>" (asks the same confirmation as Notification Detail, then removes the app from monitoring) MUST be enabled only when every selected notification comes from one app. A failed action keeps the selection and shows an error snackbar.
+
+#### Scenario: Selecting a run
+- **GIVEN** a collapsed run of three notifications from one app
+- **WHEN** the user long-presses its summary
+- **THEN** "3 selected" shows and the summary is checked
+
+#### Scenario: Mixed apps
+- **GIVEN** a selection from two apps
+- **THEN** "Show only this app" and "Stop monitoring" are disabled
+
+#### Scenario: Deleting
+- **GIVEN** two selected notifications
+- **WHEN** the user taps delete and confirms "Delete 2 notifications?"
+- **THEN** both are removed with their extracted data and selection mode ends
+
 ### Requirement: Compact row and outcome indicator
 
 Each row SHALL show the app icon, the title (one line) with the time, and "App · content preview" (one line). A trailing indicator MUST show what the rules did, with icon and label together: handled (green check, "N rules"), dry run only (amber flask, "Dry run"), any failed action (red alert, "Failed"). A notification no rule touched MUST show no indicator. Precedence: failed, then handled, then dry run only. Tapping a row opens Notification Detail.

@@ -201,6 +201,17 @@ internal class NotificationRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun deleteNotifications(ids: List<String>): Result<Unit> = withContext(ioDispatcher) {
+        if (ids.isEmpty()) return@withContext Result.success(Unit)
+        try {
+            dao.deleteManyWithCollectedData(ids)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to delete ${ids.size} notifications")
+            e.toFailureResult()
+        }
+    }
+
     override suspend fun deleteOlderThan(timestamp: Long): Result<Unit> = withContext(ioDispatcher) {
         try {
             dao.deleteOlderThan(timestamp)
