@@ -40,6 +40,7 @@ internal fun RetentionPeriod.label(): String = stringResource(
     when (this) {
         RetentionPeriod.DAYS_30 -> R.string.settings_retention_30_days
         RetentionPeriod.DAYS_90 -> R.string.settings_retention_90_days
+        RetentionPeriod.DAYS_365 -> R.string.settings_retention_1_year
         RetentionPeriod.NEVER -> R.string.settings_retention_forever
     },
 )

@@ -75,6 +75,17 @@ class EnforceRetentionUseCaseTest {
     }
 
     @Test
+    fun `DAYS_365 retention deletes notifications older than one year from now`() = runTest(testDispatcher) {
+        coEvery { userPreferencesRepository.getUserPreferences() } returns
+            Result.success(UserPreferences(retentionPeriod = RetentionPeriod.DAYS_365))
+
+        createUseCase().invoke()
+
+        val expectedCutoff = now - TimeUnit.DAYS.toMillis(365)
+        coVerify(exactly = 1) { notificationRepository.deleteOlderThan(expectedCutoff) }
+    }
+
+    @Test
     fun `failure to read preferences does not crash and skips deletion`() = runTest(testDispatcher) {
         coEvery { userPreferencesRepository.getUserPreferences() } returns
             Result.failure(IllegalStateException("io error"))

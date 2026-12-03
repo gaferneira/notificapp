@@ -44,7 +44,7 @@ The status card row SHALL show a toned status icon and title (Active green / Pau
 
 ### Requirement: Data & storage sub-screen
 
-"Data & storage" (subtitle: database size and retention, e.g. "2.4 MB · Forever") SHALL open a sub-screen (top app bar with back, no bottom navigation) with: a storage overview as stat tiles (database size, notifications, rules, rule executions, extracted values); notification retention (30 days / 90 days / Forever via a bottom sheet), enforced on app start and immediately when changed (retention removes only the raw notifications; rule executions and extracted values stay until the user deletes them, see `data-deletion`); a "Backup & restore" row opening the encrypted backup screen (see `backup`); and a destructive "Clear all data" row behind a confirmation dialog (see `data-deletion`). Clear success and failure are reported in a snackbar on this screen.
+"Data & storage" (subtitle: database size and retention, e.g. "2.4 MB · Forever") SHALL open a sub-screen (top app bar with back, no bottom navigation) with: a storage overview as stat tiles (database size, notifications, rules, rule executions, extracted values); notification retention (30 days / 90 days / 1 year / Forever via a bottom sheet; default Forever), enforced on app start and immediately when changed (retention removes only the raw notifications; rule executions and extracted values stay until the user deletes them, see `data-deletion`); a "Backup & restore" row opening the encrypted backup screen (see `backup`); and a destructive "Clear all data" row behind a confirmation dialog (see `data-deletion`). Clear success and failure are reported in a snackbar on this screen.
 
 ### Requirement: About sub-screen
 
