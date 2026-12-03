@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,12 +32,18 @@ import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 private const val DISABLED_ALPHA = 0.38f
 
 /**
+ * Color family of a selected [QuickFilterChip]. Use a different tone for each filter group sharing a
+ * row, so groups read as distinct: [Primary] is the default, [Accent] is the secondary group.
+ */
+enum class QuickFilterChipTone { Primary, Accent }
+
+/**
  * A compact pill used as a quick filter. [selected] fills it with the primary container and
  * bolds the label, so state never relies on color alone. An optional [count] follows the label;
  * [showDismissIcon] adds a trailing close glyph for chips whose tap removes them. The chip keeps a
  * 48dp touch target around its slimmer visual pill. [role] says how the chip behaves to screen
  * readers (radio for single-select groups, checkbox for toggles, button for dismissible chips).
- * A chip that is not [enabled] is dimmed and ignores taps.
+ * A chip that is not [enabled] is dimmed and ignores taps. [tone] picks the selected color family.
  */
 @Composable
 fun QuickFilterChip(
@@ -48,11 +55,17 @@ fun QuickFilterChip(
     showDismissIcon: Boolean = false,
     role: Role = Role.Checkbox,
     enabled: Boolean = true,
+    tone: QuickFilterChipTone = QuickFilterChipTone.Primary,
 ) {
     val tokens = NotificappTheme.tokens
-    val contentColor = if (selected) tokens.colorScheme.onPrimaryContainer else tokens.colors.textSecondary
-    val containerColor = if (selected) tokens.colorScheme.primaryContainer else tokens.colors.card
-    val borderColor = if (selected) tokens.colorScheme.primary else tokens.colors.hairline
+    val accent = tone == QuickFilterChipTone.Accent
+    val selectedContent = if (accent) tokens.colors.onAccentContainer else tokens.colorScheme.onPrimaryContainer
+    val selectedContainer = if (accent) tokens.colors.accentContainer else tokens.colorScheme.primaryContainer
+    val selectedBorder = if (accent) tokens.colors.accent else tokens.colorScheme.primary
+    val contentColor = if (selected) selectedContent else tokens.colors.textSecondary
+    val containerColor = if (selected) selectedContainer else tokens.colors.card
+    // Unselected accent chips keep an accent outline, so the group stays distinct before any is picked.
+    val borderColor = if (selected || accent) selectedBorder else tokens.colors.hairline
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
@@ -97,10 +110,16 @@ fun QuickFilterChip(
 private fun QuickFilterChipPreviewContent() {
     NotificappTheme {
         val tokens = NotificappTheme.tokens
-        Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm), modifier = Modifier.padding(tokens.spacing.lg)) {
-            QuickFilterChip(label = "All", count = 12, selected = true, onClick = {})
-            QuickFilterChip(label = "Dry run", count = 2, selected = false, onClick = {})
-            QuickFilterChip(label = "2 apps", selected = true, onClick = {}, showDismissIcon = true, role = Role.Button)
+        Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.sm), modifier = Modifier.padding(tokens.spacing.lg)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
+                QuickFilterChip(label = "All", count = 12, selected = true, onClick = {})
+                QuickFilterChip(label = "Dry run", count = 2, selected = false, onClick = {})
+                QuickFilterChip(label = "2 apps", selected = true, onClick = {}, showDismissIcon = true, role = Role.Button)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
+                QuickFilterChip(label = "Banking", count = 4, selected = true, onClick = {}, tone = QuickFilterChipTone.Accent)
+                QuickFilterChip(label = "Social", count = 3, selected = false, onClick = {}, tone = QuickFilterChipTone.Accent)
+            }
         }
     }
 }
