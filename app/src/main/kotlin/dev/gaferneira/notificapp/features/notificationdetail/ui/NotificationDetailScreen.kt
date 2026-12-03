@@ -362,7 +362,7 @@ private fun NotificationDetailContent(
             }
         }
         if (uiState.outcome.savedData.isNotEmpty()) {
-            item(key = "saved-data") { SavedDataSection(fields = uiState.outcome.savedData) }
+            item(key = "saved-data") { SavedDataSection(fields = uiState.outcome.savedData, onOpenData = { onEvent(UiEvent.OnOpenSavedDataClicked(it)) }) }
         }
         if (uiState.executions.isNotEmpty()) {
             item(key = "ran") {

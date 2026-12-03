@@ -1302,6 +1302,8 @@
     <string name="notification_detail_summary_none">Ninguna regla procesó esta notificación</string>
     <string name="notification_detail_menu_rerun">Volver a ejecutar las reglas actuales</string>
     <string name="notification_detail_saved_data_title">Datos guardados</string>
+    <string name="notification_detail_saved_value_open_label">Ver todos los datos de esta regla</string>
+    <string name="notification_detail_saved_value_copy_label">Copiar valor</string>
     <string name="notification_detail_saved_value_from">De %1$s</string>
     <string name="notification_detail_ran_title">Reglas que se ejecutaron</string>
     <string name="notification_detail_status_ran">Ejecutada</string>

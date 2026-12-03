@@ -51,7 +51,12 @@ Below the header a card SHALL state in one sentence what happened: "No rule hand
 - THEN a single "Dismiss, Failed" chip is shown
 
 ### Requirement: Data saved
-WHEN any execution stored extracted values, a "Data saved" section SHALL list each field name once with its value (selectable), with no type chips. IF several rules saved different values under the same field name, every value SHALL be listed with "From <rule>". The section SHALL be hidden when nothing was saved.
+WHEN any execution stored extracted values, a "Data saved" section SHALL list each field name once with its value, with no type chips. A value saved by a rule that still exists SHALL be a button (chevron, "View all data from this rule"): tapping it SHALL open the Data browser pre-filtered to that rule (`OnOpenSavedDataClicked(ruleId)` navigates to `Routes.dataBrowser(ruleId)`), and long-pressing SHALL copy the value ("Copy value"). A value whose rule was deleted SHALL be plain selectable text. The browser filters by rule only (not by field). IF several rules saved different values under the same field name, every value SHALL be listed with "From <rule>". The section SHALL be hidden when nothing was saved.
+
+#### Scenario: Open saved data
+- GIVEN rule A saved Amount 42 on this notification
+- WHEN the user taps the Amount value
+- THEN the Data browser opens filtered to rule A
 
 #### Scenario: Conflicting values
 - GIVEN rule A saved Amount 42 and rule B saved Amount 43

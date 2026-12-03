@@ -646,6 +646,16 @@ class NotificationDetailViewModelTest {
 
             coVerify { navigationHandler.navigate(Routes.ruleTrace(ruleId = "rule-1", notificationId = "notif-1")) }
         }
+
+        @Test
+        fun `opening saved data navigates to the data browser filtered by that rule`() {
+            createViewModel()
+            load()
+
+            send(UiEvent.OnOpenSavedDataClicked("rule-1"))
+
+            coVerify { navigationHandler.navigate(Routes.dataBrowser(ruleId = "rule-1")) }
+        }
     }
 
     @Nested
