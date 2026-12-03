@@ -1,5 +1,7 @@
 package dev.gaferneira.notificapp.features.notificationdetail.viewmodel
 
+import dev.gaferneira.notificapp.domain.model.RuleSummary
+import dev.gaferneira.notificapp.domain.model.appScope
 import dev.gaferneira.notificapp.domain.model.saveDataFields
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunReason
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunRuleUi
@@ -34,3 +36,20 @@ internal fun TracedRule.toNotRunUi(): NotRunRuleUi = NotRunRuleUi(
         }
     },
 )
+
+/** The not-run rules split for display: [listed] individually, [quiet] collapsed into one "N other rules" line. */
+internal data class NotRunSplit(val listed: List<NotRunRuleUi>, val quiet: List<NotRunRuleUi>)
+
+/**
+ * Keeps the actionable rows and quiets the noise: a rule that applies to every app and simply did not match is
+ * expected for almost any notification, so it only counts toward "N other rules". Everything else (matches now,
+ * wrong app, scoped to this app, off, excluded...) stays listed. Order is preserved.
+ */
+internal fun List<TracedRule>.splitForNotRun(): NotRunSplit {
+    val (quiet, listed) = partition { it.isUnscopedMiss() }
+    return NotRunSplit(listed = listed.map { it.toNotRunUi() }, quiet = quiet.map { it.toNotRunUi() })
+}
+
+private fun TracedRule.isUnscopedMiss(): Boolean = !isWrongApp &&
+    rule.appScope() is RuleSummary.AppScope.AllApps &&
+    RuleTraceUiMapper.verdictFor(report, rule) is Verdict.ConditionsFailed

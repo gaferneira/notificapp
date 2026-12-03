@@ -52,6 +52,22 @@ class TemplateRankerTest {
     private fun List<dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplateItem>.ids() = map { it.info.assetFileName.removeSuffix(".json") }
 
     @Test
+    fun `the bundled bank template gets no evidence from a download progress notification`() {
+        // Given: the real bank template and a bare-number download notification next to a real payment
+        val json = checkNotNull(javaClass.classLoader?.getResourceAsStream("rules/bank-payment-tracker.json")).bufferedReader().use { it.readText() }
+        val bank = dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec.decode(json).getOrThrow().single().rule
+        val candidates = listOf(candidate("bank-payment-tracker", bank))
+
+        // When
+        val download = ranker.rank(candidates, listOf(createTestNotification(id = "d", title = "Downloading update", content = "42 MB of 120 MB", timestamp = now - 1000)), emptyList(), now)
+        val payment = ranker.rank(candidates, listOf(createTestNotification(id = "p", title = "Card alert", content = "You paid \$42.00 at Store", timestamp = now - 1000)), emptyList(), now)
+
+        // Then
+        download.single().matchCount shouldBe 0
+        payment.single().matchCount shouldBe 1
+    }
+
+    @Test
     fun `templates with more matches in recent history rank first`() {
         // Given: "bank" matches twice, "parcel" three times
         val candidates = listOf(candidate("bank", containing("bank")), candidate("parcel", containing("parcel")))

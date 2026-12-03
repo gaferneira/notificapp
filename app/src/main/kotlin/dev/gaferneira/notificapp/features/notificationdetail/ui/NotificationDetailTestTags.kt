@@ -13,6 +13,7 @@ object NotificationDetailTestTags {
     const val RULE_RAN_ROW = "notification_detail_rule_ran_row"
     const val RULES_NOT_RUN = "notification_detail_rules_not_run"
     const val RULE_NOT_RUN_ROW = "notification_detail_rule_not_run_row"
+    const val NOT_RUN_OTHER = "notification_detail_not_run_other"
     const val NOT_RUN_MORE = "notification_detail_not_run_more"
     const val NOT_RUN_LOADING = "notification_detail_not_run_loading"
     const val NOT_RUN_RETRY = "notification_detail_not_run_retry"

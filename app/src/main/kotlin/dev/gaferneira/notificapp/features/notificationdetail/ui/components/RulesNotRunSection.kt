@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +50,7 @@ private const val COLLAPSED_ROWS = 5
 internal fun RulesNotRunSection(
     status: NotRunStatus,
     rules: List<NotRunRuleUi>,
+    otherRules: List<NotRunRuleUi>,
     appName: String,
     anyRuleRan: Boolean,
     onOpenTrace: (ruleId: String) -> Unit,
@@ -56,7 +58,7 @@ internal fun RulesNotRunSection(
     modifier: Modifier = Modifier,
 ) {
     when {
-        rules.isNotEmpty() -> NotRunList(rules, appName, onOpenTrace, modifier)
+        rules.isNotEmpty() || otherRules.isNotEmpty() -> NotRunList(rules, otherRules, appName, onOpenTrace, modifier)
         status == NotRunStatus.LOADING -> NotRunLoading(modifier.testTag(NotificationDetailTestTags.NOT_RUN_LOADING))
         status == NotRunStatus.FAILED -> NotRunMessageCard(modifier) { FailedRow(onRetry) }
         !anyRuleRan -> NoRulesCoverCard(appName = appName, modifier = modifier)
@@ -64,17 +66,26 @@ internal fun RulesNotRunSection(
 }
 
 @Composable
-private fun NotRunList(rules: List<NotRunRuleUi>, appName: String, onOpenTrace: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun NotRunList(
+    rules: List<NotRunRuleUi>,
+    otherRules: List<NotRunRuleUi>,
+    appName: String,
+    onOpenTrace: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tokens = NotificappTheme.tokens
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var othersExpanded by rememberSaveable { mutableStateOf(false) }
     val hidden = rules.size - COLLAPSED_ROWS
     Column(
         modifier = modifier.testTag(NotificationDetailTestTags.RULES_NOT_RUN),
         verticalArrangement = Arrangement.spacedBy(tokens.spacing.headerGap),
     ) {
         SectionHeader(title = stringResource(R.string.notification_detail_not_run_title))
-        GroupedListCard(items = if (expanded) rules else rules.take(COLLAPSED_ROWS)) { rule ->
-            NotRunRow(rule = rule, appName = appName, onClick = { onOpenTrace(rule.ruleId) })
+        if (rules.isNotEmpty()) {
+            GroupedListCard(items = if (expanded) rules else rules.take(COLLAPSED_ROWS)) { rule ->
+                NotRunRow(rule = rule, appName = appName, onClick = { onOpenTrace(rule.ruleId) })
+            }
         }
         if (hidden > 0) {
             TextButton(
@@ -87,6 +98,23 @@ private fun NotRunList(rules: List<NotRunRuleUi>, appName: String, onOpenTrace: 
                         hidden,
                     ),
                 )
+            }
+        }
+        if (otherRules.isNotEmpty()) {
+            TextButton(
+                onClick = { othersExpanded = !othersExpanded },
+                modifier = Modifier.testTag(NotificationDetailTestTags.NOT_RUN_OTHER),
+            ) {
+                Text(
+                    text = pluralStringResource(R.plurals.notification_detail_not_run_other, otherRules.size, otherRules.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                )
+            }
+            if (othersExpanded) {
+                GroupedListCard(items = otherRules) { rule ->
+                    NotRunRow(rule = rule, appName = appName, onClick = { onOpenTrace(rule.ruleId) })
+                }
             }
         }
     }

@@ -373,6 +373,7 @@ private fun NotificationDetailContent(
             RulesNotRunSection(
                 status = uiState.notRunStatus,
                 rules = uiState.rulesNotRun,
+                otherRules = uiState.otherRulesNotRun,
                 appName = notification.appName,
                 anyRuleRan = uiState.executions.isNotEmpty(),
                 onOpenTrace = { onEvent(UiEvent.OnOpenRuleTraceClicked(it)) },

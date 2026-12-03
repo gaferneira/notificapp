@@ -1315,6 +1315,10 @@
     <string name="notification_detail_not_run_title">Reglas que no se ejecutaron</string>
     <string name="notification_detail_not_run_row_label">Revisar por qué no se ejecutó %1$s</string>
     <string name="notification_detail_not_run_more">+%d más</string>
+    <plurals name="notification_detail_not_run_other">
+        <item quantity="one">%d otra regla no coincidió</item>
+        <item quantity="other">%d otras reglas no coincidieron</item>
+    </plurals>
     <string name="notification_detail_not_run_loading_cd">Revisando tus otras reglas</string>
     <string name="notification_detail_not_run_failed">No se pudieron revisar las reglas</string>
     <string name="notification_detail_not_run_empty_title">Ninguna regla cubre %1$s</string>

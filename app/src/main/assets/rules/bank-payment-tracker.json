@@ -14,7 +14,7 @@
     "isIncludeMode": true,
     "conditionLogic": "ALL",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["paid", "payment", "purchase"] }
+      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["paid", "payment", "purchase", "compra", "pago", "pagaste"] }
     ],
     "actions": [
       {
