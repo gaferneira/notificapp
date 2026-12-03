@@ -34,14 +34,14 @@ internal fun summarizeOutcome(executions: List<ExecutionWithDetails>): OutcomeSu
 
 /** Same field name, same value: once. Same name, different values: each value, labelled with its rule. */
 private fun mergeSavedData(executions: List<ExecutionWithDetails>): List<SavedField> = executions
-    .flatMap { details -> details.extractedFields.map { field -> field.fieldName to SavedValue(field.value, details.ruleName) } }
+    .flatMap { details -> details.extractedFields.map { field -> field.fieldName to SavedValue(field.value, details.ruleName, details.ruleId) } }
     .groupBy({ it.first }, { it.second })
     .map { (name, values) ->
         val distinctTexts = values.map { it.text }.distinct()
         SavedField(
             name = name,
             values = if (distinctTexts.size == 1) {
-                listOf(SavedValue(distinctTexts.single(), ruleName = null))
+                listOf(SavedValue(distinctTexts.single(), ruleName = null, ruleId = values.firstNotNullOfOrNull { it.ruleId }))
             } else {
                 values.distinct()
             },

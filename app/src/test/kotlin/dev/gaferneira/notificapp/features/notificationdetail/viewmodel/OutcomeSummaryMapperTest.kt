@@ -75,7 +75,7 @@ class OutcomeSummaryMapperTest {
             listOf(details("A", fields = listOf("Amount" to "42")), details("B", fields = listOf("Amount" to "42"))),
         )
 
-        summary.savedData shouldBe listOf(SavedField("Amount", listOf(SavedValue("42", ruleName = null))))
+        summary.savedData shouldBe listOf(SavedField("Amount", listOf(SavedValue("42", ruleName = null, ruleId = "r-A"))))
     }
 
     @Test
@@ -85,8 +85,8 @@ class OutcomeSummaryMapperTest {
         )
 
         summary.savedData shouldBe listOf(
-            SavedField("Amount", listOf(SavedValue("42", "A"), SavedValue("43", "B"))),
-            SavedField("Shop", listOf(SavedValue("Cafe", ruleName = null))),
+            SavedField("Amount", listOf(SavedValue("42", "A", "r-A"), SavedValue("43", "B", "r-B"))),
+            SavedField("Shop", listOf(SavedValue("Cafe", ruleName = null, ruleId = "r-B"))),
         )
     }
 
@@ -99,6 +99,6 @@ class OutcomeSummaryMapperTest {
 
         summary.handledCount shouldBe 3
         summary.dryRunCount shouldBe 1
-        summary.savedData shouldBe listOf(SavedField("Merchant", listOf(SavedValue("Cafe", ruleName = null))))
+        summary.savedData shouldBe listOf(SavedField("Merchant", listOf(SavedValue("Cafe", ruleName = null, ruleId = null))))
     }
 }

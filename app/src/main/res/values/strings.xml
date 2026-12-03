@@ -183,6 +183,8 @@
     <string name="notification_detail_summary_none">No rule handled this notification</string>
     <string name="notification_detail_menu_rerun">Re-run current rules</string>
     <string name="notification_detail_saved_data_title">Data saved</string>
+    <string name="notification_detail_saved_value_open_label">View all data from this rule</string>
+    <string name="notification_detail_saved_value_copy_label">Copy value</string>
     <string name="notification_detail_saved_value_from">From %1$s</string>
     <string name="notification_detail_ran_title">Rules that ran</string>
     <string name="notification_detail_status_ran">Ran</string>

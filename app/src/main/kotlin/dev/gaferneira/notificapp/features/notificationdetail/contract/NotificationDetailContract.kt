@@ -110,8 +110,11 @@ object NotificationDetailContract {
     /** A saved field shown once; several [values] only when rules saved different values under the same name. */
     data class SavedField(val name: String, val values: List<SavedValue>)
 
-    /** [ruleName] is set only when the field has several values, to tell them apart. */
-    data class SavedValue(val text: String, val ruleName: String?)
+    /**
+     * [ruleName] is set only when the field has several values, to tell them apart. [ruleId] is the rule that saved it
+     * (the first one when several saved the same text), or `null` when that rule was deleted: nothing to open.
+     */
+    data class SavedValue(val text: String, val ruleName: String?, val ruleId: String? = null)
 
     /** A rule referenced by id with its (possibly unknown) name. */
     data class RuleRef(val id: String, val name: String)
@@ -256,6 +259,9 @@ object NotificationDetailContract {
 
         /** Open the rule check of a rule that matched (why it ran). */
         data class OnOpenRuleTraceClicked(val ruleId: String) : UiEvent()
+
+        /** Open the Data browser filtered to [ruleId], to see everything that rule saved. */
+        data class OnOpenSavedDataClicked(val ruleId: String) : UiEvent()
     }
 
     /**

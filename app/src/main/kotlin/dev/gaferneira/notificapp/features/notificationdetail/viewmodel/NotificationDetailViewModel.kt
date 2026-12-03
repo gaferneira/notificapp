@@ -103,7 +103,7 @@ class NotificationDetailViewModel @Inject constructor(
             is UiEvent.OnOpenSourceAppClicked -> uiState.value.sourcePackageName?.let { sendEffect(UiEffect.OpenApp(it)) }
             is UiEvent.OnStopMonitoringConfirmed, UiEvent.OnStartMonitoringClicked, UiEvent.OnUndoMonitoringClicked ->
                 onMonitoringEvent(event)
-            is UiEvent.OnOpenRuleTraceClicked -> openRuleTrace(event.ruleId)
+            is UiEvent.OnOpenRuleTraceClicked, is UiEvent.OnOpenSavedDataClicked -> onOpenRuleEvent(event)
         }
     }
 
@@ -112,6 +112,15 @@ class NotificationDetailViewModel @Inject constructor(
             is UiEvent.OnStopMonitoringConfirmed -> stopMonitoring()
             is UiEvent.OnStartMonitoringClicked -> startMonitoring()
             is UiEvent.OnUndoMonitoringClicked -> undoMonitoringChange()
+            else -> Unit
+        }
+    }
+
+    private fun onOpenRuleEvent(event: UiEvent) {
+        when (event) {
+            is UiEvent.OnOpenRuleTraceClicked -> openRuleTrace(event.ruleId)
+            is UiEvent.OnOpenSavedDataClicked ->
+                viewModelScope.launch { navigationHandler.navigate(Routes.dataBrowser(ruleId = event.ruleId)) }
             else -> Unit
         }
     }
