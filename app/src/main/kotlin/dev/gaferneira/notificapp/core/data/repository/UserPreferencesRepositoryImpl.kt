@@ -8,6 +8,7 @@ import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
+import dev.gaferneira.notificapp.domain.model.preferences.MutedWarning
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.domain.model.preferences.RulesFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.ThemePreference
@@ -161,6 +162,36 @@ internal class UserPreferencesRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             Timber.e(e, "Failed to set data summary fields")
+            e.toFailureResult()
+        }
+    }
+
+    override fun observeMutedWarnings(): Flow<List<MutedWarning>> = localDataSource.observeUserPreferences()
+        .map { it.mutedWarnings }
+        .distinctUntilChanged()
+        .flowOn(ioDispatcher)
+
+    override suspend fun muteWarning(warning: MutedWarning, nowMillis: Long): Result<Unit> = withContext(ioDispatcher) {
+        try {
+            localDataSource.updateUserPreferences { current ->
+                val kept = current.mutedWarnings.filter {
+                    it.isActiveAt(nowMillis) && !(it.type == warning.type && it.ruleId == warning.ruleId)
+                }
+                current.copy(mutedWarnings = kept + warning)
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to mute warning")
+            e.toFailureResult()
+        }
+    }
+
+    override suspend fun unmuteWarning(type: String, ruleId: String): Result<Unit> = withContext(ioDispatcher) {
+        try {
+            localDataSource.updateUserPreferences { current ->
+                current.copy(mutedWarnings = current.mutedWarnings.filterNot { it.type == type && it.ruleId == ruleId })
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to unmute warning")
             e.toFailureResult()
         }
     }

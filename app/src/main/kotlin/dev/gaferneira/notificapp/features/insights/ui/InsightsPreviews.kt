@@ -10,11 +10,11 @@ import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppActivity
+import dev.gaferneira.notificapp.domain.model.AttentionItem
 import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
-import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.TrendMetric
@@ -71,7 +71,8 @@ private fun sampleSummary() = InsightsSummary(
         RuleActivity("r5", "Parking", 4),
         RuleActivity("r6", "Newsletters", 2),
     ),
-    quietRules = persistentListOf(QuietRule("r3", "Parcel delivered", 12)),
+    attentionItems = persistentListOf(AttentionItem.QuietRule("r3", "Parcel delivered", 12)),
+    mutedItems = persistentListOf(),
     actionOutcomes = persistentMapOf(
         ActionType.SAVE_DATA to OutcomeCounts(success = 30, failed = 0, skipped = 2),
         ActionType.DISMISS_NOTIFICATION to OutcomeCounts(success = 9, failed = 3, skipped = 0),
@@ -93,7 +94,8 @@ private fun sampleSummary() = InsightsSummary(
 /** A healthy summary: nothing failing, no quiet rules, so the attention row is hidden. */
 private fun healthySummary() = sampleSummary().copy(
     actionsFailedCount = 0,
-    quietRules = persistentListOf(),
+    attentionItems = persistentListOf(),
+    mutedItems = persistentListOf(),
     actionOutcomes = persistentMapOf(ActionType.SAVE_DATA to OutcomeCounts(success = 30, skipped = 2)),
     webhooks = persistentListOf(
         WebhookHealth("w1", "Budget sheet", WebhookDeliveryStatus.DELIVERED, System.currentTimeMillis() - 3_600_000L, 0),
@@ -112,7 +114,8 @@ private fun nothingYetSummary() = InsightsSummary(
     trends = persistentMapOf(),
     fieldTotals = persistentListOf(),
     topRules = persistentListOf(),
-    quietRules = persistentListOf(),
+    attentionItems = persistentListOf(),
+    mutedItems = persistentListOf(),
     actionOutcomes = persistentMapOf(),
     webhooks = persistentListOf(),
     topApps = persistentListOf(),

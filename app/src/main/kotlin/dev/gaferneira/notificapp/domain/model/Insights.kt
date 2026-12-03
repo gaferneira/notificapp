@@ -79,12 +79,72 @@ data class RuleActivity(val ruleId: String?, val ruleName: String, val runCount:
 @Immutable
 data class AppActivity(val packageName: String, val appName: String, val count: Int)
 
+/** Kinds of per-rule warnings in the Insights "Needs attention" list; each can be muted per rule. */
+enum class WarningType {
+    /** Enabled rule with no real run since it was last saved. */
+    QUIET_RULE,
+
+    /** Include-mode rule that targets an app that is no longer monitored. */
+    UNMONITORED_APP,
+
+    /** Rule left in dry run for a long time. */
+    LONG_DRY_RUN,
+
+    /** Rule that matches a large share of all notifications. */
+    TOO_BROAD,
+
+    /** Rule whose actions keep failing. */
+    FAILING_ACTIONS,
+}
+
+/** How long a warning stays muted. */
+enum class MuteDuration { THIRTY_DAYS, FOREVER }
+
 /**
- * An enabled rule with no real run since it was last saved. [quietDays] is how long it has been quiet:
- * days since it was created or last edited, capped at the 30-day quiet window.
+ * A per-rule warning. [type] and [ruleId] identify it (the key mutes use); the variant carries the
+ * numbers its reason line shows.
  */
-@Immutable
-data class QuietRule(val ruleId: String, val ruleName: String, val quietDays: Int)
+sealed interface AttentionItem {
+    val type: WarningType
+    val ruleId: String
+    val ruleName: String
+
+    /** Enabled rule with no real run since it was last saved; [quietDays] is the days since then, capped at the 30-day window. */
+    @Immutable
+    data class QuietRule(override val ruleId: String, override val ruleName: String, val quietDays: Int) : AttentionItem {
+        override val type: WarningType get() = WarningType.QUIET_RULE
+    }
+
+    /** Include-mode rule targeting apps that are not monitored (not selected, or disabled); [apps] are their display names. */
+    @Immutable
+    data class UnmonitoredApp(override val ruleId: String, override val ruleName: String, val apps: ImmutableList<String>) : AttentionItem {
+        override val type: WarningType get() = WarningType.UNMONITORED_APP
+    }
+
+    /** Rule in dry run for [days] days (counted from its last save, since dry run has no timestamp of its own). */
+    @Immutable
+    data class LongDryRun(override val ruleId: String, override val ruleName: String, val days: Int) : AttentionItem {
+        override val type: WarningType get() = WarningType.LONG_DRY_RUN
+    }
+
+    /** Rule that matched [matched] of [total] notifications in the last 30 days ([percent] rounded). */
+    @Immutable
+    data class TooBroad(
+        override val ruleId: String,
+        override val ruleName: String,
+        val matched: Int,
+        val total: Int,
+        val percent: Int,
+    ) : AttentionItem {
+        override val type: WarningType get() = WarningType.TOO_BROAD
+    }
+
+    /** Rule with [failures] failed action executions in the last 7 days. */
+    @Immutable
+    data class FailingActions(override val ruleId: String, override val ruleName: String, val failures: Int) : AttentionItem {
+        override val type: WarningType get() = WarningType.FAILING_ACTIONS
+    }
+}
 
 /** Lightweight rule reference (id + display name). */
 @Immutable
@@ -126,7 +186,8 @@ data class WebhookHealth(
  * @property trends Daily counts per [TrendMetric] for every local day of the period, oldest first, zero-filled;
  *   each series sums to the matching count above (rule runs match no tile)
  * @property topRules At most 5 rules by match count within the period
- * @property quietRules Enabled rules with no non-dry-run execution since they were last saved, up to the last 30 days (independent of the period)
+ * @property attentionItems Per-rule warnings that are not muted (quiet, unmonitored app, long dry run, too broad, failing actions); independent of the period
+ * @property mutedItems Warnings that currently apply but are muted, so the user can review and unmute them
  * @property topApps At most 5 source apps by captured notifications within the period
  * @property hasAnyRules False when no rule exists at all (drives the global empty state)
  */
@@ -143,7 +204,8 @@ data class InsightsSummary(
     val trends: ImmutableMap<TrendMetric, ImmutableList<TrendPoint>>,
     val fieldTotals: ImmutableList<FieldTotal>,
     val topRules: ImmutableList<RuleActivity>,
-    val quietRules: ImmutableList<QuietRule>,
+    val attentionItems: ImmutableList<AttentionItem>,
+    val mutedItems: ImmutableList<AttentionItem>,
     val actionOutcomes: ImmutableMap<ActionType, OutcomeCounts>,
     val webhooks: ImmutableList<WebhookHealth>,
     val topApps: ImmutableList<AppActivity>,

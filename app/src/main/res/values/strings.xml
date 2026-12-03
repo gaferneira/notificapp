@@ -1609,6 +1609,30 @@
         <item quantity="one">%d failed action</item>
         <item quantity="other">%d failed actions</item>
     </plurals>
+    <plurals name="insights_attention_rule_warnings">
+        <item quantity="one">%d rule warning</item>
+        <item quantity="other">%d rule warnings</item>
+    </plurals>
+    <plurals name="insights_attention_muted">
+        <item quantity="one">%d muted</item>
+        <item quantity="other">%d muted</item>
+    </plurals>
+    <string name="insights_attention_unmonitored_hint">Targets apps that are no longer monitored: %s</string>
+    <plurals name="insights_attention_dry_run_hint">
+        <item quantity="one">In dry run for %d day</item>
+        <item quantity="other">In dry run for %d days</item>
+    </plurals>
+    <string name="insights_attention_too_broad_hint">Matched %1$d%% of notifications in 30 days (%2$d of %3$d)</string>
+    <plurals name="insights_attention_failing_actions_hint">
+        <item quantity="one">%d failed action in the last 7 days</item>
+        <item quantity="other">%d failed actions in the last 7 days</item>
+    </plurals>
+    <string name="insights_attention_mute_options">Mute options</string>
+    <string name="insights_attention_mute_30_days">Mute for 30 days</string>
+    <string name="insights_attention_mute_always">Mute always</string>
+    <string name="insights_attention_unmute">Unmute</string>
+    <string name="insights_muted_sheet_title">Muted warnings</string>
+    <string name="insights_mute_error">Couldn\'t update the muted warning</string>
     <string name="insights_tab_rules">Rules</string>
     <string name="insights_tab_apps">Apps</string>
     <string name="insights_tab_actions">Actions</string>

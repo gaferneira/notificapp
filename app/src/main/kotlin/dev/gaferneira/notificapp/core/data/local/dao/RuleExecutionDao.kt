@@ -262,6 +262,21 @@ internal interface RuleExecutionDao {
         """,
     )
     fun observeTopRulesBetween(since: Long, until: Long, limit: Int): Flow<List<RuleActivity>>
+
+    /**
+     * Non-dry-run runs since [since] of every enabled rule that ran, one row per rule (no cap, no
+     * deleted rules): the input of the "rule too broad" warning.
+     */
+    @Query(
+        """
+        SELECT r.id AS ruleId, r.name AS ruleName, COUNT(*) AS runCount
+        FROM rule_executions re
+        JOIN rules r ON re.rule_id = r.id
+        WHERE r.is_active = 1 AND re.was_dry_run = 0 AND re.created_at >= :since
+        GROUP BY r.id, r.name
+        """,
+    )
+    fun observeEnabledRuleRunCountsSince(since: Long): Flow<List<RuleActivity>>
 }
 
 /** An execution together with its extracted field values (see [RuleExecutionDao.observeExecutionsForNotification]). */

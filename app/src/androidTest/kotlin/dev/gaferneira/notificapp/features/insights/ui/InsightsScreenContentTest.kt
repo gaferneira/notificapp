@@ -18,11 +18,11 @@ import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppActivity
+import dev.gaferneira.notificapp.domain.model.AttentionItem
 import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
-import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.TrendMetric
@@ -65,7 +65,7 @@ class InsightsScreenContentTest {
 
     private fun summary(
         topRuleCount: Int = 5,
-        quiet: List<QuietRule> = emptyList(),
+        quiet: List<AttentionItem.QuietRule> = emptyList(),
         webhooks: List<WebhookHealth> = emptyList(),
         failed: Int = 0,
     ) = InsightsSummary(
@@ -80,7 +80,8 @@ class InsightsScreenContentTest {
         trends = TrendMetric.entries.associateWith { series(1) }.let { persistentMapOf(*it.toList().toTypedArray()) },
         fieldTotals = persistentListOf(FieldTotal("r1", "Rule 1", "f1", "Amount", RuleField.FieldType.NUMBER, 10.0, 2)),
         topRules = List(topRuleCount) { RuleActivity("r$it", "Rule name $it", 10 - it) }.toImmutableList(),
-        quietRules = quiet.toImmutableList(),
+        attentionItems = quiet.toImmutableList(),
+        mutedItems = persistentListOf(),
         actionOutcomes = persistentMapOf(ActionType.SAVE_DATA to OutcomeCounts(success = 3, failed = failed)),
         webhooks = webhooks.toImmutableList(),
         topApps = List(2) { AppActivity("pkg.$it", "App name $it", 5 - it) }.toImmutableList(),
@@ -101,7 +102,7 @@ class InsightsScreenContentTest {
     )
 
     private val failingWebhook = WebhookHealth("w1", "Home server", WebhookDeliveryStatus.UNREACHABLE, null, 2)
-    private val quietRule = QuietRule("quiet1", "Parcel delivered", 12)
+    private val quietRule = AttentionItem.QuietRule("quiet1", "Parcel delivered", 12)
 
     @Test
     fun statStrip_cellsInvokeTheirDrillDowns() {

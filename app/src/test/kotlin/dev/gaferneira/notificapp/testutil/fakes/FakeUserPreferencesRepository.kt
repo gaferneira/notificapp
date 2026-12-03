@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
+import dev.gaferneira.notificapp.domain.model.preferences.MutedWarning
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.domain.model.preferences.RulesFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.ThemePreference
@@ -91,6 +92,25 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
         val settings = preferences.value.dataSummarySettings
         preferences.value = preferences.value.copy(
             dataSummarySettings = settings.copy(fieldsByRule = settings.fieldsByRule + (ruleId to fieldNames)),
+        )
+        return Result.success(Unit)
+    }
+
+    override fun observeMutedWarnings(): Flow<List<MutedWarning>> = preferences.map { it.mutedWarnings }
+
+    override suspend fun muteWarning(warning: MutedWarning, nowMillis: Long): Result<Unit> {
+        summaryWriteFailure?.let { return Result.failure(it) }
+        val kept = preferences.value.mutedWarnings.filter {
+            it.isActiveAt(nowMillis) && !(it.type == warning.type && it.ruleId == warning.ruleId)
+        }
+        preferences.value = preferences.value.copy(mutedWarnings = kept + warning)
+        return Result.success(Unit)
+    }
+
+    override suspend fun unmuteWarning(type: String, ruleId: String): Result<Unit> {
+        summaryWriteFailure?.let { return Result.failure(it) }
+        preferences.value = preferences.value.copy(
+            mutedWarnings = preferences.value.mutedWarnings.filterNot { it.type == type && it.ruleId == ruleId },
         )
         return Result.success(Unit)
     }

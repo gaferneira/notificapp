@@ -390,7 +390,40 @@ internal interface RuleDao {
         """,
     )
     fun observeQuietRulesSince(since: Long, settledBefore: Long): Flow<List<QuietRuleRow>>
+
+    /**
+     * Enabled dry-run rules whose last save (the later of creation and last edit) was at or before
+     * [savedBefore]. Dry run has no timestamp of its own, so the last save is the closest proxy for "in dry run since".
+     */
+    @Query(
+        """
+        SELECT r.id AS ruleId, r.name AS ruleName, MAX(r.created_at, r.updated_at) AS lastSavedAt FROM rules r
+        WHERE r.is_active = 1 AND r.is_dry_run = 1 AND MAX(r.created_at, r.updated_at) <= :savedBefore
+        ORDER BY r.name ASC, r.id ASC
+        """,
+    )
+    fun observeDryRunRulesSavedBefore(savedBefore: Long): Flow<List<QuietRuleRow>>
+
+    /**
+     * One row per (enabled include-mode rule, target app that is not monitored): the app is missing
+     * from `selected_apps` or disabled there. [UnmonitoredTargetRow.appName] falls back to the package name.
+     */
+    @Query(
+        """
+        SELECT r.id AS ruleId, r.name AS ruleName, t.package_name AS packageName,
+               COALESCE(sa.app_name, t.package_name) AS appName
+        FROM rules r
+        JOIN rule_target_apps t ON t.rule_id = r.id
+        LEFT JOIN selected_apps sa ON sa.package_name = t.package_name
+        WHERE r.is_active = 1 AND r.is_include_mode = 1 AND (sa.package_name IS NULL OR sa.is_enabled = 0)
+        ORDER BY r.name ASC, r.id ASC, appName ASC, t.package_name ASC
+        """,
+    )
+    fun observeUnmonitoredTargets(): Flow<List<UnmonitoredTargetRow>>
 }
+
+/** Projection for [RuleDao.observeUnmonitoredTargets]. */
+internal data class UnmonitoredTargetRow(val ruleId: String, val ruleName: String, val packageName: String, val appName: String)
 
 /** Projection for [RuleDao.observeQuietRulesSince]: [lastSavedAt] is the later of the rule's creation and last edit. */
 internal data class QuietRuleRow(val ruleId: String, val ruleName: String, val lastSavedAt: Long)

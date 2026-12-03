@@ -4,6 +4,8 @@ import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
+import dev.gaferneira.notificapp.domain.model.MuteDuration
+import dev.gaferneira.notificapp.domain.model.WarningType
 import dev.gaferneira.notificapp.domain.repository.InsightsRepository
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -53,6 +55,25 @@ class FakeInsightsRepository(initial: InsightsSummary = emptySummary()) : Insigh
         breakdown.value = Result.failure(failure)
     }
 
+    /** Arguments of every [muteWarning] call, oldest first. */
+    val mutes = mutableListOf<Triple<WarningType, String, MuteDuration>>()
+
+    /** Arguments of every [unmuteWarning] call, oldest first. */
+    val unmutes = mutableListOf<Pair<WarningType, String>>()
+
+    /** When set, mute and unmute fail with it. */
+    var muteFailure: Throwable? = null
+
+    override suspend fun muteWarning(type: WarningType, ruleId: String, duration: MuteDuration): Result<Unit> {
+        mutes += Triple(type, ruleId, duration)
+        return muteFailure?.let { Result.failure(it) } ?: Result.success(Unit)
+    }
+
+    override suspend fun unmuteWarning(type: WarningType, ruleId: String): Result<Unit> {
+        unmutes += type to ruleId
+        return muteFailure?.let { Result.failure(it) } ?: Result.success(Unit)
+    }
+
     override fun observeActionBreakdown(type: ActionType?, period: InsightsPeriod): Flow<Result<ImmutableList<ActionBreakdownRow>>> {
         requestedBreakdowns += type to period
         return breakdown
@@ -89,7 +110,8 @@ class FakeInsightsRepository(initial: InsightsSummary = emptySummary()) : Insigh
             trends = persistentMapOf(),
             fieldTotals = persistentListOf(),
             topRules = persistentListOf(),
-            quietRules = persistentListOf(),
+            attentionItems = persistentListOf(),
+            mutedItems = persistentListOf(),
             actionOutcomes = persistentMapOf(),
             webhooks = persistentListOf(),
             topApps = persistentListOf(),

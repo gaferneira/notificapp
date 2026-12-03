@@ -4,6 +4,7 @@ import dev.gaferneira.notificapp.domain.model.preferences.AppLanguage
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummaryMetric
 import dev.gaferneira.notificapp.domain.model.preferences.DataSummarySettings
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
+import dev.gaferneira.notificapp.domain.model.preferences.MutedWarning
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.domain.model.preferences.RulesFilterSettings
 import dev.gaferneira.notificapp.domain.model.preferences.ThemePreference
@@ -106,6 +107,22 @@ interface UserPreferencesRepository {
      * Set the field names summarized for [ruleId] (per rule); replaces any previous selection.
      */
     suspend fun setDataSummaryFields(ruleId: String, fieldNames: Set<String>): Result<Unit>
+
+    /**
+     * Observe the muted Insights warnings (expired ones included; callers compare with the clock).
+     */
+    fun observeMutedWarnings(): Flow<List<MutedWarning>>
+
+    /**
+     * Mute [warning], replacing any earlier mute of the same type and rule. Mutes already expired at
+     * [nowMillis] are dropped in the same write.
+     */
+    suspend fun muteWarning(warning: MutedWarning, nowMillis: Long): Result<Unit>
+
+    /**
+     * Remove the mute of ([type], [ruleId]); no-op when there is none.
+     */
+    suspend fun unmuteWarning(type: String, ruleId: String): Result<Unit>
 
     /**
      * Reset all preferences to default values.

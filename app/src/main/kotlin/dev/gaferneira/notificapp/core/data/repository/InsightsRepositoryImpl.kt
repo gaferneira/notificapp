@@ -4,7 +4,6 @@ import dev.gaferneira.notificapp.core.common.toFailureResult
 import dev.gaferneira.notificapp.core.data.local.dao.DailyOutcomesRow
 import dev.gaferneira.notificapp.core.data.local.dao.ExtractedFieldValueDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
-import dev.gaferneira.notificapp.core.data.local.dao.QuietRuleRow
 import dev.gaferneira.notificapp.core.data.local.dao.RuleDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleExecutionDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleOutcomesRow
@@ -17,17 +16,21 @@ import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppActivity
+import dev.gaferneira.notificapp.domain.model.AttentionItem
 import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
+import dev.gaferneira.notificapp.domain.model.MuteDuration
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
-import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.TrendPoint
+import dev.gaferneira.notificapp.domain.model.WarningType
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookHealth
+import dev.gaferneira.notificapp.domain.model.preferences.MutedWarning
 import dev.gaferneira.notificapp.domain.repository.InsightsRepository
+import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
 import dev.gaferneira.notificapp.domain.repository.WebhookRepository
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -57,7 +60,7 @@ import javax.inject.Inject
  * long-lived collector keeps its original window until the period is re-observed.
  * Storage errors are mapped to `Failure` (ADR 006) and emitted as `Result.failure`.
  */
-@Suppress("LongParameterList") // Hilt-injected composition of five DAOs, one repository, clock, dispatcher
+@Suppress("LongParameterList") // Hilt-injected composition of five DAOs, two repositories, clock, dispatcher
 internal class InsightsRepositoryImpl @Inject constructor(
     private val notificationDao: NotificationDao,
     private val ruleExecutionDao: RuleExecutionDao,
@@ -65,6 +68,7 @@ internal class InsightsRepositoryImpl @Inject constructor(
     private val ruleDao: RuleDao,
     private val webhookRepository: WebhookRepository,
     private val webhookDeliveryDao: WebhookDeliveryDao,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val currentTimeProvider: CurrentTimeProvider,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : InsightsRepository {
@@ -79,6 +83,17 @@ internal class InsightsRepositoryImpl @Inject constructor(
             emit(e.toFailureResult())
         }
         .flowOn(ioDispatcher)
+
+    override suspend fun muteWarning(type: WarningType, ruleId: String, duration: MuteDuration): Result<Unit> {
+        val now = currentTimeProvider.nowEpochMillis()
+        val until = when (duration) {
+            MuteDuration.THIRTY_DAYS -> now + AttentionThresholds.MUTE_DAYS * AttentionThresholds.DAY_MILLIS
+            MuteDuration.FOREVER -> null
+        }
+        return userPreferencesRepository.muteWarning(MutedWarning(type.name, ruleId, until), now)
+    }
+
+    override suspend fun unmuteWarning(type: WarningType, ruleId: String): Result<Unit> = userPreferencesRepository.unmuteWarning(type.name, ruleId)
 
     override fun observeActionBreakdown(
         type: ActionType?,
@@ -125,16 +140,14 @@ internal class InsightsRepositoryImpl @Inject constructor(
         val window = resolveWindow(period, nowMillis)
         val since = window.startMillis
         val until = window.endMillis
-        val quietSince = nowMillis - QUIET_WINDOW_MILLIS
-        val settledBefore = nowMillis - QUIET_GRACE_MILLIS
 
         return combine(
             overviewFlow(since, until),
-            breakdownFlow(since, until, quietSince, settledBefore, nowMillis),
+            breakdownFlow(since, until),
             actionStatsFlow(since, until),
-            webhookHealthFlow(),
+            combine(webhookHealthFlow(), attentionFlow(nowMillis)) { webhooks, attention -> webhooks to attention },
             trendsFlow(since, until),
-        ) { overview, breakdown, actions, webhooks, dailySeries ->
+        ) { overview, breakdown, actions, (webhooks, attention), dailySeries ->
             InsightsSummary(
                 period = period,
                 windowStart = since,
@@ -147,7 +160,8 @@ internal class InsightsRepositoryImpl @Inject constructor(
                 trends = dailySeries.mapValues { (_, daily) -> zeroFill(daily, window.firstDay, window.dayCount).toImmutableList() }.toImmutableMap(),
                 fieldTotals = breakdown.fieldTotals.toImmutableList(),
                 topRules = breakdown.topRules.toImmutableList(),
-                quietRules = breakdown.quietRules.toImmutableList(),
+                attentionItems = attention.shown.toImmutableList(),
+                mutedItems = attention.muted.toImmutableList(),
                 actionOutcomes = actions.byType.toImmutableMap(),
                 webhooks = webhooks.toImmutableList(),
                 topApps = breakdown.topApps.toImmutableList(),
@@ -163,12 +177,41 @@ internal class InsightsRepositoryImpl @Inject constructor(
         ruleDao.observeCount(),
     ) { captured, handled, values, rules -> Overview(captured, handled, values, rules) }
 
-    private fun breakdownFlow(since: Long, until: Long, quietSince: Long, settledBefore: Long, nowMillis: Long): Flow<Breakdown> = combine(
+    private fun breakdownFlow(since: Long, until: Long): Flow<Breakdown> = combine(
         extractedFieldValueDao.observeNumericTotalsBetween(since, until),
         ruleExecutionDao.observeTopRulesBetween(since, until, TOP_LIMIT),
-        ruleDao.observeQuietRulesSince(quietSince, settledBefore),
         notificationDao.observeTopAppsBetween(since, until, TOP_LIMIT),
-    ) { totals, top, quiet, apps -> Breakdown(totals, top, quiet.map { it.toQuietRule(nowMillis) }, apps) }
+    ) { totals, top, apps -> Breakdown(totals, top, apps) }
+
+    /**
+     * Per-rule warnings (independent of the selected period, each with its own fixed window) split by the
+     * user's mutes. [nowMillis] is fixed per collection, so a 30-day mute expires on the next re-observation.
+     */
+    private fun attentionFlow(nowMillis: Long): Flow<Attention> {
+        val day = AttentionThresholds.DAY_MILLIS
+        val quiet = ruleDao.observeQuietRulesSince(
+            since = nowMillis - AttentionThresholds.QUIET_WINDOW_DAYS * day,
+            settledBefore = nowMillis - AttentionThresholds.QUIET_GRACE_DAYS * day,
+        ).map { rows -> rows.map { it.toQuietItem(nowMillis) } }
+        val dryRun = ruleDao.observeDryRunRulesSavedBefore(nowMillis - AttentionThresholds.DRY_RUN_DAYS * day)
+            .map { rows -> rows.map { it.toDryRunItem(nowMillis) } }
+        val unmonitored = ruleDao.observeUnmonitoredTargets().map { unmonitoredAppItems(it) }
+        val broadSince = nowMillis - AttentionThresholds.BROAD_WINDOW_DAYS * day
+        val broad = combine(
+            ruleExecutionDao.observeEnabledRuleRunCountsSince(broadSince),
+            notificationDao.observeCountBetween(broadSince, nowMillis + 1),
+        ) { runs, total -> tooBroadItems(runs, total) }
+        val failing = ruleExecutionDao
+            .observeRuleActionResultsBetween(nowMillis - AttentionThresholds.FAILURE_WINDOW_DAYS * day, nowMillis + 1)
+            .map { failingActionItems(it) }
+        return combine(
+            combine(quiet, unmonitored, dryRun, broad, failing) { q, u, d, b, f -> q + u + d + b + f },
+            userPreferencesRepository.observeMutedWarnings(),
+        ) { items, mutes ->
+            val (shown, muted) = partitionByMutes(items, mutes, nowMillis)
+            Attention(shown, muted)
+        }
+    }
 
     /** Sparse daily counts per [TrendMetric], in enum order; each series uses the predicate of its tile. */
     private fun trendsFlow(since: Long, until: Long): Flow<Map<TrendMetric, List<TrendPoint>>> = combine(
@@ -212,30 +255,19 @@ internal class InsightsRepositoryImpl @Inject constructor(
         }
     }
 
-    /** The span the rule has been quiet: since it was last saved, never more than the 30-day window. */
-    private fun QuietRuleRow.toQuietRule(nowMillis: Long): QuietRule {
-        val daysSinceSaved = ((nowMillis - lastSavedAt) / DAY_MILLIS).coerceIn(1L, QUIET_WINDOW_DAYS)
-        return QuietRule(ruleId, ruleName, daysSinceSaved.toInt())
-    }
+    private data class Attention(val shown: List<AttentionItem>, val muted: List<AttentionItem>)
 
     private data class Overview(val captured: Int, val handled: Int, val values: Int, val ruleCount: Int)
 
     private data class Breakdown(
         val fieldTotals: List<FieldTotal>,
         val topRules: List<RuleActivity>,
-        val quietRules: List<QuietRule>,
         val topApps: List<AppActivity>,
     )
 
     private companion object {
         // The dashboard card shows the first rows; the "See all" sheets list the rest, so load more than fit on screen.
         const val TOP_LIMIT = 50
-        const val QUIET_WINDOW_MILLIS = 30L * 24 * 60 * 60 * 1000
-
-        // A rule saved (created or edited) less than a week ago is not flagged as quiet yet.
-        const val QUIET_GRACE_MILLIS = 7L * 24 * 60 * 60 * 1000
-        const val QUIET_WINDOW_DAYS = 30L
-        const val DAY_MILLIS = 24L * 60 * 60 * 1000
     }
 }
 

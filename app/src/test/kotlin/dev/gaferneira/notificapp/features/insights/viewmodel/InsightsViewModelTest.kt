@@ -6,10 +6,12 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.AttentionItem
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
+import dev.gaferneira.notificapp.domain.model.MuteDuration
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
-import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.TrendMetric
+import dev.gaferneira.notificapp.domain.model.WarningType
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
 import dev.gaferneira.notificapp.domain.model.WebhookHealth
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
@@ -669,11 +671,93 @@ class InsightsViewModelTest {
 
     @Test
     fun `quiet rules are an attention issue`() = runTest(testDispatcher) {
-        val quiet = QuietRule("r1", "Quiet", 12)
-        val viewModel = loadedWith(populated(1).copy(quietRules = persistentListOf(quiet)))
+        val quiet = AttentionItem.QuietRule("r1", "Quiet", 12)
+        val viewModel = loadedWith(populated(1).copy(attentionItems = persistentListOf(quiet)))
 
-        viewModel.uiState.value.attention.quietRules.shouldContainExactly(quiet)
+        viewModel.uiState.value.attention.items.shouldContainExactly(quiet)
         viewModel.uiState.value.attention.hasIssues shouldBe true
+    }
+
+    private val quietItem = AttentionItem.QuietRule("r1", "Quiet", 12)
+
+    @Test
+    fun `mute event asks the repository to mute that warning`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(attentionItems = persistentListOf(quietItem)))
+
+        viewModel.onEvent(InsightsEvent.OnMuteWarning(WarningType.QUIET_RULE, "r1", MuteDuration.THIRTY_DAYS))
+        advanceUntilIdle()
+
+        repository.mutes shouldBe listOf(Triple(WarningType.QUIET_RULE, "r1", MuteDuration.THIRTY_DAYS))
+    }
+
+    @Test
+    fun `mute failure surfaces a transient error`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(attentionItems = persistentListOf(quietItem)))
+        repository.muteFailure = IllegalStateException("disk full")
+
+        viewModel.effect.test {
+            viewModel.onEvent(InsightsEvent.OnMuteWarning(WarningType.QUIET_RULE, "r1", MuteDuration.FOREVER))
+            advanceUntilIdle()
+            awaitItem() shouldBe InsightsEffect.ShowError(UiText.StringResource(R.string.insights_mute_error))
+        }
+    }
+
+    @Test
+    fun `unmute event asks the repository to unmute that warning`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(mutedItems = persistentListOf(quietItem)))
+
+        viewModel.onEvent(InsightsEvent.OnUnmuteWarning(WarningType.QUIET_RULE, "r1"))
+        advanceUntilIdle()
+
+        repository.unmutes shouldBe listOf(WarningType.QUIET_RULE to "r1")
+    }
+
+    @Test
+    fun `only muted warnings keep the attention row visible but are not issues`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(mutedItems = persistentListOf(quietItem)))
+
+        val attention = viewModel.uiState.value.attention
+        attention.hasIssues shouldBe false
+        attention.isVisible shouldBe true
+        attention.mutedItems.shouldContainExactly(quietItem)
+    }
+
+    @Test
+    fun `muted sheet opens from the attention sheet and dismissing it returns there`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(mutedItems = persistentListOf(quietItem)))
+        viewModel.onEvent(InsightsEvent.OnAttentionClick)
+
+        viewModel.onEvent(InsightsEvent.OnMutedWarningsClick)
+        viewModel.uiState.value.isMutedSheetOpen shouldBe true
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
+
+        viewModel.onEvent(InsightsEvent.OnMutedSheetDismiss)
+        viewModel.uiState.value.isMutedSheetOpen shouldBe false
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe true
+    }
+
+    @Test
+    fun `unmuting the last warning closes the muted sheet and returns to attention`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(mutedItems = persistentListOf(quietItem)))
+        viewModel.onEvent(InsightsEvent.OnMutedWarningsClick)
+
+        repository.setSummary(populated(1).copy(attentionItems = persistentListOf(quietItem)))
+        advanceUntilIdle()
+
+        viewModel.uiState.value.isMutedSheetOpen shouldBe false
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe true
+    }
+
+    @Test
+    fun `tapping a rule warning row navigates to the rule and closes sheets`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(attentionItems = persistentListOf(quietItem)))
+        viewModel.onEvent(InsightsEvent.OnAttentionClick)
+
+        viewModel.effect.test {
+            viewModel.onEvent(InsightsEvent.OnRuleClick("r1"))
+            awaitItem() shouldBe InsightsEffect.NavigateToRuleDetails("r1")
+        }
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
     }
 
     @Test
