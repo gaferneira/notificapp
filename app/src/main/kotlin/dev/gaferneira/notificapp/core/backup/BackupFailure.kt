@@ -1,6 +1,7 @@
 package dev.gaferneira.notificapp.core.backup
 
 import dev.gaferneira.notificapp.core.common.Failure
+import dev.gaferneira.notificapp.domain.model.BackupHint
 
 /**
  * Reasons creating, inspecting or restoring a backup can fail. Typed (ADR 006) so the presentation
@@ -28,4 +29,7 @@ sealed class BackupFailure(
 
     /** The decrypted content is not a well-formed backup archive (missing or malformed section). */
     class Corrupt(cause: Throwable? = null) : BackupFailure("The backup content is damaged.", cause)
+
+    /** The password hint was rejected (too long, or it contains the password). */
+    class InvalidHint(val problem: BackupHint.Problem) : BackupFailure("The password hint is not acceptable: $problem.")
 }

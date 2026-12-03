@@ -9,6 +9,9 @@ import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationCommand
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
+import dev.gaferneira.notificapp.domain.model.BackupEnvelope
+import dev.gaferneira.notificapp.domain.model.BackupHint
+import dev.gaferneira.notificapp.domain.model.BackupProtection
 import dev.gaferneira.notificapp.features.backup.contract.BackupContract.Operation
 import dev.gaferneira.notificapp.features.backup.contract.BackupContract.UiEffect
 import dev.gaferneira.notificapp.features.backup.contract.BackupContract.UiEvent
@@ -141,7 +144,7 @@ class BackupViewModelTest {
         messenger.messages.test {
             send(UiEvent.OnCreateDestinationChosen("content://new"))
 
-            repository.createCalls shouldBe listOf(FakeBackupRepository.CreateCall("hunter2-hunter2", includeHistory = true))
+            repository.createCalls shouldBe listOf(FakeBackupRepository.CreateCall(BackupProtection.Password("hunter2-hunter2", null), includeHistory = true))
             String(fileStore.outputs.getValue("content://new").toByteArray()) shouldBe "backup-bytes"
             awaitItem() shouldBe UiText.StringResource(R.string.backup_created)
         }
@@ -198,6 +201,109 @@ class BackupViewModelTest {
         repository.createCalls shouldBe emptyList()
     }
 
+    @Test
+    fun `encryption is on by default and the opt-out needs an acknowledgement`() = runTest(testDispatcher) {
+        viewModel.uiState.value.unencrypted shouldBe false
+
+        send(UiEvent.OnUnencryptedChanged(true))
+
+        viewModel.uiState.value.unencrypted shouldBe true
+        viewModel.uiState.value.canCreate shouldBe false
+
+        send(UiEvent.OnUnencryptedAcknowledgedChanged(true))
+
+        viewModel.uiState.value.canCreate shouldBe true
+    }
+
+    @Test
+    fun `toggling the opt-out off and on again resets the acknowledgement`() = runTest(testDispatcher) {
+        send(UiEvent.OnUnencryptedChanged(true), UiEvent.OnUnencryptedAcknowledgedChanged(true))
+
+        send(UiEvent.OnUnencryptedChanged(false), UiEvent.OnUnencryptedChanged(true))
+
+        viewModel.uiState.value.unencryptedAcknowledged shouldBe false
+    }
+
+    @Test
+    fun `the acknowledgement cannot be given while encryption is on`() = runTest(testDispatcher) {
+        send(UiEvent.OnUnencryptedAcknowledgedChanged(true))
+
+        viewModel.uiState.value.unencryptedAcknowledged shouldBe false
+    }
+
+    @Test
+    fun `an acknowledged unencrypted backup is written without a password`() = runTest(testDispatcher) {
+        send(UiEvent.OnUnencryptedChanged(true), UiEvent.OnUnencryptedAcknowledgedChanged(true))
+
+        send(UiEvent.OnCreateDestinationChosen("content://new"))
+
+        repository.createCalls shouldBe listOf(FakeBackupRepository.CreateCall(BackupProtection.None, includeHistory = false))
+        viewModel.uiState.value.unencrypted shouldBe false // back to the safe default after a backup
+    }
+
+    @Test
+    fun `an unacknowledged unencrypted backup is never written`() = runTest(testDispatcher) {
+        send(UiEvent.OnUnencryptedChanged(true))
+
+        send(UiEvent.OnCreateDestinationChosen("content://new"))
+
+        repository.createCalls shouldBe emptyList()
+    }
+
+    @Test
+    fun `a typed hint is trimmed and sent with the password`() = runTest(testDispatcher) {
+        fillValidPassword("hunter2-hunter2")
+        send(UiEvent.OnPasswordHintChanged("  my first dog  "))
+
+        send(UiEvent.OnCreateDestinationChosen("content://new"))
+
+        repository.createCalls.single().protection shouldBe BackupProtection.Password("hunter2-hunter2", "my first dog")
+    }
+
+    @Test
+    fun `a blank hint is sent as no hint`() = runTest(testDispatcher) {
+        fillValidPassword("hunter2-hunter2")
+        send(UiEvent.OnPasswordHintChanged("   "))
+
+        send(UiEvent.OnCreateDestinationChosen("content://new"))
+
+        repository.createCalls.single().protection shouldBe BackupProtection.Password("hunter2-hunter2", null)
+    }
+
+    @Test
+    fun `a hint containing the password is flagged and blocks create`() = runTest(testDispatcher) {
+        fillValidPassword("hunter2-hunter2")
+
+        send(UiEvent.OnPasswordHintChanged("it is HUNTER2-hunter2 :)"))
+
+        viewModel.uiState.value.hintProblem shouldBe BackupHint.Problem.CONTAINS_PASSWORD
+        viewModel.uiState.value.canCreate shouldBe false
+        send(UiEvent.OnCreateDestinationChosen("content://new"))
+        repository.createCalls shouldBe emptyList()
+    }
+
+    @Test
+    fun `a hint over the limit is flagged and blocks create`() = runTest(testDispatcher) {
+        fillValidPassword()
+
+        send(UiEvent.OnPasswordHintChanged("x".repeat(BackupHint.MAX_LENGTH + 1)))
+
+        viewModel.uiState.value.hintProblem shouldBe BackupHint.Problem.TOO_LONG
+        viewModel.uiState.value.canCreate shouldBe false
+    }
+
+    @Test
+    fun `an invalid hint reported by the repository shows its own message`() = runTest(testDispatcher) {
+        fillValidPassword()
+        repository.createResult = Result.failure(BackupFailure.InvalidHint(BackupHint.Problem.CONTAINS_PASSWORD))
+
+        messenger.messages.test {
+            send(UiEvent.OnCreateDestinationChosen("content://new"))
+
+            awaitItem() shouldBe UiText.StringResource(R.string.backup_error_hint_contains_password)
+        }
+    }
+
     // endregion
 
     // region restore: choose + unlock
@@ -242,6 +348,48 @@ class BackupViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.uiState.value.restoreFileUri shouldBe "content://backup"
+    }
+
+    @Test
+    fun `the hint of an encrypted backup is available while asking for the password`() = runTest(testDispatcher) {
+        repository.envelopeResult = Result.success(BackupEnvelope(isEncrypted = true, passwordHint = "first dog"))
+
+        send(UiEvent.OnRestoreFileChosen("content://backup"))
+
+        viewModel.uiState.value.restoreEnvelope?.passwordHint shouldBe "first dog"
+        viewModel.uiState.value.restoreNeedsPassword shouldBe true
+        viewModel.uiState.value.preview shouldBe null
+    }
+
+    @Test
+    fun `an unencrypted backup is opened without asking for a password`() = runTest(testDispatcher) {
+        repository.envelopeResult = Result.success(BackupEnvelope(isEncrypted = false))
+
+        send(UiEvent.OnRestoreFileChosen("content://backup"))
+
+        viewModel.uiState.value.restoreNeedsPassword shouldBe false
+        repository.inspectPasswords shouldBe listOf(null)
+        viewModel.uiState.value.preview shouldBe FakeBackupRepository.MANIFEST
+    }
+
+    @Test
+    fun `restoring an unencrypted backup passes no password`() = runTest(testDispatcher) {
+        repository.envelopeResult = Result.success(BackupEnvelope(isEncrypted = false))
+        send(UiEvent.OnRestoreFileChosen("content://backup"), UiEvent.OnRestoreClicked)
+
+        send(UiEvent.OnRestoreConfirmed)
+
+        repository.restoreCalls shouldBe listOf(FakeBackupRepository.RestoreCall(null, restoreHistory = true))
+    }
+
+    @Test
+    fun `an unreadable header is shown as an error and the file is not selected`() = runTest(testDispatcher) {
+        repository.envelopeResult = Result.failure(BackupFailure.UnsupportedFormatVersion(9))
+
+        send(UiEvent.OnRestoreFileChosen("content://backup"))
+
+        viewModel.uiState.value.restoreFileUri shouldBe null
+        viewModel.uiState.value.restoreError shouldBe UiText.StringResource(R.string.backup_error_newer_version)
     }
 
     @Test

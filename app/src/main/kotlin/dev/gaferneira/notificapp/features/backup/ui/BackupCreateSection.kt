@@ -14,6 +14,7 @@ import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.SectionHeader
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
+import dev.gaferneira.notificapp.domain.model.BackupHint
 import dev.gaferneira.notificapp.domain.model.BackupHistoryEstimate
 import dev.gaferneira.notificapp.features.backup.contract.BackupContract.MIN_PASSWORD_LENGTH
 import dev.gaferneira.notificapp.features.backup.contract.BackupContract.Operation
@@ -38,21 +39,19 @@ internal fun CreateSection(uiState: UiState, onEvent: (UiEvent) -> Unit, modifie
                     supporting = historyHint(uiState.historyEstimate),
                     onCheckedChange = { onEvent(UiEvent.OnIncludeHistoryChanged(it)) },
                 )
-                PasswordField(
-                    value = uiState.password,
-                    label = stringResource(R.string.backup_password),
-                    enabled = !uiState.isBusy,
-                    error = if (uiState.passwordTooShort) stringResource(R.string.backup_password_too_short, MIN_PASSWORD_LENGTH) else null,
-                    onValueChange = { onEvent(UiEvent.OnPasswordChanged(it)) },
-                )
-                PasswordField(
-                    value = uiState.confirmPassword,
-                    label = stringResource(R.string.backup_password_confirm),
-                    enabled = !uiState.isBusy,
-                    error = if (uiState.passwordsMismatch) stringResource(R.string.backup_password_mismatch) else null,
-                    onValueChange = { onEvent(UiEvent.OnConfirmPasswordChanged(it)) },
-                )
-                WarningNote(text = stringResource(R.string.backup_password_warning))
+                UnencryptedOptOut(uiState = uiState, onEvent = onEvent)
+                if (uiState.unencrypted) {
+                    WarningNote(text = stringResource(R.string.backup_unencrypted_warning), isError = true)
+                    CheckboxRow(
+                        checked = uiState.unencryptedAcknowledged,
+                        enabled = !uiState.isBusy,
+                        label = stringResource(R.string.backup_unencrypted_acknowledge),
+                        supporting = null,
+                        onCheckedChange = { onEvent(UiEvent.OnUnencryptedAcknowledgedChanged(it)) },
+                    )
+                } else {
+                    PasswordFields(uiState = uiState, onEvent = onEvent)
+                }
                 if (uiState.operation == Operation.CREATING) {
                     ProgressRow(label = stringResource(R.string.backup_creating), progress = uiState.progress)
                 }
@@ -63,6 +62,52 @@ internal fun CreateSection(uiState: UiState, onEvent: (UiEvent) -> Unit, modifie
                 ) { Text(stringResource(R.string.backup_create_action)) }
             }
         }
+    }
+}
+
+@Composable
+private fun UnencryptedOptOut(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
+    CheckboxRow(
+        checked = uiState.unencrypted,
+        enabled = !uiState.isBusy,
+        label = stringResource(R.string.backup_unencrypted_option),
+        supporting = stringResource(R.string.backup_unencrypted_option_hint),
+        onCheckedChange = { onEvent(UiEvent.OnUnencryptedChanged(it)) },
+        modifier = modifier,
+    )
+}
+
+/** Password twice, the optional hint (stored in plaintext) and the no-recovery warning. */
+@Composable
+private fun PasswordFields(uiState: UiState, onEvent: (UiEvent) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
+        PasswordField(
+            value = uiState.password,
+            label = stringResource(R.string.backup_password),
+            enabled = !uiState.isBusy,
+            error = if (uiState.passwordTooShort) stringResource(R.string.backup_password_too_short, MIN_PASSWORD_LENGTH) else null,
+            onValueChange = { onEvent(UiEvent.OnPasswordChanged(it)) },
+        )
+        PasswordField(
+            value = uiState.confirmPassword,
+            label = stringResource(R.string.backup_password_confirm),
+            enabled = !uiState.isBusy,
+            error = if (uiState.passwordsMismatch) stringResource(R.string.backup_password_mismatch) else null,
+            onValueChange = { onEvent(UiEvent.OnConfirmPasswordChanged(it)) },
+        )
+        HintField(
+            value = uiState.passwordHint,
+            label = stringResource(R.string.backup_password_hint),
+            enabled = !uiState.isBusy,
+            supporting = stringResource(R.string.backup_password_hint_supporting, BackupHint.MAX_LENGTH),
+            error = when (uiState.hintProblem) {
+                BackupHint.Problem.TOO_LONG -> stringResource(R.string.backup_error_hint_too_long, BackupHint.MAX_LENGTH)
+                BackupHint.Problem.CONTAINS_PASSWORD -> stringResource(R.string.backup_error_hint_contains_password)
+                null -> null
+            },
+            onValueChange = { onEvent(UiEvent.OnPasswordHintChanged(it)) },
+        )
+        WarningNote(text = stringResource(R.string.backup_password_warning))
     }
 }
 

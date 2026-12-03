@@ -1,6 +1,8 @@
 package dev.gaferneira.notificapp.features.backup.contract
 
 import dev.gaferneira.notificapp.core.ui.UiText
+import dev.gaferneira.notificapp.domain.model.BackupEnvelope
+import dev.gaferneira.notificapp.domain.model.BackupHint
 import dev.gaferneira.notificapp.domain.model.BackupHistoryEstimate
 import dev.gaferneira.notificapp.domain.model.BackupManifest
 
@@ -18,10 +20,18 @@ object BackupContract {
         val historyEstimate: BackupHistoryEstimate? = null,
         val password: String = "",
         val confirmPassword: String = "",
+        /** Optional hint stored in PLAINTEXT in the backup header; only used for encrypted backups */
+        val passwordHint: String = "",
+        /** Explicit opt-out of encryption; stays off by default */
+        val unencrypted: Boolean = false,
+        /** The user acknowledged that an unencrypted file is readable by anyone who has it */
+        val unencryptedAcknowledged: Boolean = false,
         // --- restore ---
         /** Document chosen to restore from (picker or opened from outside); null until one is chosen */
         val restoreFileUri: String? = null,
         val restorePassword: String = "",
+        /** Header of the chosen file (encrypted or not, password hint); null until a file is chosen */
+        val restoreEnvelope: BackupEnvelope? = null,
         /** Manifest of the unlocked backup, shown as a preview before the user confirms */
         val preview: BackupManifest? = null,
         val restoreHistory: Boolean = true,
@@ -39,10 +49,21 @@ object BackupContract {
 
         val passwordsMismatch: Boolean get() = confirmPassword.isNotEmpty() && confirmPassword != password
 
-        val canCreate: Boolean
-            get() = !isBusy && password.length >= MIN_PASSWORD_LENGTH && password == confirmPassword
+        /** Why the hint can't be used with the current password; null when fine or when the backup is unencrypted */
+        val hintProblem: BackupHint.Problem? get() = if (unencrypted) null else BackupHint.validate(passwordHint, password)
 
-        val canUnlock: Boolean get() = !isBusy && restoreFileUri != null && preview == null && restorePassword.isNotEmpty()
+        val canCreate: Boolean
+            get() = !isBusy && if (unencrypted) {
+                unencryptedAcknowledged
+            } else {
+                password.length >= MIN_PASSWORD_LENGTH && password == confirmPassword && hintProblem == null
+            }
+
+        /** The chosen file is encrypted (assumed until its header says otherwise) and needs a password to open */
+        val restoreNeedsPassword: Boolean get() = restoreEnvelope?.isEncrypted != false
+
+        val canUnlock: Boolean
+            get() = !isBusy && restoreFileUri != null && preview == null && (!restoreNeedsPassword || restorePassword.isNotEmpty())
 
         val canRestore: Boolean get() = !isBusy && preview != null
     }
@@ -51,6 +72,11 @@ object BackupContract {
         data class OnIncludeHistoryChanged(val include: Boolean) : UiEvent()
         data class OnPasswordChanged(val value: String) : UiEvent()
         data class OnConfirmPasswordChanged(val value: String) : UiEvent()
+        data class OnPasswordHintChanged(val value: String) : UiEvent()
+
+        /** Toggles the "create unencrypted backup" opt-out; always resets the acknowledgement */
+        data class OnUnencryptedChanged(val unencrypted: Boolean) : UiEvent()
+        data class OnUnencryptedAcknowledgedChanged(val acknowledged: Boolean) : UiEvent()
 
         /** User asked to create a backup; the screen opens the document picker */
         data object OnCreateClicked : UiEvent()

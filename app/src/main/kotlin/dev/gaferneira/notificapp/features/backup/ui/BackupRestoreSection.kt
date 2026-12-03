@@ -76,20 +76,31 @@ private fun UnlockControls(uiState: UiState, onEvent: (UiEvent) -> Unit, modifie
             text = stringResource(R.string.backup_file_selected),
             tone = StatusPillTone.Positive,
         )
-        PasswordField(
-            value = uiState.restorePassword,
-            label = stringResource(R.string.backup_password),
-            enabled = !uiState.isBusy,
-            error = null,
-            onValueChange = { onEvent(UiEvent.OnRestorePasswordChanged(it)) },
-        )
+        if (uiState.restoreNeedsPassword) {
+            uiState.restoreEnvelope?.passwordHint?.let { hint ->
+                Text(
+                    text = stringResource(R.string.backup_restore_hint, hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NotificappTheme.tokens.colors.textSecondary,
+                )
+            }
+            PasswordField(
+                value = uiState.restorePassword,
+                label = stringResource(R.string.backup_password),
+                enabled = !uiState.isBusy,
+                error = null,
+                onValueChange = { onEvent(UiEvent.OnRestorePasswordChanged(it)) },
+            )
+        } else {
+            WarningNote(text = stringResource(R.string.backup_restore_unencrypted_note))
+        }
         if (uiState.operation == Operation.INSPECTING) {
             ProgressRow(label = stringResource(R.string.backup_unlocking), progress = null)
         }
         ActionRow(
             otherEnabled = !uiState.isBusy,
             onOther = { onEvent(UiEvent.OnRestoreFileCleared) },
-            actionLabel = stringResource(R.string.backup_unlock),
+            actionLabel = stringResource(if (uiState.restoreNeedsPassword) R.string.backup_unlock else R.string.backup_show_contents),
             actionEnabled = uiState.canUnlock,
             onAction = { onEvent(UiEvent.OnUnlockClicked) },
         )

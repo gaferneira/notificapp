@@ -24,9 +24,12 @@ import dev.gaferneira.notificapp.core.data.preferences.UserPreferencesLocalDataS
 import dev.gaferneira.notificapp.core.di.AppVersionName
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
+import dev.gaferneira.notificapp.domain.model.BackupEnvelope
+import dev.gaferneira.notificapp.domain.model.BackupHint
 import dev.gaferneira.notificapp.domain.model.BackupHistoryEstimate
 import dev.gaferneira.notificapp.domain.model.BackupManifest
 import dev.gaferneira.notificapp.domain.model.BackupProgress
+import dev.gaferneira.notificapp.domain.model.BackupProtection
 import dev.gaferneira.notificapp.domain.model.BackupSection
 import dev.gaferneira.notificapp.domain.repository.BackupRepository
 import kotlinx.coroutines.CancellationException
@@ -74,14 +77,15 @@ internal class BackupRepositoryImpl @Inject constructor(
 
     override suspend fun createBackup(
         output: OutputStream,
-        password: String,
+        protection: BackupProtection,
         includeHistory: Boolean,
         onProgress: (BackupProgress) -> Unit,
     ): Result<BackupManifest> = withContext(ioDispatcher) {
         backupCatching("Failed to create backup") {
+            val stream = openOutputStream(output, protection)
             val manifest = buildManifest(includeHistory)
             val progress = ProgressTracker(manifest.counts.values.sumOf { it.toLong() }, onProgress)
-            ZipOutputStream(crypto.encryptingStream(output, password.toCharArray())).use { zip ->
+            ZipOutputStream(stream).use { zip ->
                 zip.writeJson(BackupArchive.MANIFEST, manifest, BackupManifest.serializer())
                 writeConfiguration(zip, progress)
                 if (includeHistory) writeHistory(zip, progress)
@@ -90,7 +94,11 @@ internal class BackupRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun inspectBackup(input: InputStream, password: String): Result<BackupManifest> = withContext(ioDispatcher) {
+    override suspend fun readEnvelope(input: InputStream): Result<BackupEnvelope> = withContext(ioDispatcher) {
+        backupCatching("Failed to read backup header") { crypto.readEnvelope(input) }
+    }
+
+    override suspend fun inspectBackup(input: InputStream, password: String?): Result<BackupManifest> = withContext(ioDispatcher) {
         backupCatching("Failed to inspect backup") {
             withArchive(input, password) { _, zip -> readManifest(zip) }
         }
@@ -98,7 +106,7 @@ internal class BackupRepositoryImpl @Inject constructor(
 
     override suspend fun restoreBackup(
         input: InputStream,
-        password: String,
+        password: String?,
         restoreHistory: Boolean,
         onProgress: (BackupProgress) -> Unit,
     ): Result<BackupManifest> = withContext(ioDispatcher) {
@@ -121,6 +129,18 @@ internal class BackupRepositoryImpl @Inject constructor(
     }
 
     // --- create ---
+
+    /** Validates the hint first so nothing is written for a rejected one; the caller deletes the half-written file otherwise. */
+    private fun openOutputStream(output: OutputStream, protection: BackupProtection): OutputStream = when (protection) {
+        BackupProtection.None -> crypto.plainStream(output)
+        is BackupProtection.Password -> {
+            BackupHint.validate(protection.hint, protection.password)?.let {
+                output.close()
+                throw BackupFailure.InvalidHint(it)
+            }
+            crypto.encryptingStream(output, protection.password.toCharArray(), BackupHint.normalize(protection.hint))
+        }
+    }
 
     private suspend fun buildManifest(includeHistory: Boolean): BackupManifest {
         val counts = mutableMapOf(
@@ -186,8 +206,8 @@ internal class BackupRepositoryImpl @Inject constructor(
 
     // --- read / restore ---
 
-    private inline fun <T> withArchive(input: InputStream, password: String, block: (plain: InputStream, zip: ZipInputStream) -> T): T {
-        val plain = crypto.decryptingStream(input, password.toCharArray())
+    private inline fun <T> withArchive(input: InputStream, password: String?, block: (plain: InputStream, zip: ZipInputStream) -> T): T {
+        val plain = crypto.openingStream(input, password?.toCharArray())
         return ZipInputStream(plain).use { block(plain, it) }
     }
 

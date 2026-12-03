@@ -15,7 +15,10 @@ import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
+import dev.gaferneira.notificapp.domain.model.BackupEnvelope
+import dev.gaferneira.notificapp.domain.model.BackupHint
 import dev.gaferneira.notificapp.domain.model.BackupProgress
+import dev.gaferneira.notificapp.domain.model.BackupProtection
 import dev.gaferneira.notificapp.domain.repository.BackupRepository
 import dev.gaferneira.notificapp.features.backup.contract.BackupContract.Operation
 import dev.gaferneira.notificapp.features.backup.contract.BackupContract.UiEffect
@@ -57,6 +60,9 @@ class BackupViewModel @Inject constructor(
             is UiEvent.OnIncludeHistoryChanged,
             is UiEvent.OnPasswordChanged,
             is UiEvent.OnConfirmPasswordChanged,
+            is UiEvent.OnPasswordHintChanged,
+            is UiEvent.OnUnencryptedChanged,
+            is UiEvent.OnUnencryptedAcknowledgedChanged,
             UiEvent.OnCreateClicked,
             is UiEvent.OnCreateDestinationChosen,
             -> onCreateEvent(event)
@@ -70,6 +76,13 @@ class BackupViewModel @Inject constructor(
             is UiEvent.OnIncludeHistoryChanged -> setState { copy(includeHistory = event.include) }
             is UiEvent.OnPasswordChanged -> setState { copy(password = event.value) }
             is UiEvent.OnConfirmPasswordChanged -> setState { copy(confirmPassword = event.value) }
+            is UiEvent.OnPasswordHintChanged -> setState { copy(passwordHint = event.value) }
+            is UiEvent.OnUnencryptedChanged -> if (!uiState.value.isBusy) {
+                setState { copy(unencrypted = event.unencrypted, unencryptedAcknowledged = false) }
+            }
+            is UiEvent.OnUnencryptedAcknowledgedChanged -> if (uiState.value.unencrypted) {
+                setState { copy(unencryptedAcknowledged = event.acknowledged) }
+            }
             UiEvent.OnCreateClicked -> if (uiState.value.canCreate) sendEffect(UiEffect.LaunchCreateDocument(suggestedFileName()))
             is UiEvent.OnCreateDestinationChosen -> event.uri?.let(::createBackup)
             else -> Unit
@@ -112,13 +125,13 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             val result = withContext(ioDispatcher) {
                 fileStore.openOutput(destinationUri).fold(
-                    onSuccess = { out -> repository.createBackup(out, state.password, state.includeHistory, ::reportProgress) },
+                    onSuccess = { out -> repository.createBackup(out, state.protection(), state.includeHistory, ::reportProgress) },
                     onFailure = { Result.failure(it) },
                 )
             }
             result
                 .onSuccess {
-                    setState { copy(operation = Operation.IDLE, progress = null, password = "", confirmPassword = "") }
+                    setState { copy(operation = Operation.IDLE, progress = null, password = "", confirmPassword = "", passwordHint = "", unencrypted = false, unencryptedAcknowledged = false) }
                     appMessenger.post(UiText.StringResource(R.string.backup_created))
                 }
                 .onFailure {
@@ -134,18 +147,34 @@ class BackupViewModel @Inject constructor(
     private fun selectRestoreFile(uri: String) {
         if (uiState.value.isBusy) return
         viewModelScope.launch {
-            val looksValid = withContext(ioDispatcher) { sniff(uri) }
-            if (looksValid) {
+            val envelope = withContext(ioDispatcher) { readEnvelope(uri) }
+            envelope.onSuccess { header ->
                 setState {
-                    copy(restoreFileUri = uri, restorePassword = "", preview = null, restoreError = null, showRestoreConfirmation = false)
+                    copy(
+                        restoreFileUri = uri,
+                        restoreEnvelope = header,
+                        restorePassword = "",
+                        preview = null,
+                        restoreError = null,
+                        showRestoreConfirmation = false,
+                    )
                 }
-            } else {
-                setState { copy(restoreError = BackupFailure.NotABackup().toBackupErrorText()) }
-            }
+                // An unencrypted backup has nothing to unlock: show its contents right away.
+                if (!header.isEncrypted) unlock()
+            }.onFailure { setState { copy(restoreError = it.toBackupErrorText()) } }
         }
     }
 
-    /** Reads just the magic bytes, so a file that is obviously not a backup is rejected before a password is asked. */
+    /** Magic check first (a file that is obviously not a backup is rejected before a password is asked), then the plaintext header. */
+    private suspend fun readEnvelope(uri: String): Result<BackupEnvelope> {
+        if (!sniff(uri)) return Result.failure(BackupFailure.NotABackup())
+        return fileStore.openInput(uri).fold(
+            onSuccess = { input -> input.use { repository.readEnvelope(it) } },
+            onFailure = { Result.failure(BackupFailure.NotABackup(it)) },
+        )
+    }
+
+    /** Reads just the magic bytes. */
     private fun sniff(uri: String): Boolean = fileStore.openInput(uri).map { input ->
         input.use { stream ->
             val prefix = ByteArray(BackupCrypto.MAGIC_LENGTH)
@@ -166,7 +195,7 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             val result = withContext(ioDispatcher) {
                 fileStore.openInput(uri).fold(
-                    onSuccess = { input -> input.use { repository.inspectBackup(it, state.restorePassword) } },
+                    onSuccess = { input -> input.use { repository.inspectBackup(it, state.restorePasswordOrNull()) } },
                     onFailure = { Result.failure(it) },
                 )
             }
@@ -183,7 +212,7 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             val result = withContext(ioDispatcher) {
                 fileStore.openInput(uri).fold(
-                    onSuccess = { input -> input.use { repository.restoreBackup(it, state.restorePassword, state.restoreHistory, ::reportProgress) } },
+                    onSuccess = { input -> input.use { repository.restoreBackup(it, state.restorePasswordOrNull(), state.restoreHistory, ::reportProgress) } },
                     onFailure = { Result.failure(it) },
                 )
             }
@@ -199,7 +228,7 @@ class BackupViewModel @Inject constructor(
     }
 
     private fun clearRestoreSelection() {
-        setState { copy(restoreFileUri = null, restorePassword = "", preview = null, restoreHistory = true, restoreError = null, showRestoreConfirmation = false) }
+        setState { copy(restoreFileUri = null, restoreEnvelope = null, restorePassword = "", preview = null, restoreHistory = true, restoreError = null, showRestoreConfirmation = false) }
     }
 
     private fun reportProgress(progress: BackupProgress) {
@@ -207,6 +236,10 @@ class BackupViewModel @Inject constructor(
     }
 
     private fun suggestedFileName(): String = BackupFile.suggestedFileName(LocalDateTime.now().format(FILE_NAME_TIMESTAMP))
+
+    private fun UiState.protection(): BackupProtection = if (unencrypted) BackupProtection.None else BackupProtection.Password(password, BackupHint.normalize(passwordHint))
+
+    private fun UiState.restorePasswordOrNull(): String? = restorePassword.takeIf { restoreNeedsPassword }
 
     private companion object {
         val FILE_NAME_TIMESTAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
@@ -219,5 +252,9 @@ internal fun Throwable.toBackupErrorText(): UiText = when (this) {
     is BackupFailure.NotABackup -> UiText.StringResource(R.string.backup_error_not_a_backup)
     is BackupFailure.UnsupportedFormatVersion, is BackupFailure.UnsupportedSchemaVersion -> UiText.StringResource(R.string.backup_error_newer_version)
     is BackupFailure.Corrupt -> UiText.StringResource(R.string.backup_error_corrupt)
+    is BackupFailure.InvalidHint -> when (problem) {
+        BackupHint.Problem.TOO_LONG -> UiText.StringResource(R.string.backup_error_hint_too_long, arrayOf(BackupHint.MAX_LENGTH))
+        BackupHint.Problem.CONTAINS_PASSWORD -> UiText.StringResource(R.string.backup_error_hint_contains_password)
+    }
     else -> UiText.StringResource(R.string.backup_error_generic)
 }

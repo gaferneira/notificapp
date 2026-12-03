@@ -18,7 +18,9 @@ import dev.gaferneira.notificapp.core.data.local.entity.RuleTargetAppEntity
 import dev.gaferneira.notificapp.core.data.local.entity.SelectedAppEntity
 import dev.gaferneira.notificapp.core.data.local.entity.WebhookEntity
 import dev.gaferneira.notificapp.core.data.preferences.UserPreferencesLocalDataSource
+import dev.gaferneira.notificapp.domain.model.BackupEnvelope
 import dev.gaferneira.notificapp.domain.model.BackupManifest
+import dev.gaferneira.notificapp.domain.model.BackupProtection
 import dev.gaferneira.notificapp.domain.model.BackupSection
 import dev.gaferneira.notificapp.domain.model.preferences.ThemePreference
 import dev.gaferneira.notificapp.domain.model.preferences.UserPreferences
@@ -289,11 +291,89 @@ class BackupRepositoryImplTest {
         (estimate.approximateBytes > 0) shouldBe true
     }
 
+    @Test
+    fun `unencrypted backup restores without a password and its header says so`() = runBlocking<Unit> {
+        seed()
+        val out = ByteArrayOutputStream()
+        repository.createBackup(out, BackupProtection.None, includeHistory = true).getOrThrow()
+        val file = out.toByteArray()
+        repository.readEnvelope(ByteArrayInputStream(file)).getOrThrow() shouldBe BackupEnvelope(isEncrypted = false)
+        val dao = database.backupDao()
+        dao.deleteWebhooks()
+
+        val result = repository.restoreBackup(ByteArrayInputStream(file), password = null, restoreHistory = true)
+
+        result.isSuccess shouldBe true
+        dao.rules().map { it.id } shouldBe listOf(RULE.id)
+        dao.webhooks().single().authValue shouldBe "super-secret"
+    }
+
+    @Test
+    fun `unencrypted backup is a readable zip without any key`() = runBlocking<Unit> {
+        seed()
+        val out = ByteArrayOutputStream()
+        repository.createBackup(out, BackupProtection.None, includeHistory = false).getOrThrow()
+        val file = out.toByteArray()
+
+        val zip = java.util.zip.ZipInputStream(ByteArrayInputStream(file, 20, file.size - 20))
+
+        zip.nextEntry.name shouldBe BackupArchive.MANIFEST
+    }
+
+    @Test
+    fun `encrypted backup with a hint exposes the hint before the password and restores with it`() = runBlocking<Unit> {
+        seed()
+        val out = ByteArrayOutputStream()
+        repository.createBackup(out, BackupProtection.Password(PASSWORD, "  the usual one "), includeHistory = false).getOrThrow()
+        val file = out.toByteArray()
+
+        repository.readEnvelope(ByteArrayInputStream(file)).getOrThrow() shouldBe BackupEnvelope(isEncrypted = true, passwordHint = "the usual one")
+        repository.inspectBackup(ByteArrayInputStream(file), PASSWORD).isSuccess shouldBe true
+        repository.restoreBackup(ByteArrayInputStream(file), PASSWORD, restoreHistory = false).isSuccess shouldBe true
+        repository.inspectBackup(ByteArrayInputStream(file), "wrong-password").exceptionOrNull().shouldBeInstanceOf<BackupFailure.WrongPasswordOrCorrupt>()
+    }
+
+    @Test
+    fun `encrypted backup without a hint has no hint in its envelope`() = runBlocking<Unit> {
+        seed()
+
+        repository.readEnvelope(ByteArrayInputStream(backup(includeHistory = false))).getOrThrow() shouldBe BackupEnvelope(isEncrypted = true, passwordHint = null)
+    }
+
+    @Test
+    fun `a hint containing the password is rejected before anything is written`() = runBlocking<Unit> {
+        val out = ByteArrayOutputStream()
+
+        val result = repository.createBackup(out, BackupProtection.Password(PASSWORD, "it is Correct Horse!"), includeHistory = false)
+
+        result.exceptionOrNull().shouldBeInstanceOf<BackupFailure.InvalidHint>()
+        out.size() shouldBe 0
+    }
+
+    @Test
+    fun `an encrypted backup cannot be opened without a password`() = runBlocking<Unit> {
+        seed()
+
+        val result = repository.inspectBackup(ByteArrayInputStream(backup(includeHistory = false)), password = null)
+
+        result.exceptionOrNull().shouldBeInstanceOf<BackupFailure.WrongPasswordOrCorrupt>()
+    }
+
+    @Test
+    fun `a damaged unencrypted archive fails as corrupt, not as a wrong password`() = runBlocking<Unit> {
+        val out = ByteArrayOutputStream()
+        crypto.plainStream(out).apply { write("not a zip".toByteArray()) }.close()
+
+        val result = repository.inspectBackup(ByteArrayInputStream(out.toByteArray()), password = null)
+
+        result.exceptionOrNull().shouldBeInstanceOf<BackupFailure.Corrupt>()
+    }
+
     // --- helpers ---
 
     private suspend fun backup(includeHistory: Boolean): ByteArray {
         val out = ByteArrayOutputStream()
-        repository.createBackup(out, PASSWORD, includeHistory).getOrThrow()
+        repository.createBackup(out, BackupProtection.Password(PASSWORD), includeHistory).getOrThrow()
         return out.toByteArray()
     }
 
