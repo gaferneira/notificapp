@@ -7,7 +7,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
 import dev.gaferneira.notificapp.R
 import java.util.regex.Pattern
 
@@ -132,14 +131,23 @@ internal class NotificappRobot(
      */
     private fun findInboxEntry(selector: BySelector): UiObject2? {
         ui.scrollToTop()
-        repeat(MAX_RUN_EXPANSIONS) {
-            ui.scrollToOrNull(selector)?.let { return it }
-            ui.scrollToTop()
-            val run = ui.scrollToOrNull(collapsedRunSelector()) ?: return null
-            ui.retryOnStale { run.click() }
-            device.waitForIdle()
+        var found: UiObject2? = null
+        var expansions = 0
+        while (found == null && expansions < MAX_RUN_EXPANSIONS) {
+            found = ui.scrollToOrNull(selector)
+            if (found == null) {
+                ui.scrollToTop()
+                val run = ui.scrollToOrNull(collapsedRunSelector())
+                if (run == null) {
+                    expansions = MAX_RUN_EXPANSIONS
+                } else {
+                    ui.retryOnStale { run.click() }
+                    device.waitForIdle()
+                    expansions++
+                }
+            }
         }
-        return null
+        return found
     }
 
     /** From the Inbox, waits for the captured notification carrying [marker] (expanding its run) and opens its detail screen. */
