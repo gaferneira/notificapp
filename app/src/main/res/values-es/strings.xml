@@ -1740,6 +1740,17 @@
     <string name="backup_error_newer_version">Esta copia fue creada con una versión más nueva de Notificapp. Actualiza la app para restaurarla.</string>
     <string name="backup_error_corrupt">El contenido de la copia está dañado y no se puede restaurar. No se cambió nada.</string>
     <string name="backup_error_generic">Algo salió mal. No se cambió nada.</string>
+    <string name="backup_password_hint">Pista de la contraseña (opcional)</string>
+    <string name="backup_password_hint_supporting">Se muestra antes de pedir la contraseña. Se guarda sin cifrar en el archivo, así que nunca escribas la contraseña aquí. Hasta %1$d caracteres.</string>
+    <string name="backup_error_hint_too_long">La pista es demasiado larga (hasta %1$d caracteres)</string>
+    <string name="backup_error_hint_contains_password">La pista no puede contener la contraseña</string>
+    <string name="backup_unencrypted_option">Crear copia sin cifrar</string>
+    <string name="backup_unencrypted_option_hint">Sin contraseña. Cualquiera que tenga el archivo puede leerlo.</string>
+    <string name="backup_unencrypted_warning">Este archivo contendrá el contenido de tus notificaciones y los datos extraídos, además de las credenciales de los webhooks, legibles por cualquiera que tenga el archivo. Guárdalo en un lugar privado.</string>
+    <string name="backup_unencrypted_acknowledge">Entiendo que cualquiera con este archivo puede leer su contenido</string>
+    <string name="backup_restore_hint">Pista: %1$s</string>
+    <string name="backup_restore_unencrypted_note">Esta copia no está cifrada, por lo que no hace falta contraseña.</string>
+    <string name="backup_show_contents">Ver contenido</string>
     <!-- App shell: center create button and create-rule sheet -->
     <string name="nav_create_rule">Crear regla</string>
     <string name="create_rule_sheet_title">Crear una regla</string>

@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.core.backup
 
+import dev.gaferneira.notificapp.domain.model.BackupEnvelope
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -155,4 +156,100 @@ class BackupCryptoTest {
 
         failure.shouldBeInstanceOf<BackupFailure.WrongPasswordOrCorrupt>()
     }
+
+    // region container v2: hint + unencrypted
+
+    private fun encryptWithHint(plain: ByteArray, hint: String?): ByteArray {
+        val out = ByteArrayOutputStream()
+        crypto.encryptingStream(out, password, hint).use { it.write(plain) }
+        return out.toByteArray()
+    }
+
+    @Test
+    fun `a backup with a hint round trips and shows the hint without the password`() {
+        val plain = Random(7).nextBytes(100_000)
+        val file = encryptWithHint(plain, "my first dog, \u00e9\u00f1")
+
+        val envelope = crypto.readEnvelope(ByteArrayInputStream(file))
+
+        envelope shouldBe BackupEnvelope(isEncrypted = true, passwordHint = "my first dog, \u00e9\u00f1")
+        crypto.openingStream(ByteArrayInputStream(file), password).readBytes() shouldBe plain
+        decrypt(file) shouldBe plain
+    }
+
+    @Test
+    fun `a backup without a hint keeps the original v1 header`() {
+        val file = encryptWithHint("x".toByteArray(), hint = null)
+
+        file[18].toInt() shouldBe 1 // version low byte
+        crypto.readEnvelope(ByteArrayInputStream(file)) shouldBe BackupEnvelope(isEncrypted = true, passwordHint = null)
+    }
+
+    @Test
+    fun `a blank hint is not stored`() {
+        val file = encryptWithHint("x".toByteArray(), hint = "   ")
+
+        crypto.readEnvelope(ByteArrayInputStream(file)).passwordHint shouldBe null
+    }
+
+    @Test
+    fun `the hint is plaintext in the file but the content is not`() {
+        val file = encryptWithHint("SECRET-TOKEN".toByteArray(), "visible hint")
+
+        String(file, Charsets.ISO_8859_1).contains("visible hint") shouldBe true
+        String(file, Charsets.ISO_8859_1).contains("SECRET-TOKEN") shouldBe false
+    }
+
+    @Test
+    fun `tampering with the hint is detected as authentication failure`() {
+        val file = encryptWithHint("data".toByteArray(), "aaaa")
+        val at = String(file, Charsets.ISO_8859_1).indexOf("aaaa")
+        file[at] = 'b'.code.toByte()
+
+        shouldThrow<BackupFailure.WrongPasswordOrCorrupt> { decrypt(file) }
+    }
+
+    @Test
+    fun `a hint over the byte limit is refused`() {
+        shouldThrow<IllegalArgumentException> { encryptWithHint("x".toByteArray(), "x".repeat(401)) }
+    }
+
+    @Test
+    fun `an unencrypted backup passes content through and is flagged in the header`() {
+        val plain = "PLAIN-CONTENT".toByteArray()
+        val out = ByteArrayOutputStream()
+        crypto.plainStream(out).use { it.write(plain) }
+        val file = out.toByteArray()
+
+        BackupCrypto.looksLikeBackup(file) shouldBe true
+        crypto.readEnvelope(ByteArrayInputStream(file)) shouldBe BackupEnvelope(isEncrypted = false)
+        crypto.openingStream(ByteArrayInputStream(file), null).readBytes() shouldBe plain
+        crypto.openingStream(ByteArrayInputStream(file), "ignored".toCharArray()).readBytes() shouldBe plain
+    }
+
+    @Test
+    fun `an encrypted file is never opened without a password`() {
+        shouldThrow<BackupFailure.WrongPasswordOrCorrupt> { crypto.openingStream(ByteArrayInputStream(encrypt("x".toByteArray())), null) }
+    }
+
+    @Test
+    fun `a v2 header with an unknown mode is not a backup`() {
+        val out = ByteArrayOutputStream()
+        crypto.plainStream(out).close()
+        val file = out.toByteArray()
+        file[19] = 7
+
+        shouldThrow<BackupFailure.NotABackup> { crypto.readEnvelope(ByteArrayInputStream(file)) }
+    }
+
+    @Test
+    fun `an unencrypted failed decrypt is not confused with a wrong password`() {
+        // The mode byte, not a decryption failure, decides: a truncated plain header is simply not a backup.
+        val out = ByteArrayOutputStream()
+        crypto.plainStream(out).close()
+
+        shouldThrow<BackupFailure.NotABackup> { crypto.readEnvelope(ByteArrayInputStream(out.toByteArray().copyOf(19))) }
+    }
+
+    // endregion
 }

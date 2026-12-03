@@ -1709,6 +1709,17 @@
     <string name="backup_error_newer_version">This backup was made by a newer version of Notificapp. Update the app to restore it.</string>
     <string name="backup_error_corrupt">The backup content is damaged and can\'t be restored. Nothing was changed.</string>
     <string name="backup_error_generic">Something went wrong. Nothing was changed.</string>
+    <string name="backup_password_hint">Password hint (optional)</string>
+    <string name="backup_password_hint_supporting">Shown before the password is asked. Saved unencrypted in the file, so never write the password here. Up to %1$d characters.</string>
+    <string name="backup_error_hint_too_long">The hint is too long (up to %1$d characters)</string>
+    <string name="backup_error_hint_contains_password">The hint can\'t contain the password</string>
+    <string name="backup_unencrypted_option">Create unencrypted backup</string>
+    <string name="backup_unencrypted_option_hint">No password. Anyone who gets the file can read it.</string>
+    <string name="backup_unencrypted_warning">This file will contain your notification content and extracted data, plus webhook credentials, readable by anyone who has the file. Keep it somewhere private.</string>
+    <string name="backup_unencrypted_acknowledge">I understand anyone with this file can read its contents</string>
+    <string name="backup_restore_hint">Hint: %1$s</string>
+    <string name="backup_restore_unencrypted_note">This backup is not encrypted, so no password is needed.</string>
+    <string name="backup_show_contents">Show contents</string>
     <!-- App shell: center create button and create-rule sheet -->
     <string name="nav_create_rule">Create rule</string>
     <string name="create_rule_sheet_title">Create a rule</string>

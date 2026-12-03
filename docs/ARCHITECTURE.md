@@ -77,7 +77,7 @@ Notificapp currently uses a **single-module (monolithic) structure** for rapid M
 app/src/main/kotlin/dev/gaferneira/notificapp/
 ├── MainActivity.kt, MainViewModel.kt, MyApplication.kt
 ├── core/
-│   ├── backup/                # Encrypted backup container (BackupCrypto, BackupFileStore, BackupFailure)
+│   ├── backup/                # Backup container, encrypted by default (BackupCrypto, BackupFileStore, BackupFailure)
 │   ├── common/                # Shared types (Failure, BlockedPackages, ContentHasher, DebugNotificationSources)
 │   ├── crash/                 # Local crash report (CrashReportHandler, CrashReportFormatter, FileCrashReportStore)
 │   ├── data/                  # Data layer (persistence, Room, DataStore)

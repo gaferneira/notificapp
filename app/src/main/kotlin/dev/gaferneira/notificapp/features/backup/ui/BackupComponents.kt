@@ -76,6 +76,29 @@ internal fun PasswordField(
     )
 }
 
+/** Plain single-line text field with a supporting line (or an error replacing it). */
+@Composable
+internal fun HintField(
+    value: String,
+    label: String,
+    enabled: Boolean,
+    supporting: String,
+    error: String?,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        enabled = enabled,
+        singleLine = true,
+        isError = error != null,
+        supportingText = { Text(error ?: supporting) },
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
 /** A caption over a progress bar: determinate when [progress] is known, indeterminate when null. */
 @Composable
 internal fun ProgressRow(label: String, progress: Float?, modifier: Modifier = Modifier) {

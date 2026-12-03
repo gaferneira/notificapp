@@ -14,7 +14,7 @@ The version lives in `version.properties` at the repo root (read by `app/build.g
 
 Supporting docs: [F-Droid readiness](release/f-droid.md), [manual device QA](release/manual-qa.md), and, for a later Play release, [Play Console preparation](release/play-store.md) (deferred).
 
-1. **Freeze checks** (all green before anything else): database schema v1 (`app/schemas/**/1.json`, `FrozenStoragePayloadTest`), rule export v1 (`app/src/test/resources/rule-export-v1.json`) and backup v1 (`app/src/test/resources/frozen/backup-v1/`, `FrozenBackupRestoreTest`) fixtures. Run `./gradlew test`.
+1. **Freeze checks** (all green before anything else): database schema v1 (`app/schemas/**/1.json`, `FrozenStoragePayloadTest`), rule export v1 (`app/src/test/resources/rule-export-v1.json`) and backup v1 (`app/src/test/resources/frozen/backup-v1/`, `FrozenBackupRestoreTest`) and backup container v2 (`frozen/backup-v2/`, `FrozenBackupV2RestoreTest`) fixtures. Run `./gradlew test`.
 2. Preview the release: `scripts/release.sh --dry-run [--patch|--minor|--major]` shows the next version, tag and a changelog draft from the `feat`/`fix` commits since the last tag.
 3. Optionally pre-write `fastlane/metadata/android/en-US/changelogs/<nextVersionCode>.txt` (plain text, user-facing, max 500 characters, one file per `versionCode`); otherwise the script opens the draft in `$VISUAL`/`$EDITOR` during step 8.
 4. Verify the Room migration chain covers every previously-shipped schema version. `DatabaseMigrationTest` is an `androidTest` that needs an emulator and is not run by CI: `./gradlew connectedDebugAndroidTest`. For the first release (schema v1) there is no earlier version to migrate from.
