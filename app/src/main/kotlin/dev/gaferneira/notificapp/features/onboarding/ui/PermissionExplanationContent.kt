@@ -34,11 +34,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.designsystem.component.BrandHeroContainer
+import dev.gaferneira.notificapp.core.designsystem.component.ChipOption
+import dev.gaferneira.notificapp.core.designsystem.component.ChipSelector
 import dev.gaferneira.notificapp.core.designsystem.component.IconBadge
 import dev.gaferneira.notificapp.core.designsystem.component.NotificappCard
 import dev.gaferneira.notificapp.core.designsystem.component.StatusPill
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappStyles
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
+import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract.UiEvent
 
@@ -49,6 +52,7 @@ import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract
 @Composable
 internal fun PermissionExplanationContent(
     showPermissionDeniedHint: Boolean,
+    retentionPeriod: RetentionPeriod,
     onEvent: (UiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -70,6 +74,10 @@ internal fun PermissionExplanationContent(
                 PermissionHero()
                 PermissionStatusCard()
                 PermissionDetails()
+                RetentionChoice(
+                    selected = retentionPeriod,
+                    onSelect = { onEvent(UiEvent.OnRetentionSelected(it)) },
+                )
                 PermissionPrivacyNote()
             }
 
@@ -244,6 +252,27 @@ private fun PermissionDetailItem(
     }
 }
 
+/** How long notifications are kept: preselected to the recommended 90 days, changeable later in Settings. */
+@Composable
+private fun RetentionChoice(
+    selected: RetentionPeriod,
+    onSelect: (RetentionPeriod) -> Unit,
+) {
+    val options = listOf(
+        ChipOption(RetentionPeriod.DAYS_30, stringResource(R.string.onboarding_retention_30_days)),
+        ChipOption(RetentionPeriod.DAYS_90, stringResource(R.string.onboarding_retention_90_days)),
+        ChipOption(RetentionPeriod.DAYS_365, stringResource(R.string.onboarding_retention_1_year)),
+        ChipOption(RetentionPeriod.NEVER, stringResource(R.string.onboarding_retention_never)),
+    )
+    ChipSelector(
+        label = stringResource(R.string.onboarding_retention_title),
+        options = options,
+        selected = selected,
+        onSelect = onSelect,
+        supportingText = stringResource(R.string.onboarding_retention_description),
+    )
+}
+
 /** What is stored, and that nothing leaves the device unless the user sets up a webhook. */
 @Composable
 private fun PermissionPrivacyNote() {
@@ -286,7 +315,11 @@ private fun PermissionDeniedHint() {
 @Composable
 private fun PermissionPreviewContent(showPermissionDeniedHint: Boolean) {
     NotificappTheme {
-        PermissionExplanationContent(showPermissionDeniedHint = showPermissionDeniedHint, onEvent = {})
+        PermissionExplanationContent(
+            showPermissionDeniedHint = showPermissionDeniedHint,
+            retentionPeriod = OnboardingContract.DEFAULT_RETENTION,
+            onEvent = {},
+        )
     }
 }
 

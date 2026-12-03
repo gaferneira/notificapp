@@ -123,6 +123,7 @@ internal fun OnboardingScreenContent(
                     OnboardingContract.OnboardingStep.PERMISSION_EXPLANATION -> {
                         PermissionExplanationContent(
                             showPermissionDeniedHint = uiState.showPermissionDeniedHint,
+                            retentionPeriod = uiState.retentionPeriod,
                             onEvent = onEvent,
                             modifier = Modifier.fillMaxSize(),
                         )

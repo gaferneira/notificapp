@@ -81,6 +81,19 @@ System and predictive back on the Permission step SHALL return to the Value Stat
 - WHEN the user triggers system back
 - THEN the Value Statement is shown and the app stays open
 
+### Requirement: Retention choice
+The Permission step SHALL include a single-choice "Keep notifications for" selector (30 days / 90 days (recommended) / 1 year / Forever), preselected to 90 days, with text explaining that older notifications are deleted automatically (extracted data and history stay) and that it can be changed anytime in Settings. The selection SHALL be saved as the notification retention period when the user taps "Grant access". Nothing else changes the stored retention default (Forever), so installs that never see onboarding keep their stored value. The selection SHALL survive process death.
+
+#### Scenario: Default choice is saved
+- GIVEN a new install on the Permission step
+- WHEN the user taps "Grant access" without touching the selector
+- THEN the retention period is saved as 90 days
+
+#### Scenario: Another choice is saved
+- GIVEN the user selected "Forever"
+- WHEN the user taps "Grant access"
+- THEN the retention period is saved as Forever
+
 ### Requirement: Process death
 The current onboarding step and whether the user opened system settings SHALL be persisted in `SavedStateHandle` and restored after process death. An unrecognized saved step SHALL fall back to the Value Statement.
 
@@ -98,7 +111,7 @@ Headlines SHALL expose heading semantics, the progress indicator SHALL expose "S
 - THEN "Step 2 of 3" is announced
 
 ### Requirement: Design-system presentation
-Both steps SHALL use the design system (ADR 017) with tokens only. Step 1 SHALL show a brand hero (app logo, name, headline, description) above a carousel whose pages each explain a capability with a When -> Do pair, a "Get started" button, the "Processed locally on your device" line and the Privacy Policy link. Step 2 SHALL show a back button, the progress dots, a brand hero with the headline, a non-interactive access status ("Turn on in system settings"), the three reasons access is needed, the data disclosure, and, pinned at the bottom, the optional denied hint, the "Grant access" button, the privacy line and the Privacy Policy link. The step dots and carousel dots SHALL use the design system's page dot.
+Both steps SHALL use the design system (ADR 017) with tokens only. Step 1 SHALL show a brand hero (app logo, name, headline, description) above a carousel whose pages each explain a capability with a When -> Do pair, a "Get started" button, the "Processed locally on your device" line and the Privacy Policy link. Step 2 SHALL show a back button, the progress dots, a brand hero with the headline, a non-interactive access status ("Turn on in system settings"), the three reasons access is needed, the retention selector, the data disclosure, and, pinned at the bottom, the retention selector, the optional denied hint, the "Grant access" button, the privacy line and the Privacy Policy link. The step dots and carousel dots SHALL use the design system's page dot.
 
 #### Scenario: Carousel pages show a When -> Do pair
 - GIVEN the Value Statement is shown
