@@ -22,17 +22,18 @@ import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
 import dev.gaferneira.notificapp.features.inbox.viewmodel.RowKind
 import dev.gaferneira.notificapp.features.inbox.viewmodel.RowPresentation
 import dev.gaferneira.notificapp.features.inbox.viewmodel.presentRow
+import dev.gaferneira.notificapp.features.inbox.viewmodel.runNotifications
 
 /** What fills the area under the header: the load state of the paged list decides between list, skeleton, error and empty states. */
 @Composable
 internal fun InboxBody(
     notifications: LazyPagingItems<InboxListItem>,
     expandedRuns: Set<String>,
+    selection: InboxSelectionActions,
     onToggleRun: (String) -> Unit,
     isNotificationListenerActive: Boolean,
     isFilteredOrSearching: Boolean,
     onClearFilters: () -> Unit,
-    onNotificationClick: (String) -> Unit,
     onEnableAccessClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -43,8 +44,8 @@ internal fun InboxBody(
             notifications.itemCount > 0 -> InboxList(
                 notifications = notifications,
                 expandedRuns = expandedRuns,
+                selection = selection,
                 onToggleRun = onToggleRun,
-                onNotificationClick = onNotificationClick,
                 modifier = modifier,
             )
             isFilteredOrSearching -> FilterEmptyState(onClearFilters = onClearFilters, modifier = modifier)
@@ -66,8 +67,8 @@ internal fun InboxBody(
 private fun InboxList(
     notifications: LazyPagingItems<InboxListItem>,
     expandedRuns: Set<String>,
+    selection: InboxSelectionActions,
     onToggleRun: (String) -> Unit,
-    onNotificationClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = NotificappTheme.tokens
@@ -82,12 +83,17 @@ private fun InboxList(
         ) { index ->
             when (val item = notifications[index]) {
                 is InboxListItem.DayHeader -> DayHeaderItem(item = item, isFirst = index == 0)
-                is InboxListItem.NotificationRow -> RunAwareRow(
-                    notification = item.notification,
-                    presentation = presentRow(index, notifications.itemCount, { notifications.peek(it) }, expandedRuns),
-                    onToggleRun = onToggleRun,
-                    onNotificationClick = onNotificationClick,
-                )
+                is InboxListItem.NotificationRow -> {
+                    val peek = { i: Int -> notifications.peek(i) }
+                    val presentation = presentRow(index, notifications.itemCount, peek, expandedRuns)
+                    RunAwareRow(
+                        notification = item.notification,
+                        presentation = presentation,
+                        runMembers = { runNotifications(presentation, peek) },
+                        selection = selection,
+                        onToggleRun = onToggleRun,
+                    )
+                }
                 null -> Unit
             }
         }
@@ -124,13 +130,26 @@ private fun InboxListItem.listContentType(): String = when (this) {
     is InboxListItem.NotificationRow -> "notification"
 }
 
-/** Draws one list row according to its [RowPresentation]; hidden rows of a collapsed run take no space. */
+/** What the list needs to draw and drive multi-select: the selected ids and the actions that change them. */
+internal data class InboxSelectionActions(
+    val selectedIds: Set<String>,
+    val isSelecting: Boolean,
+    val onClick: (NotificationItem) -> Unit,
+    val onLongClick: (NotificationItem) -> Unit,
+    val onRunSelectionToggled: (List<NotificationItem>) -> Unit,
+)
+
+/**
+ * Draws one list row according to its [RowPresentation]; hidden rows of a collapsed run take no space.
+ * [runMembers] lazily lists the whole run, for selecting it from its summary row.
+ */
 @Composable
 private fun RunAwareRow(
     notification: NotificationItem,
     presentation: RowPresentation,
+    runMembers: () -> List<NotificationItem>,
+    selection: InboxSelectionActions,
     onToggleRun: (String) -> Unit,
-    onNotificationClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = NotificappTheme.tokens
@@ -146,14 +165,20 @@ private fun RunAwareRow(
                 count = presentation.runCount,
                 expanded = presentation.kind == RowKind.EXPANDED_FIRST,
                 position = summaryPosition,
-                onClick = { onToggleRun(presentation.anchorId) },
+                onClick = {
+                    if (selection.isSelecting) selection.onRunSelectionToggled(runMembers()) else onToggleRun(presentation.anchorId)
+                },
+                onLongClick = { selection.onRunSelectionToggled(runMembers()) },
+                selected = if (selection.isSelecting) runMembers().all { it.id in selection.selectedIds } else null,
             )
         }
         if (presentation.kind != RowKind.SUMMARY) {
             InboxRow(
                 notification = notification,
                 position = if (presentation.kind == RowKind.PLAIN) GroupedRowPosition.Single else position,
-                onClick = { onNotificationClick(notification.id) },
+                onClick = { selection.onClick(notification) },
+                onLongClick = { selection.onLongClick(notification) },
+                selected = if (selection.isSelecting) notification.id in selection.selectedIds else null,
             )
         }
     }

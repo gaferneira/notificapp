@@ -2,15 +2,22 @@ package dev.gaferneira.notificapp.features.inbox.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import dev.gaferneira.notificapp.R
+import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.NotificationListenerStatusProvider
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.preferences.InboxFilterSettings
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
+import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
 import dev.gaferneira.notificapp.domain.repository.UserPreferencesRepository
+import dev.gaferneira.notificapp.features.inbox.contract.InboxConfirmation
 import dev.gaferneira.notificapp.features.inbox.contract.InboxEffect
 import dev.gaferneira.notificapp.features.inbox.contract.InboxEvent
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilter
 import dev.gaferneira.notificapp.features.inbox.contract.InboxFilterChip
+import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
+import dev.gaferneira.notificapp.features.inbox.contract.SelectedApp
+import dev.gaferneira.notificapp.testutil.createTestNotification
 import dev.gaferneira.notificapp.testutil.fakes.FakeNotificationRepository
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -38,6 +45,7 @@ class InboxViewModelTest {
     private lateinit var notificationRepository: NotificationRepository
     private lateinit var userPreferencesRepository: UserPreferencesRepository
     private lateinit var savedFiltersFlow: MutableStateFlow<InboxFilterSettings>
+    private val selectedAppRepository: SelectedAppRepository = mockk()
     private val appsFlow = MutableStateFlow<List<AppInfo>>(emptyList())
 
     @BeforeEach
@@ -72,7 +80,17 @@ class InboxViewModelTest {
         listenerStatus = NotificationListenerStatusProvider { listenerEnabled },
         notificationRepository = repository,
         userPreferencesRepository = userPreferencesRepository,
+        selectedAppRepository = selectedAppRepository,
         ioDispatcher = testDispatcher,
+    )
+
+    private fun item(id: String, pkg: String = "com.bank", app: String = "Bank") = NotificationItem(
+        id = id,
+        appName = app,
+        appPackageName = pkg,
+        title = "t",
+        content = "c",
+        timestamp = 0L,
     )
 
     @Nested
@@ -480,7 +498,7 @@ class InboxViewModelTest {
             val viewModel = createViewModel()
 
             viewModel.effect.test {
-                viewModel.onEvent(InboxEvent.OnNotificationClick("n-1"))
+                viewModel.onEvent(InboxEvent.OnNotificationClick(item("n-1")))
                 testDispatcher.scheduler.advanceUntilIdle()
 
                 awaitItem() shouldBe InboxEffect.NavigateToNotificationDetail("n-1")
@@ -512,6 +530,7 @@ class InboxViewModelTest {
                 listenerStatus = NotificationListenerStatusProvider { enabled },
                 notificationRepository = notificationRepository,
                 userPreferencesRepository = userPreferencesRepository,
+                selectedAppRepository = selectedAppRepository,
                 ioDispatcher = testDispatcher,
             )
             testDispatcher.scheduler.advanceUntilIdle()
@@ -522,6 +541,247 @@ class InboxViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.uiState.value.isNotificationListenerActive shouldBe false
+        }
+    }
+
+    @Nested
+    inner class SelectionTests {
+
+        private fun InboxViewModel.settle() = testDispatcher.scheduler.advanceUntilIdle()
+
+        @Test
+        fun `long click enters selection mode with that notification`() {
+            val viewModel = createViewModel()
+
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+
+            viewModel.uiState.value.isSelecting shouldBe true
+            viewModel.uiState.value.selection.keys shouldBe setOf("a")
+        }
+
+        @Test
+        fun `clicking while selecting toggles instead of navigating, and deselecting the last one exits`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+
+            viewModel.effect.test {
+                viewModel.onEvent(InboxEvent.OnNotificationClick(item("b")))
+                viewModel.uiState.value.selection.keys shouldBe setOf("a", "b")
+                viewModel.onEvent(InboxEvent.OnNotificationClick(item("a")))
+                viewModel.onEvent(InboxEvent.OnNotificationClick(item("b")))
+                viewModel.settle()
+
+                viewModel.uiState.value.isSelecting shouldBe false
+                expectNoEvents()
+            }
+        }
+
+        @Test
+        fun `selection cleared exits selection mode`() {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+
+            viewModel.onEvent(InboxEvent.OnSelectionCleared)
+
+            viewModel.uiState.value.isSelecting shouldBe false
+        }
+
+        @Test
+        fun `long-pressing a run selects all its rows and keeps the count at the row total`() {
+            val viewModel = createViewModel()
+            val run = listOf(item("a1"), item("a2"), item("a3"))
+
+            viewModel.onEvent(InboxEvent.OnRunSelectionToggled(run))
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("b1", "com.other", "Other")))
+
+            viewModel.uiState.value.selection.keys shouldBe setOf("a1", "a2", "a3", "b1")
+        }
+
+        @Test
+        fun `toggling a fully selected run deselects all its rows`() {
+            val viewModel = createViewModel()
+            val run = listOf(item("a1"), item("a2"))
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("z")))
+            viewModel.onEvent(InboxEvent.OnRunSelectionToggled(run))
+
+            viewModel.onEvent(InboxEvent.OnRunSelectionToggled(run))
+
+            viewModel.uiState.value.selection.keys shouldBe setOf("z")
+        }
+
+        @Test
+        fun `toggling a partly selected run selects the rest without duplicates`() {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a1")))
+
+            viewModel.onEvent(InboxEvent.OnRunSelectionToggled(listOf(item("a1"), item("a2"))))
+
+            viewModel.uiState.value.selection.keys shouldBe setOf("a1", "a2")
+        }
+
+        @Test
+        fun `select all selects the loaded notifications`() {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+
+            viewModel.onEvent(InboxEvent.OnSelectAllClicked(listOf(item("a"), item("b"), item("c"))))
+
+            viewModel.uiState.value.selection.keys shouldBe setOf("a", "b", "c")
+        }
+
+        @Test
+        fun `single selected app is known only when all selected share one app`() {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnRunSelectionToggled(listOf(item("a1"), item("a2"))))
+            viewModel.uiState.value.singleSelectedApp shouldBe SelectedApp("com.bank", "Bank")
+
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("b", "com.other", "Other")))
+
+            viewModel.uiState.value.singleSelectedApp shouldBe null
+        }
+
+        @Test
+        fun `changing the search query drops the selection`() {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+
+            viewModel.onEvent(InboxEvent.OnSearchQueryChange("bank"))
+
+            viewModel.uiState.value.isSelecting shouldBe false
+        }
+
+        @Test
+        fun `delete asks for confirmation first and cancelling keeps the selection`() = runTest(testDispatcher) {
+            val repository = FakeNotificationRepository()
+            val viewModel = createViewModel(repository = repository)
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+
+            viewModel.onEvent(InboxEvent.OnDeleteSelectedClicked)
+
+            viewModel.uiState.value.pendingConfirmation shouldBe InboxConfirmation.DeleteSelected
+            viewModel.onEvent(InboxEvent.OnConfirmationDismissed)
+            viewModel.uiState.value.pendingConfirmation shouldBe null
+            viewModel.uiState.value.selection.keys shouldBe setOf("a")
+        }
+
+        @Test
+        fun `confirmed delete removes the notifications, exits selection and reports the count`() = runTest(testDispatcher) {
+            val repository = FakeNotificationRepository(
+                listOf(createTestNotification(id = "a"), createTestNotification(id = "b"), createTestNotification(id = "keep")),
+            )
+            val viewModel = createViewModel(repository = repository)
+            viewModel.onEvent(InboxEvent.OnSelectAllClicked(listOf(item("a"), item("b"))))
+            viewModel.onEvent(InboxEvent.OnDeleteSelectedClicked)
+
+            viewModel.effect.test {
+                viewModel.onEvent(InboxEvent.OnConfirmationAccepted)
+                viewModel.settle()
+
+                awaitItem() shouldBe InboxEffect.ShowMessage(UiText.PluralResource(R.plurals.inbox_bulk_deleted, 2, arrayOf(2)))
+                cancelAndIgnoreRemainingEvents()
+            }
+            repository.currentNotifications().map { it.id } shouldBe listOf("keep")
+            viewModel.uiState.value.isSelecting shouldBe false
+        }
+
+        @Test
+        fun `failed delete keeps the selection and shows an error message`() = runTest(testDispatcher) {
+            val repository = FakeNotificationRepository(listOf(createTestNotification(id = "a")))
+            repository.deleteError = java.io.IOException("db")
+            val viewModel = createViewModel(repository = repository)
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+            viewModel.onEvent(InboxEvent.OnDeleteSelectedClicked)
+
+            viewModel.effect.test {
+                viewModel.onEvent(InboxEvent.OnConfirmationAccepted)
+                viewModel.settle()
+
+                awaitItem() shouldBe InboxEffect.ShowMessage(UiText.StringResource(R.string.inbox_error_bulk_delete))
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.uiState.value.selection.keys shouldBe setOf("a")
+        }
+
+        @Test
+        fun `show only this app applies the app filter, persists it and exits selection`() = runTest(testDispatcher) {
+            // Like the real repository, persisting re-emits the saved filter that feeds the state.
+            coEvery { userPreferencesRepository.setInboxFilters(any()) } answers {
+                savedFiltersFlow.value = firstArg()
+                Result.success(Unit)
+            }
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnRunSelectionToggled(listOf(item("a1"), item("a2"))))
+            val slot = slot<InboxFilterSettings>()
+
+            viewModel.onEvent(InboxEvent.OnShowOnlySelectedAppClicked)
+            viewModel.settle()
+
+            viewModel.uiState.value.isSelecting shouldBe false
+            viewModel.uiState.value.filter.selectedApps shouldBe setOf("com.bank")
+            coVerify { userPreferencesRepository.setInboxFilters(capture(slot)) }
+            slot.captured.selectedApps shouldBe listOf("com.bank")
+        }
+
+        @Test
+        fun `show only this app does nothing when the selection spans several apps`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("b", "com.other", "Other")))
+
+            viewModel.onEvent(InboxEvent.OnShowOnlySelectedAppClicked)
+            viewModel.settle()
+
+            viewModel.uiState.value.selection.size shouldBe 2
+            viewModel.uiState.value.filter.selectedApps shouldBe emptySet()
+        }
+
+        @Test
+        fun `stop monitoring needs a single app and confirmation, then removes the app`() = runTest(testDispatcher) {
+            coEvery { selectedAppRepository.removeApp("com.bank") } returns Result.success(Unit)
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+
+            viewModel.onEvent(InboxEvent.OnStopMonitoringClicked)
+            viewModel.uiState.value.pendingConfirmation shouldBe InboxConfirmation.StopMonitoring(SelectedApp("com.bank", "Bank"))
+            coVerify(exactly = 0) { selectedAppRepository.removeApp(any()) }
+
+            viewModel.effect.test {
+                viewModel.onEvent(InboxEvent.OnConfirmationAccepted)
+                viewModel.settle()
+
+                awaitItem() shouldBe InboxEffect.ShowMessage(UiText.StringResource(R.string.notification_detail_monitoring_stopped, arrayOf("Bank")))
+                cancelAndIgnoreRemainingEvents()
+            }
+            coVerify(exactly = 1) { selectedAppRepository.removeApp("com.bank") }
+            viewModel.uiState.value.isSelecting shouldBe false
+        }
+
+        @Test
+        fun `stop monitoring is ignored when the selection spans several apps`() {
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("b", "com.other", "Other")))
+
+            viewModel.onEvent(InboxEvent.OnStopMonitoringClicked)
+
+            viewModel.uiState.value.pendingConfirmation shouldBe null
+        }
+
+        @Test
+        fun `failed stop monitoring keeps the selection and shows an error message`() = runTest(testDispatcher) {
+            coEvery { selectedAppRepository.removeApp(any()) } returns Result.failure(java.io.IOException("x"))
+            val viewModel = createViewModel()
+            viewModel.onEvent(InboxEvent.OnNotificationLongClick(item("a")))
+            viewModel.onEvent(InboxEvent.OnStopMonitoringClicked)
+
+            viewModel.effect.test {
+                viewModel.onEvent(InboxEvent.OnConfirmationAccepted)
+                viewModel.settle()
+
+                awaitItem() shouldBe InboxEffect.ShowMessage(UiText.StringResource(R.string.notification_detail_message_monitoring_failed))
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.uiState.value.isSelecting shouldBe true
         }
     }
 }

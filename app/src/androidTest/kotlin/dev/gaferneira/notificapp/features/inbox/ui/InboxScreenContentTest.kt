@@ -231,11 +231,12 @@ class InboxScreenContentTest {
 
     @Test
     fun clickingARowSendsTheNotificationId() {
-        setContent(listOf(dayHeader(System.currentTimeMillis()), notification("n42", title = "Tap me")))
+        val row = notification("n42", title = "Tap me")
+        setContent(listOf(dayHeader(System.currentTimeMillis()), row))
 
         composeRule.onNodeWithText("Tap me", substring = true).performClick()
 
-        events shouldContainExactly listOf(InboxEvent.OnNotificationClick("n42"))
+        events shouldContainExactly listOf(InboxEvent.OnNotificationClick(row.notification))
     }
 
     // endregion

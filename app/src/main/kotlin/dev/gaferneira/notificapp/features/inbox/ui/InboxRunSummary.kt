@@ -1,6 +1,8 @@
 package dev.gaferneira.notificapp.features.inbox.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,12 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,8 +39,11 @@ import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
 
 /**
  * One run of [count] consecutive notifications from the same app: app icon | app name and time span /
- * "N notifications · latest title" | expand or collapse chevron. Tapping toggles the run in place.
+ * "N notifications · latest title" | expand or collapse chevron. Tapping toggles the run in place; a long press
+ * starts multi-select with the whole run. While selecting ([selected] != null) the chevron becomes a checkbox
+ * (checked when every row of the run is selected) and a tap toggles the run's selection instead.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RunSummaryRow(
     latest: NotificationItem,
@@ -46,6 +53,8 @@ internal fun RunSummaryRow(
     position: GroupedRowPosition,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean? = null,
 ) {
     val tokens = NotificappTheme.tokens
     val countLabel = pluralStringResource(R.plurals.inbox_run_count, count, count)
@@ -58,7 +67,8 @@ internal fun RunSummaryRow(
         modifier = modifier
             .fillMaxWidth()
             .groupedRowBackground(position)
-            .clickable(onClick = onClick)
+            .background(if (selected == true) tokens.iconBadgeContainerSubtle else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .semantics { role = Role.Button }
             .groupedRowBorder(position)
             .heightIn(min = tokens.sizes.minTouchTarget + tokens.spacing.xl)
@@ -88,11 +98,15 @@ internal fun RunSummaryRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(
-            imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-            contentDescription = null,
-            tint = tokens.colors.textMuted,
-            modifier = Modifier.size(tokens.sizes.iconSmall),
-        )
+        if (selected != null) {
+            Checkbox(checked = selected, onCheckedChange = null)
+        } else {
+            Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = tokens.colors.textMuted,
+                modifier = Modifier.size(tokens.sizes.iconSmall),
+            )
+        }
     }
 }

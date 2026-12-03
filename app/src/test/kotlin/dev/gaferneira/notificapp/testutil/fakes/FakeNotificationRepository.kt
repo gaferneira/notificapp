@@ -158,6 +158,12 @@ class FakeNotificationRepository(initial: List<Notification> = emptyList()) : No
         return Result.success(Unit)
     }
 
+    override suspend fun deleteNotifications(ids: List<String>): Result<Unit> {
+        deleteError?.let { return Result.failure(it) }
+        notifications.update { list -> list.filterNot { it.id in ids } }
+        return Result.success(Unit)
+    }
+
     override suspend fun deleteOlderThan(timestamp: Long): Result<Unit> {
         notifications.update { list -> list.filterNot { it.timestamp < timestamp } }
         return Result.success(Unit)

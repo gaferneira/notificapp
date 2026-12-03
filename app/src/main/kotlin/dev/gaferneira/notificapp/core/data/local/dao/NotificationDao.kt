@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Data Access Object for managing notifications in the database.
  */
+/** Ids bound per statement by bulk deletes; well under SQLite's 999-variable limit on old devices. */
+private const val DELETE_CHUNK_SIZE = 500
+
 @Dao
 internal interface NotificationDao {
 
@@ -261,6 +264,24 @@ internal interface NotificationDao {
     suspend fun deleteWithCollectedData(id: String) {
         deleteExecutionsForNotification(id)
         deleteById(id)
+    }
+
+    @Query("DELETE FROM notifications WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
+    @Query("DELETE FROM rule_executions WHERE notification_id IN (:ids)")
+    suspend fun deleteExecutionsForNotifications(ids: List<String>)
+
+    /**
+     * Explicit bulk deletion from the Inbox: like [deleteWithCollectedData] for every id in [ids], all in
+     * one transaction. Ids are bound in chunks so a large selection stays under SQLite's variable limit.
+     */
+    @Transaction
+    suspend fun deleteManyWithCollectedData(ids: List<String>) {
+        ids.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
+            deleteExecutionsForNotifications(chunk)
+            deleteByIds(chunk)
+        }
     }
 
     /**

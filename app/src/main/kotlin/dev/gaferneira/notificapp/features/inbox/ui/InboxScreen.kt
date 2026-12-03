@@ -31,6 +31,7 @@ import dev.gaferneira.notificapp.features.inbox.contract.InboxEffect
 import dev.gaferneira.notificapp.features.inbox.contract.InboxEvent
 import dev.gaferneira.notificapp.features.inbox.contract.InboxListItem
 import dev.gaferneira.notificapp.features.inbox.contract.InboxUiState
+import dev.gaferneira.notificapp.features.inbox.contract.NotificationItem
 import dev.gaferneira.notificapp.features.inbox.viewmodel.InboxViewModel
 import dev.gaferneira.notificapp.features.inbox.viewmodel.InboxVisitArgs
 import dev.gaferneira.notificapp.util.openNotificationListenerSettings
@@ -55,6 +56,7 @@ fun InboxScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val notifications = viewModel.notifications.collectAsLazyPagingItems()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     CollectOneOffEffects(viewModel.effect) { effect ->
         when (effect) {
@@ -62,6 +64,8 @@ fun InboxScreen(
                 navigateTo(Routes.notificationDetails(effect.notificationId), null)
 
             is InboxEffect.ShowError -> snackbarHostState.showSnackbar(effect.message)
+
+            is InboxEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message.asString(context))
         }
     }
 
@@ -96,8 +100,10 @@ internal fun InboxScreenContent(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            InboxTopBar(
-                activeFilterCount = uiState.filter.activeFilterCount(),
+            InboxScreenTopBar(
+                uiState = uiState,
+                notifications = notifications,
+                onEvent = onEvent,
                 onFilterClick = { showFilterSheet = true },
                 onBackClick = navigateBack,
             )
@@ -120,14 +126,16 @@ internal fun InboxScreenContent(
             InboxBody(
                 notifications = notifications,
                 expandedRuns = uiState.expandedRuns,
+                selection = uiState.toSelectionActions(onEvent),
                 onToggleRun = { onEvent(InboxEvent.OnRunToggled(it)) },
                 isNotificationListenerActive = uiState.isNotificationListenerActive,
                 isFilteredOrSearching = uiState.filter.isActive() || uiState.searchQuery.isNotBlank(),
                 onClearFilters = { onEvent(InboxEvent.OnClearFilters) },
-                onNotificationClick = { onEvent(InboxEvent.OnNotificationClick(it)) },
                 onEnableAccessClick = enableAccess,
             )
         }
+
+        InboxSelectionDialogs(uiState = uiState, onEvent = onEvent)
 
         if (showFilterSheet) {
             InboxFilterBottomSheet(
@@ -140,5 +148,32 @@ internal fun InboxScreenContent(
                 onDismiss = { showFilterSheet = false },
             )
         }
+    }
+}
+
+/** Every notification currently loaded in the list (no page loads are triggered), for "select all". */
+private fun LazyPagingItems<InboxListItem>.loadedNotifications(): List<NotificationItem> = (0 until itemCount).mapNotNull { (peek(it) as? InboxListItem.NotificationRow)?.notification }
+
+/** The contextual selection bar while multi-selecting, the regular Inbox bar otherwise. */
+@Composable
+private fun InboxScreenTopBar(
+    uiState: InboxUiState,
+    notifications: LazyPagingItems<InboxListItem>,
+    onEvent: (InboxEvent) -> Unit,
+    onFilterClick: () -> Unit,
+    onBackClick: () -> Unit,
+) {
+    if (uiState.isSelecting) {
+        InboxSelectionTopBar(
+            uiState = uiState,
+            loadedNotifications = { notifications.loadedNotifications() },
+            onEvent = onEvent,
+        )
+    } else {
+        InboxTopBar(
+            activeFilterCount = uiState.filter.activeFilterCount(),
+            onFilterClick = onFilterClick,
+            onBackClick = onBackClick,
+        )
     }
 }
