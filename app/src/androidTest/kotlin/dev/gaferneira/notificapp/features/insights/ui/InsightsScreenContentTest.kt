@@ -22,9 +22,9 @@ import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
+import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
 import dev.gaferneira.notificapp.domain.model.RuleField
-import dev.gaferneira.notificapp.domain.model.RuleRef
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.TrendPoint
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
@@ -65,7 +65,7 @@ class InsightsScreenContentTest {
 
     private fun summary(
         topRuleCount: Int = 5,
-        quiet: List<RuleRef> = emptyList(),
+        quiet: List<QuietRule> = emptyList(),
         webhooks: List<WebhookHealth> = emptyList(),
         failed: Int = 0,
     ) = InsightsSummary(
@@ -100,7 +100,7 @@ class InsightsScreenContentTest {
     )
 
     private val failingWebhook = WebhookHealth("w1", "Home server", WebhookDeliveryStatus.UNREACHABLE, null, 2)
-    private val quietRule = RuleRef("quiet1", "Parcel delivered")
+    private val quietRule = QuietRule("quiet1", "Parcel delivered", 12)
 
     @Test
     fun statStrip_cellsInvokeTheirDrillDowns() {

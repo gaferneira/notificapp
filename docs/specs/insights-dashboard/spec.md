@@ -47,7 +47,7 @@ The screen SHALL show one card with four stats in a single row, in this order: C
 
 ### Requirement: Attention row
 
-Below the stats card the screen SHALL show a single attention row, only when at least one of these holds: a webhook is failing (its last delivery status is Config error or Unreachable, or it has more than zero pending retries), an enabled rule last saved (created or edited) more than 7 days ago has no non-dry-run execution in the last 30 days (a quiet rule; independent of the selected period), or at least one action failed in the period. The row SHALL summarise only the non-empty parts in one line, for example "2 webhooks failing · 3 quiet rules · 4 failed actions". The row SHALL be hidden when none of the three holds. Tapping the row SHALL always open the "Needs attention" bottom sheet, which lists: one row for all failing webhooks (title with the count, subtitle with their names) that opens the webhook list; one row for failed actions that opens the action breakdown sheet for every action type; and one row per quiet rule ("No runs in the last 30 days") that opens that rule's Rule Details. Choosing a row closes the Needs attention sheet before navigating or opening the next sheet.
+Below the stats card the screen SHALL show a single attention row, only when at least one of these holds: a webhook is failing (its last delivery status is Config error or Unreachable, or it has more than zero pending retries), an enabled rule last saved (the later of created and edited) more than 7 days ago has no non-dry-run execution since then, looking back at most 30 days (a quiet rule; independent of the selected period), or at least one action failed in the period. The row SHALL summarise only the non-empty parts in one line, for example "2 webhooks failing · 3 quiet rules · 4 failed actions". The row SHALL be hidden when none of the three holds. Tapping the row SHALL always open the "Needs attention" bottom sheet, which lists: one row for all failing webhooks (title with the count, subtitle with their names) that opens the webhook list; one row for failed actions that opens the action breakdown sheet for every action type; and one row per quiet rule ("No runs in the last N days", where N is the days since the rule was created or last edited, at least 1 and capped at 30) that opens that rule's Rule Details. Choosing a row closes the Needs attention sheet before navigating or opening the next sheet.
 
 #### Scenario: Healthy dashboard
 - GIVEN no webhook is failing, no enabled rule is quiet and no action failed
@@ -74,6 +74,7 @@ Below the stats card the screen SHALL show a single attention row, only when at 
 - WHEN Insights is displayed
 - THEN it is not counted as a quiet rule
 - AND it becomes quiet once 7 days have passed since that save without a run
+- AND its row reads "No runs in the last N days" with N the days since that save (e.g. 10 for a rule created 10 days ago), never more than 30
 
 #### Scenario: Opening a quiet rule
 - GIVEN the Needs attention sheet is open with a quiet rule listed

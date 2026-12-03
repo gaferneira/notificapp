@@ -6,7 +6,7 @@ import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
-import dev.gaferneira.notificapp.domain.model.RuleRef
+import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
 import dev.gaferneira.notificapp.domain.model.WebhookHealth
@@ -61,7 +61,7 @@ enum class InsightsBreakdownTab { RULES, APPS, ACTIONS, VALUES }
 @Immutable
 data class InsightsAttention(
     val failingWebhooks: ImmutableList<WebhookHealth> = persistentListOf(),
-    val quietRules: ImmutableList<RuleRef> = persistentListOf(),
+    val quietRules: ImmutableList<QuietRule> = persistentListOf(),
     val failedActions: Int = 0,
 ) {
     val hasIssues: Boolean

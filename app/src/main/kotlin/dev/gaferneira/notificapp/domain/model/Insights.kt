@@ -49,6 +49,13 @@ data class RuleActivity(val ruleId: String?, val ruleName: String, val runCount:
 @Immutable
 data class AppActivity(val packageName: String, val appName: String, val count: Int)
 
+/**
+ * An enabled rule with no real run since it was last saved. [quietDays] is how long it has been quiet:
+ * days since it was created or last edited, capped at the 30-day quiet window.
+ */
+@Immutable
+data class QuietRule(val ruleId: String, val ruleName: String, val quietDays: Int)
+
 /** Lightweight rule reference (id + display name). */
 @Immutable
 data class RuleRef(val ruleId: String, val ruleName: String)
@@ -88,7 +95,7 @@ data class WebhookHealth(
  * @property trends Daily counts per [TrendMetric] for every local day of the period, oldest first, zero-filled;
  *   each series sums to the matching count above (rule runs match no tile)
  * @property topRules At most 5 rules by match count within the period
- * @property quietRules Enabled rules with no non-dry-run execution in the last 30 days (independent of the period)
+ * @property quietRules Enabled rules with no non-dry-run execution since they were last saved, up to the last 30 days (independent of the period)
  * @property topApps At most 5 source apps by captured notifications within the period
  * @property hasAnyRules False when no rule exists at all (drives the global empty state)
  */
@@ -104,7 +111,7 @@ data class InsightsSummary(
     val trends: ImmutableMap<TrendMetric, ImmutableList<TrendPoint>>,
     val fieldTotals: ImmutableList<FieldTotal>,
     val topRules: ImmutableList<RuleActivity>,
-    val quietRules: ImmutableList<RuleRef>,
+    val quietRules: ImmutableList<QuietRule>,
     val actionOutcomes: ImmutableMap<ActionType, OutcomeCounts>,
     val webhooks: ImmutableList<WebhookHealth>,
     val topApps: ImmutableList<AppActivity>,

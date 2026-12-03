@@ -159,6 +159,8 @@ class InsightsQueriesInstrumentedTest {
         seedRule("busy", "Busy")
         seedRule("fresh", "Fresh", updatedAt = 9_000L)
         seedRule("quiet", "Quiet")
+        seedRule("new-edited", "New edited", createdAt = 1_000L, updatedAt = 1_000L)
+        seedRule("fresh-created", "Fresh created", createdAt = 9_000L, updatedAt = 1_000L)
         seedRule("dry-only", "Dry only")
         seedRule("old", "Old")
         seedRule("off", "Off", isActive = false)
@@ -170,7 +172,7 @@ class InsightsQueriesInstrumentedTest {
 
         val quiet = database.ruleDao().observeQuietRulesSince(since = 5_000L, settledBefore = 5_000L).first()
 
-        quiet.map { it.ruleId } shouldBe listOf("dry-only", "old", "quiet")
+        quiet.map { it.ruleId } shouldBe listOf("dry-only", "new-edited", "old", "quiet")
     }
 
     @Test
@@ -208,9 +210,9 @@ class InsightsQueriesInstrumentedTest {
         top shouldBe listOf(AppActivity("com.b", "New B", 3), AppActivity("com.a", "App A", 2), AppActivity("com.d", "App D", 2))
     }
 
-    private suspend fun seedRule(id: String, name: String, isActive: Boolean = true, updatedAt: Long = 1_000L) {
+    private suspend fun seedRule(id: String, name: String, isActive: Boolean = true, updatedAt: Long = 1_000L, createdAt: Long = 1_000L) {
         database.ruleDao().upsert(
-            RuleEntity(id = id, name = name, description = null, category = null, isActive = isActive, updatedAt = updatedAt),
+            RuleEntity(id = id, name = name, description = null, category = null, isActive = isActive, createdAt = createdAt, updatedAt = updatedAt),
         )
     }
 
