@@ -335,6 +335,41 @@ internal interface RuleDao {
         delete(ruleId)
     }
 
+    /**
+     * Delete several rules and their related data in one transaction (same cascade as
+     * [deleteRuleWithRelatedData]); chunked to stay under SQLite's bound-variable limit.
+     */
+    @Transaction
+    suspend fun deleteRulesWithRelatedData(ruleIds: Collection<String>) {
+        ruleIds.chunked(SQL_ID_CHUNK).forEach { chunk ->
+            deleteConditionsForRules(chunk)
+            deleteActionsForRules(chunk)
+            deleteTargetAppsForRules(chunk)
+            deleteByIds(chunk)
+        }
+    }
+
+    /** Set the active flag of several rules in one transaction (chunked, see [deleteRulesWithRelatedData]). */
+    @Transaction
+    suspend fun setActiveForRules(ruleIds: Collection<String>, active: Boolean) {
+        ruleIds.chunked(SQL_ID_CHUNK).forEach { setActiveForChunk(it, active) }
+    }
+
+    @Query("DELETE FROM rule_conditions WHERE rule_id IN (:ruleIds)")
+    suspend fun deleteConditionsForRules(ruleIds: List<String>)
+
+    @Query("DELETE FROM rule_actions WHERE rule_id IN (:ruleIds)")
+    suspend fun deleteActionsForRules(ruleIds: List<String>)
+
+    @Query("DELETE FROM rule_target_apps WHERE rule_id IN (:ruleIds)")
+    suspend fun deleteTargetAppsForRules(ruleIds: List<String>)
+
+    @Query("DELETE FROM rules WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
+    @Query("UPDATE rules SET is_active = :active WHERE id IN (:ids)")
+    suspend fun setActiveForChunk(ids: List<String>, active: Boolean)
+
     /** Number of rules, enabled or not. */
     @Query("SELECT COUNT(*) FROM rules")
     fun observeCount(): Flow<Int>
@@ -359,3 +394,6 @@ internal interface RuleDao {
 
 /** Projection for [RuleDao.observeQuietRulesSince]: [lastSavedAt] is the later of the rule's creation and last edit. */
 internal data class QuietRuleRow(val ruleId: String, val ruleName: String, val lastSavedAt: Long)
+
+/** Max ids per `IN (...)` query; SQLite allows 999 bound variables on older Android versions. */
+private const val SQL_ID_CHUNK = 500

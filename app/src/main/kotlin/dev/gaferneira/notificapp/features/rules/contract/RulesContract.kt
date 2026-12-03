@@ -44,6 +44,8 @@ data class RulesUiState(
     val isSelecting: Boolean = false,
     /** IDs of the rules selected for export; only meaningful while [isSelecting] */
     val selectedRuleIds: Set<String> = emptySet(),
+    /** True while the "delete N rules?" confirmation is shown */
+    val showDeleteConfirmation: Boolean = false,
     /** Export waiting for the user to confirm that its webhooks (URLs) are included; null when none */
     val pendingExport: PendingRuleExport? = null,
 ) {
@@ -110,6 +112,20 @@ sealed interface RulesEvent {
 
     /** Leaves multi-select mode, dropping the selection. */
     data object OnSelectionCleared : RulesEvent
+
+    /** Selects every rule currently shown (respecting search and filters). */
+    data object OnSelectAllClicked : RulesEvent
+
+    /** Asks for confirmation before deleting the selected rules. */
+    data object OnDeleteSelectedClicked : RulesEvent
+    data object OnDeleteSelectedConfirmed : RulesEvent
+    data object OnDeleteSelectedCancelled : RulesEvent
+
+    /** Enables every selected rule. */
+    data object OnEnableSelectedClicked : RulesEvent
+
+    /** Disables every selected rule. */
+    data object OnDisableSelectedClicked : RulesEvent
 
     /** Exports the selected rules to a user-chosen file. */
     data object OnSaveSelectedClicked : RulesEvent

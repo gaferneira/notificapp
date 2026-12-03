@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.features.rules.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,10 +11,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ToggleOff
+import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -26,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -141,12 +149,40 @@ private fun RulesSelectionTopBar(
             )
         },
         actions = {
-            IconButton(onClick = { onEvent(RulesEvent.OnSaveSelectedClicked) }) {
-                Icon(Icons.Default.Save, contentDescription = stringResource(R.string.rules_selection_save_cd))
+            IconButton(onClick = { onEvent(RulesEvent.OnSelectAllClicked) }) {
+                Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.rules_selection_select_all_cd))
             }
-            IconButton(onClick = { onEvent(RulesEvent.OnShareSelectedClicked) }) {
-                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.rules_selection_share_cd))
+            IconButton(onClick = { onEvent(RulesEvent.OnDeleteSelectedClicked) }) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.rules_selection_delete_cd))
             }
+            var showMenu by remember { mutableStateOf(false) }
+            IconButton(onClick = { showMenu = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.rules_more_options))
+            }
+            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                SelectionMenuItem(R.string.rules_selection_enable_cd, Icons.Default.ToggleOn, onEvent, RulesEvent.OnEnableSelectedClicked) { showMenu = false }
+                SelectionMenuItem(R.string.rules_selection_disable_cd, Icons.Default.ToggleOff, onEvent, RulesEvent.OnDisableSelectedClicked) { showMenu = false }
+                SelectionMenuItem(R.string.rules_selection_save_cd, Icons.Default.Save, onEvent, RulesEvent.OnSaveSelectedClicked) { showMenu = false }
+                SelectionMenuItem(R.string.rules_selection_share_cd, Icons.Default.Share, onEvent, RulesEvent.OnShareSelectedClicked) { showMenu = false }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SelectionMenuItem(
+    @StringRes label: Int,
+    icon: ImageVector,
+    onEvent: (RulesEvent) -> Unit,
+    event: RulesEvent,
+    onDone: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        onClick = {
+            onDone()
+            onEvent(event)
         },
     )
 }
@@ -314,6 +350,25 @@ private fun RulesSelectionDialogs(
     onEvent: (RulesEvent) -> Unit,
 ) {
     BackHandler(enabled = uiState.isSelecting) { onEvent(RulesEvent.OnSelectionCleared) }
+
+    if (uiState.showDeleteConfirmation) {
+        val count = uiState.selectedRuleIds.size
+        AlertDialog(
+            onDismissRequest = { onEvent(RulesEvent.OnDeleteSelectedCancelled) },
+            title = { Text(pluralStringResource(R.plurals.rules_bulk_delete_title, count, count)) },
+            text = { Text(stringResource(R.string.rules_bulk_delete_message)) },
+            confirmButton = {
+                TextButton(onClick = { onEvent(RulesEvent.OnDeleteSelectedConfirmed) }) {
+                    Text(stringResource(R.string.rules_bulk_delete_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onEvent(RulesEvent.OnDeleteSelectedCancelled) }) {
+                    Text(stringResource(R.string.rules_bulk_delete_cancel))
+                }
+            },
+        )
+    }
 
     uiState.pendingExport?.let { pending ->
         ExportWebhooksDialog(

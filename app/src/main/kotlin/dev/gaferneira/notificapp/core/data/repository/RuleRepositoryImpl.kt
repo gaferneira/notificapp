@@ -146,6 +146,20 @@ internal class RuleRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun deleteRules(ids: Collection<String>): Result<Unit> = withContext(ioDispatcher) {
+        dbCatching("Failed to delete ${ids.size} rules") {
+            if (ids.isNotEmpty()) ruleDao.deleteRulesWithRelatedData(ids)
+            Timber.d("Deleted ${ids.size} rules")
+        }
+    }
+
+    override suspend fun setRulesActive(ids: Collection<String>, active: Boolean): Result<Unit> = withContext(ioDispatcher) {
+        dbCatching("Failed to set ${ids.size} rules active=$active") {
+            if (ids.isNotEmpty()) ruleDao.setActiveForRules(ids, active)
+            Timber.d("Set ${ids.size} rules active=$active")
+        }
+    }
+
     override suspend fun toggleRuleActive(id: String): Result<Unit> = withContext(ioDispatcher) {
         dbCatching("Failed to toggle rule: $id") {
             ruleDao.toggleActive(id)

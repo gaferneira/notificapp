@@ -74,6 +74,21 @@ class FakeRuleRepository(initial: List<Rule> = emptyList()) : RuleRepository {
         return Result.success(Unit)
     }
 
+    /** Opt-in failure injection for [deleteRules] and [setRulesActive]; nothing is changed when set. */
+    var bulkError: Throwable? = null
+
+    override suspend fun deleteRules(ids: Collection<String>): Result<Unit> {
+        bulkError?.let { return Result.failure(it) }
+        rules.update { list -> list.filterNot { it.id in ids } }
+        return Result.success(Unit)
+    }
+
+    override suspend fun setRulesActive(ids: Collection<String>, active: Boolean): Result<Unit> {
+        bulkError?.let { return Result.failure(it) }
+        rules.update { list -> list.map { if (it.id in ids) it.copy(isActive = active) else it } }
+        return Result.success(Unit)
+    }
+
     override suspend fun toggleRuleActive(id: String): Result<Unit> {
         rules.update { list -> list.map { if (it.id == id) it.copy(isActive = !it.isActive) else it } }
         return Result.success(Unit)

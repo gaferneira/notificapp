@@ -102,8 +102,22 @@ While rules load, the screen SHALL show a layout-matched skeleton (search pill, 
 - **THEN** the search and all filters are reset, the sort is kept, and the full list is shown
 
 ### Requirement: Multi-select mode
-A long press on a row SHALL start multi-select: switches become checkboxes, the top bar shows the selected count with Save and Share actions, and Back or the close action leaves the mode.
+A long press on a row SHALL start multi-select: switches become checkboxes, the top bar shows the selected count with Select all (every rule currently shown, so search and filters apply) and Delete actions plus an overflow menu with Enable, Disable, Save and Share, and Back or the close action leaves the mode.
 
 #### Scenario: Selection top bar
 - **GIVEN** the user long-pressed a rule
 - **THEN** the top bar shows "1 selected" and rows show checkboxes instead of switches
+
+#### Scenario: Bulk delete
+- **GIVEN** several rules are selected
+- **WHEN** the user taps Delete
+- **THEN** a dialog asks "Delete N rules?"; confirming deletes them (with their related data) in one transaction, leaves the mode and shows "N rules deleted", and cancelling keeps rules and selection
+
+#### Scenario: Bulk enable or disable
+- **GIVEN** several rules are selected
+- **WHEN** the user picks Enable or Disable from the overflow menu
+- **THEN** all selected rules are updated in one transaction, the mode ends and a snackbar reports the count
+
+#### Scenario: Bulk action fails
+- **WHEN** a bulk delete, enable or disable fails
+- **THEN** nothing is changed, an error snackbar is shown and the selection is kept so the user can retry
