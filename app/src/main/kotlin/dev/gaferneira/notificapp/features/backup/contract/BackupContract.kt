@@ -53,11 +53,12 @@ object BackupContract {
         val hintProblem: BackupHint.Problem? get() = if (unencrypted) null else BackupHint.validate(passwordHint, password)
 
         val canCreate: Boolean
-            get() = !isBusy && if (unencrypted) {
-                unencryptedAcknowledged
-            } else {
-                password.length >= MIN_PASSWORD_LENGTH && password == confirmPassword && hintProblem == null
-            }
+            get() = !isBusy &&
+                if (unencrypted) {
+                    unencryptedAcknowledged
+                } else {
+                    password.length >= MIN_PASSWORD_LENGTH && password == confirmPassword && hintProblem == null
+                }
 
         /** The chosen file is encrypted (assumed until its header says otherwise) and needs a password to open */
         val restoreNeedsPassword: Boolean get() = restoreEnvelope?.isEncrypted != false
