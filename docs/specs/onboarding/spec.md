@@ -82,7 +82,7 @@ System and predictive back on the Permission step SHALL return to the Value Stat
 - THEN the Value Statement is shown and the app stays open
 
 ### Requirement: Retention choice
-The Permission step SHALL include a single-choice "Keep notifications for" selector (30 days / 90 days (recommended) / 1 year / Forever), preselected to 90 days, with text explaining that older notifications are deleted automatically (extracted data and history stay) and that it can be changed anytime in Settings. The selection SHALL be saved as the notification retention period when the user taps "Grant access". Nothing else changes the stored retention default (Forever), so installs that never see onboarding keep their stored value. The selection SHALL survive process death.
+The Permission step SHALL include a single-choice "Keep notifications for" selector (30 days / 90 days (recommended) / 1 year / Forever), preselected to 90 days when no preferences were ever stored (a returning user sees their current stored value instead), with text explaining that older notifications are deleted automatically (extracted data and history stay) and that it can be changed anytime in Settings. The selection SHALL be saved as the notification retention period when the user taps "Grant access", but only if no preferences exist yet or the selection differs from the stored value. Nothing else changes the stored retention default (Forever), so installs that never see onboarding keep their stored value. The selection SHALL survive process death.
 
 #### Scenario: Default choice is saved
 - GIVEN a new install on the Permission step
@@ -93,6 +93,11 @@ The Permission step SHALL include a single-choice "Keep notifications for" selec
 - GIVEN the user selected "Forever"
 - WHEN the user taps "Grant access"
 - THEN the retention period is saved as Forever
+
+#### Scenario: Returning user is not changed
+- GIVEN stored preferences with retention Forever
+- WHEN the Permission step is shown and the user taps "Grant access" without touching the selector
+- THEN "Forever" is preselected and the stored retention is not written
 
 ### Requirement: Process death
 The current onboarding step and whether the user opened system settings SHALL be persisted in `SavedStateHandle` and restored after process death. An unrecognized saved step SHALL fall back to the Value Statement.

@@ -32,6 +32,12 @@ interface UserPreferencesRepository {
     suspend fun getUserPreferences(): Result<UserPreferences>
 
     /**
+     * Whether preferences were ever saved. False only on a pristine install (or after data was
+     * wiped), which is how onboarding tells a new user from a returning one.
+     */
+    suspend fun hasStoredPreferences(): Result<Boolean>
+
+    /**
      * Observe inbox filter settings as a Flow.
      */
     fun observeInboxFilters(): Flow<InboxFilterSettings>

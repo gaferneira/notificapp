@@ -18,9 +18,15 @@ import kotlinx.coroutines.flow.map
  * Deterministic in-memory [UserPreferencesRepository] fake for VM tests, backed by a
  * [MutableStateFlow].
  */
-class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()) : UserPreferencesRepository {
+class FakeUserPreferencesRepository(
+    initial: UserPreferences = UserPreferences(),
+    private var hasStored: Boolean = true,
+) : UserPreferencesRepository {
 
     private val preferences = MutableStateFlow(initial)
+
+    var retentionWrites = 0
+        private set
 
     fun current(): UserPreferences = preferences.value
 
@@ -31,6 +37,8 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override fun observeUserPreferences(): Flow<UserPreferences> = preferences.asStateFlow()
 
     override suspend fun getUserPreferences(): Result<UserPreferences> = Result.success(preferences.value)
+
+    override suspend fun hasStoredPreferences(): Result<Boolean> = Result.success(hasStored)
 
     override fun observeInboxFilters(): Flow<InboxFilterSettings> = preferences.map { it.inboxFilterSettings }
 
@@ -56,6 +64,8 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override fun observeRetentionPeriod(): Flow<RetentionPeriod> = preferences.map { it.retentionPeriod }
 
     override suspend fun setRetentionPeriod(period: RetentionPeriod): Result<Unit> {
+        retentionWrites++
+        hasStored = true
         preferences.value = preferences.value.copy(retentionPeriod = period)
         return Result.success(Unit)
     }

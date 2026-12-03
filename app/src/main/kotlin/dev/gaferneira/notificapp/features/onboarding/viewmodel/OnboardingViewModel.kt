@@ -25,9 +25,11 @@ import javax.inject.Inject
  * The current step and the "user opened system settings" flag live in [SavedStateHandle] so they
  * survive process death (the user is sent to system settings, where the OS may kill the app).
  *
- * The retention choice (preselected to 90 days) is the only place a new install gets a non-default
- * retention: it is saved when the user taps "Grant access". Nothing else changes the stored default,
- * so existing installs keep whatever they have (ADR 015).
+ * The retention choice is the only place a new install gets a non-default retention. It is
+ * preselected to 90 days only when no preferences were ever stored; a returning user (stored
+ * preferences exist) sees their current value. "Grant access" writes it only when no preferences
+ * exist or the selection differs from the stored value, so returning users are never changed
+ * silently (ADR 015).
  *
  * @param listenerStatus Seam for checking notification-listener permission status
  * @param userPreferences Where the chosen retention period is saved
@@ -41,6 +43,10 @@ class OnboardingViewModel @Inject constructor(
 ) : MviViewModel<UiState, UiEvent, UiEffect>(
     UiState(currentStep = savedStateHandle.restoreStep(), retentionPeriod = savedStateHandle.restoreRetention()),
 ) {
+
+    init {
+        preselectStoredRetention()
+    }
 
     private var hasRequestedNotificationAccess: Boolean
         get() = savedStateHandle[KEY_REQUESTED_ACCESS] ?: false
@@ -63,6 +69,27 @@ class OnboardingViewModel @Inject constructor(
         setState { copy(currentStep = step) }
     }
 
+    /** Returning user: show the stored retention unless the user (or a restored state) already chose. */
+    private fun preselectStoredRetention() {
+        if (savedStateHandle.contains(KEY_RETENTION)) return
+        viewModelScope.launch {
+            val stored = userPreferences.getUserPreferences().getOrNull() ?: return@launch
+            val hasBlob = userPreferences.hasStoredPreferences().getOrDefault(false)
+            if (hasBlob && !savedStateHandle.contains(KEY_RETENTION)) {
+                setState { copy(retentionPeriod = stored.retentionPeriod) }
+            }
+        }
+    }
+
+    private suspend fun saveRetentionIfNeeded() {
+        val selected = uiState.value.retentionPeriod
+        val stored = userPreferences.getUserPreferences().getOrNull() ?: return
+        val hasBlob = userPreferences.hasStoredPreferences().getOrDefault(false)
+        if (!hasBlob || stored.retentionPeriod != selected) {
+            userPreferences.setRetentionPeriod(selected)
+        }
+    }
+
     private fun selectRetention(period: RetentionPeriod) {
         savedStateHandle[KEY_RETENTION] = period.name
         setState { copy(retentionPeriod = period) }
@@ -71,7 +98,7 @@ class OnboardingViewModel @Inject constructor(
     private fun openNotificationSettings() {
         hasRequestedNotificationAccess = true
         // A failure keeps the stored default (NEVER); there is nothing useful to tell the user mid-setup.
-        viewModelScope.launch { userPreferences.setRetentionPeriod(uiState.value.retentionPeriod) }
+        viewModelScope.launch { saveRetentionIfNeeded() }
         sendEffect(UiEffect.OpenNotificationSettings)
     }
 

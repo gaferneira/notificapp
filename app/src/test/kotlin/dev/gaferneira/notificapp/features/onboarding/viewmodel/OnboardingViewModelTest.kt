@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.domain.NotificationListenerStatusProvider
 import dev.gaferneira.notificapp.domain.model.preferences.RetentionPeriod
+import dev.gaferneira.notificapp.domain.model.preferences.UserPreferences
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract.OnboardingStep
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract.UiEffect
 import dev.gaferneira.notificapp.features.onboarding.contract.OnboardingContract.UiEvent
@@ -25,7 +26,7 @@ class OnboardingViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var listenerStatus: NotificationListenerStatusProvider
-    private val preferences = FakeUserPreferencesRepository()
+    private var preferences = FakeUserPreferencesRepository(hasStored = false)
 
     @BeforeEach
     fun setUp() {
@@ -214,6 +215,34 @@ class OnboardingViewModelTest {
 
     @Nested
     inner class RetentionTests {
+
+        @Test
+        fun `returning user with stored NEVER sees NEVER and keeps it after grant`() = runTest(testDispatcher) {
+            preferences = FakeUserPreferencesRepository(UserPreferences(retentionPeriod = RetentionPeriod.NEVER), hasStored = true)
+            val viewModel = createViewModel(enabled = false)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.retentionPeriod shouldBe RetentionPeriod.NEVER
+
+            viewModel.onEvent(UiEvent.OnGrantAccessClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            preferences.current().retentionPeriod shouldBe RetentionPeriod.NEVER
+            preferences.retentionWrites shouldBe 0
+        }
+
+        @Test
+        fun `returning user changing the selection gets it saved`() = runTest(testDispatcher) {
+            preferences = FakeUserPreferencesRepository(UserPreferences(retentionPeriod = RetentionPeriod.NEVER), hasStored = true)
+            val viewModel = createViewModel(enabled = false)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(UiEvent.OnRetentionSelected(RetentionPeriod.DAYS_30))
+            viewModel.onEvent(UiEvent.OnGrantAccessClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            preferences.current().retentionPeriod shouldBe RetentionPeriod.DAYS_30
+        }
 
         @Test
         fun `retention is preselected to 90 days`() = runTest(testDispatcher) {
