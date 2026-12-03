@@ -85,9 +85,13 @@ class RuleTemplateGoldenSamplesTest {
             Sample("bank-payment-tracker.json", "card payment", "Payment received", "Your payment of \$54.20 to Coffee House was paid on Nov 18", mapOf("Amount" to "\$54.20", "Date" to "Nov 18")),
             Sample("bank-payment-tracker.json", "purchase", "Card purchase", "Purchase of \$12.99 at Corner Market", mapOf("Amount" to "\$12.99")),
             Sample("bank-payment-tracker.json", "balance alert is not a payment", "Account balance", "Your balance is \$1,204.55", null),
+            Sample("bank-payment-tracker.json", "download size is not a payment", "Downloading update", "42 MB of 120 MB", null),
+            Sample("bank-payment-tracker.json", "paid in dollars", "Card alert", "You paid \$42.00 at Store", mapOf("Amount" to "\$42.00")),
+            Sample("bank-payment-tracker.json", "compra in CLP", "Banco", "Compra por CLP 42.000", mapOf("Amount" to "CLP 42.000")),
             // large-purchase-alert
             Sample("large-purchase-alert.json", "purchase above limit", "Card alert", "Purchase of \$250.00 at Electro Store", mapOf("Amount" to "\$250.00")),
             Sample("large-purchase-alert.json", "purchase below limit", "Card alert", "Purchase of \$45.00 at Coffee Bar", null),
+            Sample("large-purchase-alert.json", "download size is not a purchase", "Downloading update", "250 MB of 900 MB", null),
             Sample("large-purchase-alert.json", "large amount but not a purchase", "Account balance", "Your balance is \$1,500.00", null),
             // bill-due-today
             Sample("bill-due-today.json", "bill due today", "Billing reminder", "Your electricity bill of \$80.00 is due today", mapOf("Amount" to "\$80.00", "Due date" to "today")),
