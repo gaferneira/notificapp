@@ -138,6 +138,8 @@ object NotificationDetailContract {
         val outcome: OutcomeSummary = OutcomeSummary(),
         /** Rules covering this app that did not run on this notification, by name; meaningful once [notRunStatus] is LOADED. */
         val rulesNotRun: List<NotRunRuleUi> = emptyList(),
+        /** All-apps rules that simply did not match: collapsed into one "N other rules" line, expandable. */
+        val otherRulesNotRun: List<NotRunRuleUi> = emptyList(),
         val notRunStatus: NotRunStatus = NotRunStatus.LOADING,
         /** Whether this notification's app is currently monitored (enabled); `null` until known. */
         val isAppMonitored: Boolean? = null,

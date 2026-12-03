@@ -194,6 +194,10 @@
     <string name="notification_detail_not_run_title">Rules that didn\'t run</string>
     <string name="notification_detail_not_run_row_label">Check why %1$s didn\'t run</string>
     <string name="notification_detail_not_run_more">+%d more</string>
+    <plurals name="notification_detail_not_run_other">
+        <item quantity="one">%d other rule didn\'t match</item>
+        <item quantity="other">%d other rules didn\'t match</item>
+    </plurals>
     <string name="notification_detail_not_run_loading_cd">Checking your other rules</string>
     <string name="notification_detail_not_run_failed">Couldn\'t check rules</string>
     <string name="notification_detail_not_run_empty_title">No rules cover %1$s</string>

@@ -211,7 +211,8 @@ class NotificationDetailViewModel @Inject constructor(
         notRunJob = viewModelScope.launch(ioDispatcher) {
             traceRule.traceNotRun(id)
                 .onSuccess { traced ->
-                    setState { copy(rulesNotRun = traced.map { it.toNotRunUi() }, notRunStatus = NotRunStatus.LOADED) }
+                    val split = traced.splitForNotRun()
+                    setState { copy(rulesNotRun = split.listed, otherRulesNotRun = split.quiet, notRunStatus = NotRunStatus.LOADED) }
                 }
                 .onFailure { e ->
                     Timber.w(e, "Failed to explain the rules that did not run for notification $id")

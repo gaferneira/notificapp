@@ -671,7 +671,7 @@ class NotificationDetailViewModelTest {
             actions = listOf(createTestAction(id = "a-$id", type = ActionType.DISMISS_NOTIFICATION)),
         )
 
-        private fun reasonOf(ruleId: String) = viewModel.uiState.value.rulesNotRun.single { it.ruleId == ruleId }.reason
+        private fun reasonOf(ruleId: String) = viewModel.uiState.value.let { it.rulesNotRun + it.otherRulesNotRun }.single { it.ruleId == ruleId }.reason
 
         @Test
         fun `rules that covered the app without running are explained automatically after loading`() {
@@ -680,8 +680,9 @@ class NotificationDetailViewModelTest {
 
             val state = viewModel.uiState.value
             state.notRunStatus shouldBe NotRunStatus.LOADED
-            state.rulesNotRun.map { it.ruleId } shouldBe listOf("nomatch", "off")
-            (reasonOf("nomatch") as NotRunReason.ConditionFailed).condition.shouldNotBeNull()
+            state.rulesNotRun.map { it.ruleId } shouldBe listOf("off")
+            state.otherRulesNotRun.map { it.ruleId } shouldBe listOf("nomatch")
+            (state.otherRulesNotRun.single().reason as NotRunReason.ConditionFailed).condition.shouldNotBeNull()
             reasonOf("off") shouldBe NotRunReason.Off
         }
 
@@ -694,7 +695,27 @@ class NotificationDetailViewModelTest {
             )
             load()
 
-            viewModel.uiState.value.rulesNotRun.map { it.ruleId } shouldBe listOf("not-ran")
+            viewModel.uiState.value.otherRulesNotRun.map { it.ruleId } shouldBe listOf("not-ran")
+            viewModel.uiState.value.rulesNotRun shouldBe emptyList()
+        }
+
+        @Test
+        fun `an all-apps rule that did not match is only counted while a scoped miss and a match-now rule are listed`() {
+            val here = AppInfo(packageName = "com.test.app", name = "Here")
+            createViewModel(
+                rules = listOf(
+                    appRule("unscoped-miss", titleContains = "Payment"),
+                    appRule("scoped-miss", apps = listOf(here), titleContains = "Payment"),
+                    appRule("matches-now"),
+                ),
+            )
+            load()
+
+            val state = viewModel.uiState.value
+            state.rulesNotRun.map { it.ruleId }.toSet() shouldBe setOf("scoped-miss", "matches-now")
+            state.otherRulesNotRun.map { it.ruleId } shouldBe listOf("unscoped-miss")
+            (reasonOf("scoped-miss") as NotRunReason.ConditionFailed).condition.shouldNotBeNull()
+            reasonOf("matches-now") shouldBe NotRunReason.WouldMatchNow(ruleChanged = false)
         }
 
         @Test
@@ -705,7 +726,7 @@ class NotificationDetailViewModelTest {
             )
             load()
 
-            viewModel.uiState.value.rulesNotRun.map { it.ruleId } shouldBe listOf("wrong", "wrong-off", "a-miss")
+            viewModel.uiState.value.rulesNotRun.map { it.ruleId } shouldBe listOf("wrong", "wrong-off")
             reasonOf("wrong") shouldBe NotRunReason.WrongApp
             reasonOf("wrong-off") shouldBe NotRunReason.WrongApp
         }
