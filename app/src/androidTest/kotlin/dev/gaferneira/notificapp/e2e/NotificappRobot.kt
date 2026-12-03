@@ -155,7 +155,7 @@ internal class NotificappRobot(
         val entry = By.textContains(marker)
         ui.waitForAny("the inbox entry or run for $marker", entry, collapsedRunSelector(), timeoutMs = E2eUi.CAPTURE_TIMEOUT_MS)
         ui.retryOnStale {
-            (findInboxEntry(entry) ?: throw AssertionError("Inbox entry for $marker not found, even after expanding runs")).click()
+            (findInboxEntry(entry) ?: throw AssertionError("Inbox entry for $marker not found, even after expanding runs; on screen: ${ui.visibleTexts()}")).click()
         }
         ui.waitForAny(
             "the notification detail screen",
