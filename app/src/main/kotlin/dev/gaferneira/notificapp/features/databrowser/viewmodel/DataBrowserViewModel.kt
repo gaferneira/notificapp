@@ -14,6 +14,7 @@ import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
+import dev.gaferneira.notificapp.core.ui.text.uniqueRuleLabels
 import dev.gaferneira.notificapp.domain.model.DataBrowserFilter
 import dev.gaferneira.notificapp.domain.model.DataRecord
 import dev.gaferneira.notificapp.domain.model.DataTopValue
@@ -207,13 +208,14 @@ class DataBrowserViewModel @AssistedInject constructor(
     private fun observeFilterOptions() {
         viewModelScope.launch {
             ruleRepository.observeAllRules().collect { rules ->
-                val options = rules
-                    .filter { it.saveDataFields().isNotEmpty() }
-                    .map { FilterOption(id = it.id, label = it.name) }
+                val withData = rules.filter { it.saveDataFields().isNotEmpty() }
+                val labels = uniqueRuleLabels(withData.map { it.id to it.name })
+                val options = withData
+                    .map { FilterOption(id = it.id, label = labels.getValue(it.id)) }
                     .sortedBy { it.label.lowercase() }
                 setState { copy(ruleOptions = options.toImmutableList()) }
                 val counts = dataBrowserRepository.statistics(DataBrowserFilter()).getOrNull()
-                    ?.perRule.orEmpty().associate { it.label to it.count }
+                    ?.perRule.orEmpty().mapNotNull { bucket -> bucket.ruleId?.let { it to bucket.count } }.toMap()
                 setState { copy(quickRules = topRuleOptions(options, counts).toImmutableList()) }
                 ruleFields.value = rules.associate { rule -> rule.id to rule.saveDataFields() }
             }

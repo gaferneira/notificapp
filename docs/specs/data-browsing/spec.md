@@ -153,6 +153,8 @@ The Extracted data screen SHALL display one removable chip per active filter val
 ### Requirement: Quick filter chips
 Under the search field the Extracted data screen SHALL show a row that starts at its first chip: a toggle chip for each of the (at most four) rules with the most records, any other filtered rule as a selected toggle chip, then one dismissible chip per active app, field type, date range and value range. A dismissible chip's accessibility description SHALL be "Remove filter <label>". These chips edit the same filter as the filter sheet.
 
+Rule counts are keyed by rule id, and rules sharing a name SHALL be told apart by an ordinal suffix ("Bank", "Bank (2)", ordered by rule id) in the chips and the filter sheet. The Insights Rules and Values tabs apply the same labeling.
+
 #### Scenario: Tapping a rule chip adds that rule to the filter
 - GIVEN a rule chip that is not selected
 - WHEN the user taps it

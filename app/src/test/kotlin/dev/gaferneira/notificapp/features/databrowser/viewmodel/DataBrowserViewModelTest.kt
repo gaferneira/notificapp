@@ -570,12 +570,30 @@ class DataBrowserViewModelTest {
                     createTestRule(id = "c", name = "Gamma", actions = listOf(action)),
                 ),
             )
-            repository.perRuleCounts = listOf(CountBucket("Alpha", 2), CountBucket("Beta", 9))
+            repository.perRuleCounts = listOf(CountBucket("Alpha", 2, "a"), CountBucket("Beta", 9, "b"))
 
             val viewModel = createViewModel(ruleRepository = rules)
             testDispatcher.scheduler.advanceUntilIdle()
 
             viewModel.uiState.value.quickRules shouldBe listOf(FilterOption("b", "Beta"), FilterOption("a", "Alpha"))
+        }
+
+        @Test
+        fun `same-named rules get distinct labels and their own quick-chip counts`() = runTest(testDispatcher) {
+            val action = createTestAction(type = ActionType.SAVE_DATA, fields = listOf(extractField))
+            val rules = FakeRuleRepository(
+                listOf(
+                    createTestRule(id = "a", name = "Bank", actions = listOf(action)),
+                    createTestRule(id = "b", name = "Bank", actions = listOf(action)),
+                ),
+            )
+            repository.perRuleCounts = listOf(CountBucket("Bank", 9, "b"), CountBucket("Bank", 2, "a"))
+
+            val viewModel = createViewModel(ruleRepository = rules)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.ruleOptions shouldBe listOf(FilterOption("a", "Bank"), FilterOption("b", "Bank (2)"))
+            viewModel.uiState.value.quickRules shouldBe listOf(FilterOption("b", "Bank (2)"), FilterOption("a", "Bank"))
         }
 
         @Test

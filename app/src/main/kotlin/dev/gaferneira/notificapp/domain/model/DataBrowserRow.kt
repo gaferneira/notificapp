@@ -87,8 +87,8 @@ enum class DataSort {
     FIELD_DESC,
 }
 
-/** One labeled count, e.g. a single rule's or app's extraction count. */
-data class CountBucket(val label: String, val count: Int)
+/** One labeled count, e.g. a single rule's or app's extraction count. [ruleId] is set on per-rule buckets (null for a deleted rule or an app bucket); labels are not unique, ids are. */
+data class CountBucket(val label: String, val count: Int, val ruleId: String? = null)
 
 /** One calendar-day bucket in a trend series, [date] formatted `YYYY-MM-DD` in local time. */
 data class TrendPoint(val date: String, val count: Int)

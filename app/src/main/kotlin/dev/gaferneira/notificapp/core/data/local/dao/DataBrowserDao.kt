@@ -74,7 +74,7 @@ internal interface DataBrowserDao {
 
     @Query(
         """
-        SELECT COALESCE(r.name, re.rule_name) AS label, COUNT(*) AS count
+        SELECT COALESCE(r.name, re.rule_name) AS label, COUNT(*) AS count, re.rule_id AS ruleId
         $AGGREGATE_JOIN_WITH_RULE
         $FILTER_WHERE
         GROUP BY re.rule_id, COALESCE(r.name, re.rule_name)
@@ -96,7 +96,7 @@ internal interface DataBrowserDao {
 
     @Query(
         """
-        SELECT re.app_name AS label, COUNT(*) AS count
+        SELECT re.app_name AS label, COUNT(*) AS count, NULL AS ruleId
         $AGGREGATE_JOIN_NO_RULE
         $FILTER_WHERE
         GROUP BY re.package_name, re.app_name
