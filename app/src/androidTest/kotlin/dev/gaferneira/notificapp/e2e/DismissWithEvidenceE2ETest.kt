@@ -33,9 +33,9 @@ class DismissWithEvidenceE2ETest {
         e2e.app.launch()
         e2e.app.openInbox()
         e2e.app.openNotificationDetail(seedMarker)
-        e2e.app.startRuleFromNotification(ruleName)
+        e2e.app.startRuleFromNotification()
         e2e.app.pickAction(R.string.action_type_dismiss_label)
-        e2e.app.saveRule()
+        e2e.app.nameAndSaveRule(ruleName)
         e2e.fixture.clearNotifications()
 
         // When a matching bank alert and a non-matching control are posted

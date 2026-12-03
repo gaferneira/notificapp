@@ -32,9 +32,9 @@ class BankAlertToTypedRecordE2ETest {
         // And an extraction rule created from that notification in the Inbox
         e2e.app.openInbox()
         e2e.app.openNotificationDetail(seedMarker)
-        e2e.app.startRuleFromNotification(ruleName)
-        e2e.app.addExtractionAction()
-        e2e.app.saveRule()
+        e2e.app.startRuleFromNotification()
+        e2e.app.addMerchantToExtractionAction()
+        e2e.app.nameAndSaveRule(ruleName)
 
         // When a second alert with a unique marker and different values arrives
         val secondMarker = newMarker()

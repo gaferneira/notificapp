@@ -240,7 +240,7 @@ class BackupScreenContentTest {
         composeRule.onNodeWithText("2").assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.backup_stat_apps)).assertIsDisplayed()
         composeRule.onNodeWithText("5").assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.backup_preview_history, 12, 34)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.backup_preview_history, 12, 34)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.backup_restore_warning)).performScrollTo().assertIsDisplayed()
     }
 
