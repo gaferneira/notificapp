@@ -671,13 +671,32 @@ class RuleEditorViewModelTest {
         }
 
         @Test
-        fun `creating from a notification opens the single page`() = runTest(testDispatcher) {
-            coEvery { notificationRepository.getNotification("n1") } returns Result.success(createTestNotification(id = "n1"))
+        fun `creating from a notification opens the guided flow with the prefill`() = runTest(testDispatcher) {
+            val notification = createTestNotification(id = "n1")
+            coEvery { notificationRepository.getNotification("n1") } returns Result.success(notification)
 
             viewModel.initialize(notificationId = "n1")
 
-            viewModel.uiState.value.mode shouldBe EditorMode.SINGLE_PAGE
-            viewModel.uiState.value.isFromTemplate shouldBe false
+            val state = viewModel.uiState.value
+            state.mode shouldBe EditorMode.GUIDED
+            state.currentStep shouldBe EditorStep.WHEN
+            state.isFromTemplate shouldBe false
+            state.isExistingRule shouldBe false
+            state.rule.targetApps.map { it.packageName } shouldBe listOf(notification.app.packageName)
+        }
+
+        @Test
+        fun `the guided mode from a notification survives process death`() = runTest(testDispatcher) {
+            coEvery { notificationRepository.getNotification("n1") } returns Result.success(createTestNotification(id = "n1"))
+            val handle = SavedStateHandle()
+            val first = createViewModel(handle)
+            first.initialize(notificationId = "n1")
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val restored = createViewModel(handle)
+            restored.initialize(notificationId = "n1")
+
+            restored.uiState.value.mode shouldBe EditorMode.GUIDED
         }
 
         @Test
