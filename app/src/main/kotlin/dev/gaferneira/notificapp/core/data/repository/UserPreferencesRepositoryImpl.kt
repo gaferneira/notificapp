@@ -90,6 +90,10 @@ internal class UserPreferencesRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun hasStoredPreferences(): Result<Boolean> = withContext(ioDispatcher) {
+        localDataSource.hasStoredPreferences()
+    }
+
     override fun observeRetentionPeriod(): Flow<RetentionPeriod> = localDataSource.observeUserPreferences()
         .map { it.retentionPeriod }
         .flowOn(ioDispatcher)

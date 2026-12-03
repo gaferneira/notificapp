@@ -389,6 +389,12 @@
     <string name="onboarding_step_indicator_cd">Step %1$d of %2$d</string>
     <string name="onboarding_carousel_page_state">Page %1$d of %2$d</string>
     <string name="onboarding_permission_grant_access">Grant access</string>
+    <string name="onboarding_retention_title">Keep notifications for</string>
+    <string name="onboarding_retention_description">Older notifications are deleted automatically, but extracted data and history stay. You can change this anytime in Settings.</string>
+    <string name="onboarding_retention_30_days">30 days</string>
+    <string name="onboarding_retention_90_days">90 days (recommended)</string>
+    <string name="onboarding_retention_1_year">1 year</string>
+    <string name="onboarding_retention_never">Forever</string>
 
     <!-- Settings - Language -->
     <string name="settings_language_title">Language</string>

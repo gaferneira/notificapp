@@ -59,6 +59,15 @@ class UserPreferencesLocalDataSource @Inject constructor(
     }
 
     /**
+     * Whether a preferences blob has ever been written (false on a pristine install).
+     */
+    suspend fun hasStoredPreferences(): Result<Boolean> = try {
+        Result.success(dataStore.data.first()[PreferenceKeys.USER_PREFERENCES] != null)
+    } catch (e: Exception) {
+        e.toFailureResult()
+    }
+
+    /**
      * Atomically update user preferences by applying [transform] to the current snapshot.
      *
      * The read and write happen inside a single [DataStore.updateData] transaction (via

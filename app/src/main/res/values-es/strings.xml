@@ -43,6 +43,12 @@
     <string name="onboarding_step_indicator_cd">Paso %1$d de %2$d</string>
     <string name="onboarding_carousel_page_state">Página %1$d de %2$d</string>
     <string name="onboarding_permission_grant_access">Conceder acceso</string>
+    <string name="onboarding_retention_title">Conservar notificaciones durante</string>
+    <string name="onboarding_retention_description">Las notificaciones más antiguas se eliminan automáticamente, pero los datos extraídos y el historial se conservan. Puedes cambiarlo cuando quieras en Ajustes.</string>
+    <string name="onboarding_retention_30_days">30 días</string>
+    <string name="onboarding_retention_90_days">90 días (recomendado)</string>
+    <string name="onboarding_retention_1_year">1 año</string>
+    <string name="onboarding_retention_never">Siempre</string>
 
     <!-- Settings - Language -->
     <string name="settings_language_title">Idioma</string>
