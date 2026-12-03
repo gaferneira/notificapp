@@ -9,6 +9,7 @@ import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec
 import dev.gaferneira.notificapp.core.rulesharing.RuleJsonCodec.withFreshIdentityForImport
+import dev.gaferneira.notificapp.core.ui.StringResolver
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
 import dev.gaferneira.notificapp.core.ui.mvi.MviViewModel
@@ -37,9 +38,10 @@ import dev.gaferneira.notificapp.features.ruleeditor.contract.RuleEditorContract
 import dev.gaferneira.notificapp.features.ruleeditor.domain.BacktestMatch
 import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorIssue
 import dev.gaferneira.notificapp.features.ruleeditor.domain.EditorStep
+import dev.gaferneira.notificapp.features.ruleeditor.domain.NotificationPrefill
 import dev.gaferneira.notificapp.features.ruleeditor.domain.RuleDraftCodec
 import dev.gaferneira.notificapp.features.ruleeditor.domain.RuleUiModel
-import dev.gaferneira.notificapp.features.ruleeditor.domain.prefillConditionFrom
+import dev.gaferneira.notificapp.features.ruleeditor.domain.notificationPrefillFrom
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -92,6 +94,7 @@ class RuleEditorViewModel @Inject constructor(
     private val installedAppsRepository: InstalledAppsRepository,
     private val ruleTemplateRepository: RuleTemplateRepository,
     private val ruleEngine: RuleEngine,
+    private val stringResolver: StringResolver,
     private val navigationHandler: NavigationHandler,
     private val appMessenger: AppMessenger,
     private val savedStateHandle: SavedStateHandle,
@@ -299,16 +302,15 @@ class RuleEditorViewModel @Inject constructor(
 
             var rule = (prefill as Prefill.Ready).rule
             val sample = args.notificationId?.let { fetchSampleNotification(it) }
-            var prefilledCondition = false
+            var prefilled = false
             if (sample != null && rule.id == null) {
-                // Scope to the source app and seed one content condition so the rule is not "too broad".
-                val condition = prefillConditionFrom(sample)
-                rule = rule.copy(
-                    targetApps = persistentListOf(sample.app),
-                    isIncludeMode = true,
-                    triggers = listOfNotNull(condition).toPersistentList(),
+                val draft = notificationPrefillFrom(
+                    sample = sample,
+                    recent = fetchRecentFromApp(sample),
+                    fieldName = { kind -> stringResolver.get(kind.suggestedFieldNameRes()) },
                 )
-                prefilledCondition = condition != null
+                rule = rule.prefilledFrom(sample, draft)
+                prefilled = !draft.isEmpty
             }
             isDraftTrackable = true
             setState {
@@ -316,7 +318,7 @@ class RuleEditorViewModel @Inject constructor(
                     rule = rule,
                     initialRule = rule,
                     sampleNotification = sample,
-                    showPrefillHint = prefilledCondition,
+                    showPrefillHint = prefilled,
                     isLoading = false,
                     showCategory = rule.category.isNotBlank(),
                     showDescription = rule.description.isNotBlank(),
@@ -371,6 +373,28 @@ class RuleEditorViewModel @Inject constructor(
     }
 
     /** The sample notification is a non-blocking extra: a failure is logged and the editor opens without it. */
+    /** Scopes the draft to the source app and seeds the conditions, and the Extract data action when there are fields. */
+    private fun RuleUiModel.prefilledFrom(sample: Notification, draft: NotificationPrefill): RuleUiModel {
+        val withSaveData = if (draft.fields.isEmpty()) {
+            actions
+        } else {
+            (actions + RuleAction(id = UUID.randomUUID().toString(), type = ActionType.SAVE_DATA)).toPersistentList()
+        }
+        return copy(
+            targetApps = persistentListOf(sample.app),
+            isIncludeMode = true,
+            triggers = draft.conditions.toPersistentList(),
+            fields = draft.fields.toPersistentList(),
+            actions = withSaveData,
+        )
+    }
+
+    /** The app's latest captured notifications, as history for the prefill; empty when they cannot be read. */
+    private suspend fun fetchRecentFromApp(sample: Notification): List<Notification> = notificationRepository
+        .getNotificationsForBacktest(targetPackages = listOf(sample.packageName), isIncludeMode = true, limit = PREFILL_HISTORY_LIMIT)
+        .onFailure { e -> Timber.w(e, "Failed to load history for the prefill: ${sample.packageName}") }
+        .getOrDefault(emptyList())
+
     private suspend fun fetchSampleNotification(notificationId: String): Notification? = notificationRepository.getNotification(notificationId)
         .onFailure { e -> Timber.e(e, "Failed to load sample notification: $notificationId") }
         .getOrNull()
@@ -801,6 +825,7 @@ class RuleEditorViewModel @Inject constructor(
     private companion object {
         /** Caps "Test against history" to the most recent notifications so it can't OOM or freeze. */
         const val BACKTEST_NOTIFICATION_LIMIT = 500
+        const val PREFILL_HISTORY_LIMIT = 50
 
         const val PERSIST_DEBOUNCE_MS = 300L
         const val KEY_DRAFT = "rule_editor_draft"

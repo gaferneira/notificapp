@@ -4,16 +4,19 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
+import dev.gaferneira.notificapp.core.ui.StringResolver
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.core.ui.messaging.AppMessenger
 import dev.gaferneira.notificapp.core.ui.navigation.NavigationHandler
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppInfo
 import dev.gaferneira.notificapp.domain.model.MatchingCondition
+import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.RuleCondition
 import dev.gaferneira.notificapp.domain.model.RuleField.ExtractionMethod
 import dev.gaferneira.notificapp.domain.model.SelectedApp
+import dev.gaferneira.notificapp.domain.model.ValueDetector
 import dev.gaferneira.notificapp.domain.model.getThrottleResetAt
 import dev.gaferneira.notificapp.domain.repository.InstalledAppsRepository
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
@@ -87,6 +90,7 @@ class RuleEditorViewModelTest {
             AppInfo("com.a", "App A"),
             AppInfo("com.b", "App B"),
         )
+        coEvery { notificationRepository.getNotificationsForBacktest(any(), any(), any()) } returns Result.success(emptyList())
         navigationHandler = mockk()
         ruleTemplateRepository = mockk()
         appMessenger = AppMessenger()
@@ -105,6 +109,7 @@ class RuleEditorViewModelTest {
         installedAppsRepository = installedAppsRepository,
         ruleTemplateRepository = ruleTemplateRepository,
         ruleEngine = RuleEngine(),
+        stringResolver = StringResolver { id -> "string-$id" },
         navigationHandler = navigationHandler,
         appMessenger = appMessenger,
         savedStateHandle = savedStateHandle,
@@ -1917,6 +1922,29 @@ class RuleEditorViewModelTest {
             condition.values shouldBe listOf("Order shipped")
             state.showPrefillHint shouldBe true
             state.sampleNotification shouldBe notification
+        }
+
+        @Test
+        fun `history gives a stable title prefix, an amount condition and an Extract data action`() = runTest(testDispatcher) {
+            val notification = createTestNotification(id = "n0", title = "Payment received: 12", content = "You got \$12.50 from Ana")
+            val history = listOf("Payment received: 40", "Payment received: 7").mapIndexed { i, t ->
+                createTestNotification(id = "h$i", title = t, content = "You got \$3.00")
+            }
+            coEvery { notificationRepository.getNotification(notification.id) } returns Result.success(notification)
+            coEvery { notificationRepository.getNotificationsForBacktest(listOf(notification.packageName), true, any()) } returns Result.success(history)
+
+            viewModel.initialize(notificationId = notification.id)
+
+            val state = viewModel.uiState.value
+            val title = state.rule.triggers[0].shouldBeInstanceOf<RuleCondition.ContentMatchCondition>()
+            title.operator shouldBe MatchingOperator.STARTS_WITH
+            title.values shouldBe listOf("Payment received")
+            state.rule.triggers[1].shouldBeInstanceOf<RuleCondition.DetectedValueCondition>().detector shouldBe ValueDetector.AMOUNT
+            state.rule.fields.map { it.method } shouldBe listOf(ExtractionMethod.SmartAmountDetection())
+            state.rule.actions.single().type shouldBe ActionType.SAVE_DATA
+            state.rule.toEntity().actions.single().fields.size shouldBe 1
+            state.showPrefillHint shouldBe true
+            state.hasUnsavedChanges shouldBe false
         }
 
         @Test

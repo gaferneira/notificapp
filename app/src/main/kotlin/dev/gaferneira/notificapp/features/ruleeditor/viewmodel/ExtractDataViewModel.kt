@@ -158,7 +158,7 @@ class ExtractDataViewModel @Inject constructor(
             .map { suggestion ->
                 RuleField(
                     id = UUID.randomUUID().toString(),
-                    name = stringResolver.get(suggestion.kind.nameRes()),
+                    name = stringResolver.get(suggestion.kind.suggestedFieldNameRes()),
                     fieldType = suggestion.fieldType,
                     method = suggestion.method,
                     defaultUnit = suggestion.defaultUnit,
@@ -171,14 +171,6 @@ class ExtractDataViewModel @Inject constructor(
         }
         setState { copy(fields = (fields + newFields).toImmutableList()) }
         recomputePreviews()
-    }
-
-    private fun FieldSuggester.Kind.nameRes(): Int = when (this) {
-        FieldSuggester.Kind.AMOUNT -> R.string.suggested_field_amount
-        FieldSuggester.Kind.DATE -> R.string.suggested_field_date
-        FieldSuggester.Kind.TIME -> R.string.suggested_field_time
-        FieldSuggester.Kind.CODE -> R.string.suggested_field_code
-        FieldSuggester.Kind.QUANTITY -> R.string.suggested_field_quantity
     }
 
     private fun removeField(fieldId: String) {
