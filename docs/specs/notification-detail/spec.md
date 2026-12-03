@@ -119,7 +119,17 @@ The overflow item "Re-run current rules" SHALL run the read-only preview, showin
 - THEN the confirmation said two values would be replaced and no actions run, and the stored values are updated
 
 ### Requirement: Top bar menu and effects
-The top bar SHALL have a back button and an overflow menu with "Open app" (only when the source app has a launcher activity), "Re-run current rules", "Create rule from this" and "Delete notification" (confirmation dialog; on success the screen navigates back). Open-app failure and update/delete failures SHALL be reported with a localized snackbar. Touch targets SHALL be at least 48dp and icons SHALL have content descriptions where they carry meaning.
+The top bar SHALL have a back button and an overflow menu with "Open app" (only when the source app has a launcher activity), "Re-run current rules", "Create rule from this", "Stop monitoring <App>" / "Start monitoring <App>" and "Delete notification" (confirmation dialog; on success the screen navigates back). Open-app failure and update/delete failures SHALL be reported with a localized snackbar. Touch targets SHALL be at least 48dp and icons SHALL have content descriptions where they carry meaning.
+
+#### Scenario: Stop monitoring the app
+- GIVEN the notification's app is monitored (an enabled entry in the monitored apps list)
+- WHEN the user chooses "Stop monitoring <App>" and confirms the dialog (new notifications from the app will no longer be captured or processed by rules; already captured ones stay)
+- THEN only that app is removed from the monitored list (selecting all apps stores one entry per app, so there is no separate "all apps" mode), a snackbar offers Undo, and Undo restores the entry
+
+#### Scenario: Start monitoring the app
+- GIVEN the notification's app is not monitored
+- WHEN the user chooses "Start monitoring <App>"
+- THEN the app is added to the monitored list, with a snackbar and Undo
 
 #### Scenario: Delete
 - GIVEN the overflow menu

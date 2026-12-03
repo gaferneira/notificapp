@@ -11,9 +11,11 @@ import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.domain.model.Notification
 import dev.gaferneira.notificapp.domain.model.Rule
 import dev.gaferneira.notificapp.domain.model.RuleExecution
+import dev.gaferneira.notificapp.domain.model.SelectedApp
 import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.domain.repository.RuleExecutionRepository
 import dev.gaferneira.notificapp.domain.repository.RuleRepository
+import dev.gaferneira.notificapp.domain.repository.SelectedAppRepository
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.LoadStatus
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.Message
 import dev.gaferneira.notificapp.features.notificationdetail.contract.NotificationDetailContract.NotRunStatus
@@ -28,6 +30,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -49,6 +53,7 @@ class NotificationDetailViewModel @Inject constructor(
     private val ruleRepository: RuleRepository,
     private val extractionPreviewer: ExtractionPreviewer,
     private val traceRule: TraceRuleUseCase,
+    private val selectedAppRepository: SelectedAppRepository,
     private val navigationHandler: NavigationHandler,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MviViewModel<UiState, UiEvent, UiEffect>(UiState()) {
@@ -58,6 +63,13 @@ class NotificationDetailViewModel @Inject constructor(
     private var previewJob: Job? = null
     private var applyJob: Job? = null
     private var notRunJob: Job? = null
+    private var monitoringJob: Job? = null
+
+    /** The last start/stop of monitoring, kept so the snackbar's Undo can revert it. */
+    private var lastMonitoringChange: MonitoringChange? = null
+
+    /** [previous] is the stored entry before a stop (restored on undo); `null` for a start. */
+    private data class MonitoringChange(val packageName: String, val started: Boolean, val previous: SelectedApp?)
 
     /** Set once the user's own delete is in flight, so the resulting "gone" emission is not shown as Deleted. */
     private var isDeletingByUser = false
@@ -89,7 +101,18 @@ class NotificationDetailViewModel @Inject constructor(
             is UiEvent.OnUpdateExtractedDataClicked -> applyPreview()
             is UiEvent.OnDeleteNotificationClicked -> deleteNotification()
             is UiEvent.OnOpenSourceAppClicked -> uiState.value.sourcePackageName?.let { sendEffect(UiEffect.OpenApp(it)) }
+            is UiEvent.OnStopMonitoringConfirmed, UiEvent.OnStartMonitoringClicked, UiEvent.OnUndoMonitoringClicked ->
+                onMonitoringEvent(event)
             is UiEvent.OnOpenRuleTraceClicked -> openRuleTrace(event.ruleId)
+        }
+    }
+
+    private fun onMonitoringEvent(event: UiEvent) {
+        when (event) {
+            is UiEvent.OnStopMonitoringConfirmed -> stopMonitoring()
+            is UiEvent.OnStartMonitoringClicked -> startMonitoring()
+            is UiEvent.OnUndoMonitoringClicked -> undoMonitoringChange()
+            else -> Unit
         }
     }
 
@@ -108,6 +131,9 @@ class NotificationDetailViewModel @Inject constructor(
         previewJob?.cancel()
         applyJob?.cancel()
         notRunJob?.cancel()
+        monitoringJob?.cancel()
+        monitoringJob = null
+        lastMonitoringChange = null
         isDeletingByUser = false
         setState { UiState() }
 
@@ -171,6 +197,7 @@ class NotificationDetailViewModel @Inject constructor(
                 preview = if (notification.isContentRedacted) null else preview,
             )
         }
+        observeMonitoring(notification.packageName)
         loadRulesNotRun(notification.id)
     }
 
@@ -190,6 +217,70 @@ class NotificationDetailViewModel @Inject constructor(
                     Timber.w(e, "Failed to explain the rules that did not run for notification $id")
                     setState { copy(notRunStatus = NotRunStatus.FAILED) }
                 }
+        }
+    }
+
+    /** Tracks whether the app is monitored (an enabled `selected_apps` row, what the listener service filters on). */
+    private fun observeMonitoring(packageName: String) {
+        if (monitoringJob != null) return
+        monitoringJob = viewModelScope.launch(ioDispatcher) {
+            selectedAppRepository.observeEnabledApps()
+                .map { apps -> apps.any { it.packageName == packageName } }
+                .distinctUntilChanged()
+                .catch { e -> Timber.e(e, "Failed to observe monitored apps") }
+                .collect { monitored -> setState { copy(isAppMonitored = monitored) } }
+        }
+    }
+
+    private fun stopMonitoring() {
+        val notification = uiState.value.notification ?: return
+        viewModelScope.launch(ioDispatcher) {
+            val previous = selectedAppRepository.getApp(notification.packageName).getOrNull()
+            selectedAppRepository.removeApp(notification.packageName)
+                .onSuccess {
+                    lastMonitoringChange = MonitoringChange(notification.packageName, started = false, previous = previous)
+                    sendEffect(UiEffect.MonitoringChanged(started = false, appName = notification.appName))
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to stop monitoring ${notification.packageName}")
+                    sendEffect(UiEffect.ShowMessage(Message.MONITORING_CHANGE_FAILED))
+                }
+        }
+    }
+
+    private fun startMonitoring() {
+        val notification = uiState.value.notification ?: return
+        viewModelScope.launch(ioDispatcher) {
+            val app = SelectedApp(packageName = notification.packageName, appName = notification.appName, isEnabled = true)
+            selectedAppRepository.addApp(app)
+                .onSuccess {
+                    lastMonitoringChange = MonitoringChange(notification.packageName, started = true, previous = null)
+                    sendEffect(UiEffect.MonitoringChanged(started = true, appName = notification.appName))
+                }
+                .onFailure { e ->
+                    Timber.e(e, "Failed to start monitoring ${notification.packageName}")
+                    sendEffect(UiEffect.ShowMessage(Message.MONITORING_CHANGE_FAILED))
+                }
+        }
+    }
+
+    private fun undoMonitoringChange() {
+        val change = lastMonitoringChange ?: return
+        lastMonitoringChange = null
+        viewModelScope.launch(ioDispatcher) {
+            val result = if (change.started) {
+                selectedAppRepository.removeApp(change.packageName)
+            } else {
+                val restored = change.previous ?: SelectedApp(
+                    packageName = change.packageName,
+                    appName = uiState.value.notification?.appName.orEmpty(),
+                )
+                selectedAppRepository.addApp(restored)
+            }
+            result.onFailure { e ->
+                Timber.e(e, "Failed to undo monitoring change for ${change.packageName}")
+                sendEffect(UiEffect.ShowMessage(Message.MONITORING_CHANGE_FAILED))
+            }
         }
     }
 

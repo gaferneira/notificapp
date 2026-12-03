@@ -48,6 +48,7 @@ object NotificationDetailContract {
         EXTRACTED_DATA_UPDATED,
         UPDATE_FAILED,
         DELETE_FAILED,
+        MONITORING_CHANGE_FAILED,
     }
 
     /** One line explaining why a rule that covers this notification's app did not run on it. */
@@ -138,6 +139,8 @@ object NotificationDetailContract {
         /** Rules covering this app that did not run on this notification, by name; meaningful once [notRunStatus] is LOADED. */
         val rulesNotRun: List<NotRunRuleUi> = emptyList(),
         val notRunStatus: NotRunStatus = NotRunStatus.LOADING,
+        /** Whether this notification's app is currently monitored (enabled); `null` until known. */
+        val isAppMonitored: Boolean? = null,
     ) {
         val isLoading: Boolean get() = loadStatus == LoadStatus.LOADING
 
@@ -242,6 +245,15 @@ object NotificationDetailContract {
         /** Retry the "rules that didn't run" analysis after it failed. */
         data object OnRetryNotRunClicked : UiEvent()
 
+        /** Stop monitoring this notification's app (the UI confirms first). */
+        data object OnStopMonitoringConfirmed : UiEvent()
+
+        /** Start monitoring this notification's app again. */
+        data object OnStartMonitoringClicked : UiEvent()
+
+        /** Revert the last start/stop of monitoring (offered by the snackbar). */
+        data object OnUndoMonitoringClicked : UiEvent()
+
         /** Open the rule check of a rule that matched (why it ran). */
         data class OnOpenRuleTraceClicked(val ruleId: String) : UiEvent()
     }
@@ -255,6 +267,9 @@ object NotificationDetailContract {
 
         /** Launch [packageName]; the UI resolves the launch intent and handles "not launchable". */
         data class OpenApp(val packageName: String) : UiEffect()
+
+        /** Monitoring of [appName] was just stopped ([started] false) or started; the UI offers Undo. */
+        data class MonitoringChanged(val started: Boolean, val appName: String) : UiEffect()
 
         /** Show transient feedback. */
         data class ShowMessage(val message: Message) : UiEffect()
