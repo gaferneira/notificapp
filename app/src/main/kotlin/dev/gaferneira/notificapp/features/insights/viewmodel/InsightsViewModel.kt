@@ -69,7 +69,11 @@ class InsightsViewModel @Inject constructor(
             InsightsEvent.OnFullListSheetDismiss,
             InsightsEvent.OnAttentionClick,
             InsightsEvent.OnAttentionSheetDismiss,
+            InsightsEvent.OnMutedWarningsClick,
+            InsightsEvent.OnMutedSheetDismiss,
             -> onSheetEvent(event)
+            is InsightsEvent.OnMuteWarning -> mute(event)
+            is InsightsEvent.OnUnmuteWarning -> unmute(event)
         }
     }
 
@@ -80,7 +84,7 @@ class InsightsViewModel @Inject constructor(
     }
 
     private fun closeListSheets() {
-        setState { copy(fullListSheet = null, isAttentionSheetOpen = false) }
+        setState { copy(fullListSheet = null, isAttentionSheetOpen = false, isMutedSheetOpen = false) }
     }
 
     private fun onValuesEvent(event: InsightsEvent) {
@@ -98,8 +102,28 @@ class InsightsViewModel @Inject constructor(
             InsightsEvent.OnFullListSheetDismiss -> setState { copy(fullListSheet = null) }
             InsightsEvent.OnAttentionClick -> setState { copy(isAttentionSheetOpen = true) }
             InsightsEvent.OnAttentionSheetDismiss -> setState { copy(isAttentionSheetOpen = false) }
+            // The muted sheet replaces the attention sheet; dismissing it returns there.
+            InsightsEvent.OnMutedWarningsClick -> setState { copy(isAttentionSheetOpen = false, isMutedSheetOpen = true) }
+            InsightsEvent.OnMutedSheetDismiss -> setState { copy(isMutedSheetOpen = false, isAttentionSheetOpen = true) }
             else -> Unit
         }
+    }
+
+    private fun mute(event: InsightsEvent.OnMuteWarning) {
+        viewModelScope.launch {
+            insightsRepository.muteWarning(event.type, event.ruleId, event.duration).onFailure(::reportMuteFailure)
+        }
+    }
+
+    private fun unmute(event: InsightsEvent.OnUnmuteWarning) {
+        viewModelScope.launch {
+            insightsRepository.unmuteWarning(event.type, event.ruleId).onFailure(::reportMuteFailure)
+        }
+    }
+
+    private fun reportMuteFailure(e: Throwable) {
+        Timber.e(e, "Failed to update muted warning")
+        sendEffect(InsightsEffect.ShowError(UiText.StringResource(R.string.insights_mute_error)))
     }
 
     private fun seeAll() {
@@ -184,7 +208,19 @@ class InsightsViewModel @Inject constructor(
                 .flatMapLatest { selected -> insightsRepository.observeSummary(selected) }
                 .collect { result ->
                     result
-                        .onSuccess { summary -> setState { copy(summary = summary, isLoading = false, error = null) } }
+                        .onSuccess { summary ->
+                            // The muted sheet has nothing left to show once the last warning is unmuted: back to the attention sheet.
+                            setState {
+                                val mutedGone = isMutedSheetOpen && summary.mutedItems.isEmpty()
+                                copy(
+                                    summary = summary,
+                                    isLoading = false,
+                                    error = null,
+                                    isMutedSheetOpen = isMutedSheetOpen && !mutedGone,
+                                    isAttentionSheetOpen = isAttentionSheetOpen || mutedGone,
+                                )
+                            }
+                        }
                         .onFailure { e ->
                             Timber.e(e, "Failed to load insights")
                             handleLoadFailure()

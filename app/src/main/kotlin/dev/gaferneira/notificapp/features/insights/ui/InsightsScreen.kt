@@ -242,6 +242,7 @@ private fun InsightsLoaded(
         }
         uiState.fullListSheet?.let { InsightsFullListSheet(tab = it, summary = summary, onEvent = onEvent) }
         if (uiState.isAttentionSheetOpen) InsightsAttentionSheet(attention = uiState.attention, onEvent = onEvent)
+        if (uiState.isMutedSheetOpen) InsightsMutedSheet(muted = uiState.attention.mutedItems, onEvent = onEvent)
         // While a period switch or retry refreshes data already on screen, keep it and fade it (nothing is disabled).
         val contentAlpha by animateFloatAsState(if (uiState.isLoading) REFRESHING_ALPHA else 1f, label = "insightsRefreshAlpha")
         if (uiState.isGlobalEmpty) {

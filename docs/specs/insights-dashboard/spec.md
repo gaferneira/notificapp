@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines the Insights dashboard, the Data tab (bottom-nav label "Insights"): a compact, at-a-glance, on-device summary of what rules did over a selectable period, with drill-downs to the Inbox, Rule Details, Webhooks and the Extracted data browser. All figures exclude dry-run executions and update live as data changes. The screen is a single scrolling column: stats card, attention row (only with issues), activity card, breakdown card.
+Defines the Insights dashboard, the Data tab (bottom-nav label "Insights"): a compact, at-a-glance, on-device summary of what rules did over a selectable period, with drill-downs to the Inbox, Rule Details, Webhooks and the Extracted data browser. All figures exclude dry-run executions and update live as data changes. The screen is a single scrolling column: stats card, attention row (only with issues or muted warnings), activity card, breakdown card.
 
 ## Requirements
 
 ### Requirement: Period dropdown
 
-The top bar SHALL offer a dropdown with the options "7 days", "30 days", "90 days" and "Custom range" (default 7 days). A preset covers the last N local calendar days, today included. "Custom range" SHALL open a date range picker (title "Select dates", Apply / Cancel) in which future days are not selectable; a single tapped day is a one-day range and Apply is disabled until a day is chosen. Applying SHALL select a custom period covering the first through the last chosen local day, inclusive; the dropdown then SHALL show the range as a localized short date range (for example "1/5/26 – 1/12/26") instead of a preset label. Every period-based figure SHALL be bounded on both ends (start of the first day, inclusive, to the start of the day after the last day, exclusive), and the Activity chart SHALL have exactly one bar per day of the range (bars are labeled with weekday names for ranges of up to 7 days, day of month otherwise). A custom range longer than 366 days SHALL keep its end day and have its start moved up to 366 days. The selected period SHALL survive process recreation (saved state). Selecting a different period SHALL recompute the period-based content, close the full-list sheet and dismiss the action breakdown sheet (its rows belong to the old period); selecting the already-selected period SHALL do nothing. The dropdown SHALL NOT be shown in the full-screen error state. The quiet-rules logic of the attention row always uses its own fixed 30-day window and is unaffected by the selected period.
+The top bar SHALL offer a dropdown with the options "7 days", "30 days", "90 days" and "Custom range" (default 7 days). A preset covers the last N local calendar days, today included. "Custom range" SHALL open a date range picker (title "Select dates", Apply / Cancel) in which future days are not selectable; a single tapped day is a one-day range and Apply is disabled until a day is chosen. Applying SHALL select a custom period covering the first through the last chosen local day, inclusive; the dropdown then SHALL show the range as a localized short date range (for example "1/5/26 – 1/12/26") instead of a preset label. Every period-based figure SHALL be bounded on both ends (start of the first day, inclusive, to the start of the day after the last day, exclusive), and the Activity chart SHALL have exactly one bar per day of the range (bars are labeled with weekday names for ranges of up to 7 days, day of month otherwise). A custom range longer than 366 days SHALL keep its end day and have its start moved up to 366 days. The selected period SHALL survive process recreation (saved state). Selecting a different period SHALL recompute the period-based content, close the full-list sheet and dismiss the action breakdown sheet (its rows belong to the old period); selecting the already-selected period SHALL do nothing. The dropdown SHALL NOT be shown in the full-screen error state. Rule warnings use their own fixed windows and are unaffected by the selected period.
 
 #### Scenario: Switching to 30 days
 - GIVEN Insights shows the 7 day period
@@ -52,10 +52,10 @@ The screen SHALL show one card with four stats in a single row, in this order: C
 
 ### Requirement: Attention row
 
-Below the stats card the screen SHALL show a single attention row, only when at least one of these holds: a webhook is failing (its last delivery status is Config error or Unreachable, or it has more than zero pending retries), an enabled rule last saved (the later of created and edited) more than 7 days ago has no non-dry-run execution since then, looking back at most 30 days (a quiet rule; independent of the selected period), or at least one action failed in the period. The row SHALL summarise only the non-empty parts in one line, for example "2 webhooks failing · 3 quiet rules · 4 failed actions". The row SHALL be hidden when none of the three holds. Tapping the row SHALL always open the "Needs attention" bottom sheet, which lists: one row for all failing webhooks (title with the count, subtitle with their names) that opens the webhook list; one row for failed actions that opens the action breakdown sheet for every action type; and one row per quiet rule ("No runs in the last N days", where N is the days since the rule was created or last edited, at least 1 and capped at 30) that opens that rule's Rule Details. Choosing a row closes the Needs attention sheet before navigating or opening the next sheet.
+Below the stats card the screen SHALL show a single attention row, only when at least one of these holds: a webhook is failing (its last delivery status is Config error or Unreachable, or it has more than zero pending retries), at least one action failed in the period, at least one unmuted per-rule warning applies (see "Rule warnings"), or at least one warning is muted. The row SHALL summarise only the non-empty parts in one line, for example "2 webhooks failing · 3 quiet rules · 1 rule warning · 4 failed actions · 2 muted" ("N rule warnings" counts every unmuted warning that is not a quiet rule). The row SHALL be hidden when none of these holds. Tapping the row SHALL always open the "Needs attention" bottom sheet, which lists: one row for all failing webhooks (title with the count, subtitle with their names) that opens the webhook list; one row for failed actions that opens the action breakdown sheet for every action type; and one row per unmuted rule warning (rule name plus a reason line, with a leading icon per warning type and an overflow menu) that opens that rule's Rule Details. When any warning is muted the sheet SHALL end with an "N muted" link that opens the "Muted warnings" sheet. Choosing a row closes the Needs attention sheet before navigating or opening the next sheet. Webhook and failed-action rows are not per-rule and cannot be muted.
 
 #### Scenario: Healthy dashboard
-- GIVEN no webhook is failing, no enabled rule is quiet and no action failed
+- GIVEN no webhook is failing, no rule warning applies, no action failed and nothing is muted
 - WHEN Insights is displayed
 - THEN no attention row is shown
 
@@ -69,20 +69,8 @@ Below the stats card the screen SHALL show a single attention row, only when at 
 - WHEN Insights is displayed
 - THEN it counts as a failing webhook in the attention row
 
-#### Scenario: Quiet rule independent of the period
-- GIVEN an enabled rule has not run in 30 days
-- WHEN Insights is displayed with either period
-- THEN the attention row counts it as a quiet rule
-
-#### Scenario: Recently saved rule is not quiet yet
-- GIVEN an enabled rule was created or edited 2 days ago and has not run since
-- WHEN Insights is displayed
-- THEN it is not counted as a quiet rule
-- AND it becomes quiet once 7 days have passed since that save without a run
-- AND its row reads "No runs in the last N days" with N the days since that save (e.g. 10 for a rule created 10 days ago), never more than 30
-
-#### Scenario: Opening a quiet rule
-- GIVEN the Needs attention sheet is open with a quiet rule listed
+#### Scenario: Opening a rule warning
+- GIVEN the Needs attention sheet is open with a rule warning listed
 - WHEN the user taps that rule
 - THEN the sheet closes and Rule Details for that rule opens
 
@@ -95,6 +83,63 @@ Below the stats card the screen SHALL show a single attention row, only when at 
 - GIVEN the Needs attention sheet is open and a webhook is failing
 - WHEN the user taps the webhooks row
 - THEN the sheet closes and the webhook list opens
+
+### Requirement: Rule warnings
+
+Per-rule warnings are independent of the selected period and each uses its own fixed window. A warning is identified by its type and rule. The types are:
+
+- Quiet rule: an enabled rule last saved (the later of created and edited) more than 7 days ago with no non-dry-run execution since then, looking back at most 30 days. Reason: "No runs in the last N days", N being the days since that save (at least 1, capped at 30).
+- Unmonitored app: an enabled include-mode rule with a target app that is missing from the selected apps or disabled there (exclude-mode and all-apps rules are never flagged). Reason: "Targets apps that are no longer monitored: A, B" (app name, or the package name when the app is not in the selected apps).
+- Long dry run: an enabled rule in dry run whose last save (the later of created and edited) was more than 14 days ago. Dry run has no timestamp of its own, so the last save is used as "in dry run since"; any edit restarts the count. Reason: "In dry run for N days".
+- Too broad: an enabled rule whose non-dry-run runs in the last 30 days exceed 30% of all notifications captured in those 30 days, only when at least 20 notifications were captured. Reason: "Matched P% of notifications in 30 days (M of T)".
+- Failing actions: an existing rule with at least 3 failed action outcomes (non-dry-run executions) in the last 7 days. Reason: "N failed actions in the last 7 days".
+
+#### Scenario: Recently saved rule is not quiet yet
+- GIVEN an enabled rule was created or edited 2 days ago and has not run since
+- WHEN Insights is displayed
+- THEN it is not a quiet-rule warning
+- AND it becomes one once 7 days have passed since that save without a run, with a reason "No runs in the last N days" (N the days since that save, never more than 30)
+
+#### Scenario: Quiet rule independent of the period
+- GIVEN an enabled rule has not run in 30 days
+- WHEN Insights is displayed with either period
+- THEN it is listed as a quiet rule
+
+#### Scenario: Rule on an app that is no longer monitored
+- GIVEN an include-mode rule targets an app the user removed from the monitored apps
+- WHEN Insights is displayed
+- THEN a warning for that rule names the unmonitored app
+
+#### Scenario: Rule too broad
+- GIVEN 40 notifications were captured in the last 30 days and a rule ran for 13 of them
+- WHEN Insights is displayed
+- THEN a warning reads "Matched 33% of notifications in 30 days (13 of 40)"
+- AND with only 19 captured notifications no rule is flagged
+
+#### Scenario: Repeated action failures
+- GIVEN a rule had 3 failed actions in the last 7 days
+- WHEN Insights is displayed
+- THEN a failing-actions warning is listed for it, but not for a rule with 2
+
+### Requirement: Muting warnings
+
+Every rule warning row SHALL have an overflow menu with "Mute for 30 days" and "Mute always". A mute is keyed by warning type and rule and stored on-device in the user preferences (`mutedWarnings`: type, rule id, optional mute end; none means forever; an additive field with an empty default, included in backups). A muted warning is removed from the Needs attention list and the attention summary and counted in "N muted"; a mute of one type never hides another type of the same rule. A timed mute SHALL stop applying once its end passes, so the warning reappears on its own (the end is checked against the clock resolved when the dashboard is observed, so it takes effect the next time Insights is opened or re-observed). Muting again replaces the earlier mute of the same warning and drops expired mutes. Mutes whose rule was deleted, or whose warning no longer applies, are inert and simply never shown. The "Muted warnings" sheet SHALL list every muted warning that currently applies, with its reason line and an "Unmute" button; unmuting the last one returns to the Needs attention sheet; dismissing the sheet also returns there. A failed mute or unmute shows a transient error and changes nothing.
+
+#### Scenario: Muting for 30 days
+- GIVEN the Needs attention sheet lists a warning for rule "Bank"
+- WHEN the user opens its menu and chooses "Mute for 30 days"
+- THEN the warning leaves the list and "1 muted" appears
+- AND it returns on its own after 30 days if it still applies
+
+#### Scenario: Muting always and unmuting
+- GIVEN the user chose "Mute always" for a warning
+- WHEN the user opens "1 muted" and taps "Unmute"
+- THEN the warning is listed again in Needs attention
+
+#### Scenario: Only muted warnings remain
+- GIVEN every warning is muted and nothing else needs attention
+- WHEN Insights is displayed
+- THEN the attention row reads "N muted" and opens the Needs attention sheet with only the "N muted" link
 
 ### Requirement: Activity chart card
 
@@ -186,7 +231,7 @@ The action breakdown sheet SHALL list, per rule that produced action results in 
 
 ### Requirement: Removed sections
 
-The screen SHALL NOT show a "Browse extracted data" button, a separate "Webhook health" section, a separate "Quiet rules" section, a period toggle, an "N failed" line under the Actions stat, or a "top 5" limit on rules and apps. Webhook and quiet-rule problems surface only through the attention row; the Extracted data browser is reached through the Values stat, the Values tab rows and the Values "See all".
+The screen SHALL NOT show a "Browse extracted data" button, a separate "Webhook health" section, a separate "Quiet rules" section, a period toggle, an "N failed" line under the Actions stat, or a "top 5" limit on rules and apps. Webhook and rule problems surface only through the attention row; the Extracted data browser is reached through the Values stat, the Values tab rows and the Values "See all".
 
 #### Scenario: No standalone browse button
 - GIVEN Insights shows content

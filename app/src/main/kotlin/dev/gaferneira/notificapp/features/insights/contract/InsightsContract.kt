@@ -4,10 +4,12 @@ import androidx.compose.runtime.Immutable
 import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
+import dev.gaferneira.notificapp.domain.model.AttentionItem
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
-import dev.gaferneira.notificapp.domain.model.QuietRule
+import dev.gaferneira.notificapp.domain.model.MuteDuration
 import dev.gaferneira.notificapp.domain.model.TrendMetric
+import dev.gaferneira.notificapp.domain.model.WarningType
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
 import dev.gaferneira.notificapp.domain.model.WebhookHealth
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
@@ -35,6 +37,8 @@ data class InsightsUiState(
     /** The full-list ("See all") sheet for this tab; null while it is closed. Never [InsightsBreakdownTab.VALUES]. */
     val fullListSheet: InsightsBreakdownTab? = null,
     val isAttentionSheetOpen: Boolean = false,
+    /** The muted-warnings sheet (unmute); only ever open while there is something muted. */
+    val isMutedSheetOpen: Boolean = false,
 ) {
     /** Things that need the user's attention, derived from [summary]; empty when there is no summary. */
     val attention: InsightsAttention
@@ -55,22 +59,29 @@ data class InsightsUiState(
 enum class InsightsBreakdownTab { RULES, APPS, ACTIONS, VALUES }
 
 /**
- * What needs attention: webhooks that are failing or have queued retries, enabled rules that went
- * quiet, and failed actions. [hasIssues] is false when everything is healthy (the row is hidden).
+ * What needs attention: webhooks that are failing or have queued retries, per-rule warnings ([items],
+ * muted ones excluded) and failed actions. [hasIssues] is false when everything is healthy; the row
+ * stays visible while [mutedItems] exist, so they can be reviewed and unmuted.
  */
 @Immutable
 data class InsightsAttention(
     val failingWebhooks: ImmutableList<WebhookHealth> = persistentListOf(),
-    val quietRules: ImmutableList<QuietRule> = persistentListOf(),
+    val items: ImmutableList<AttentionItem> = persistentListOf(),
+    val mutedItems: ImmutableList<AttentionItem> = persistentListOf(),
     val failedActions: Int = 0,
 ) {
     val hasIssues: Boolean
-        get() = failingWebhooks.isNotEmpty() || quietRules.isNotEmpty() || failedActions > 0
+        get() = failingWebhooks.isNotEmpty() || items.isNotEmpty() || failedActions > 0
+
+    /** Whether the attention row is shown at all. */
+    val isVisible: Boolean
+        get() = hasIssues || mutedItems.isNotEmpty()
 
     companion object {
         fun from(summary: InsightsSummary): InsightsAttention = InsightsAttention(
             failingWebhooks = summary.webhooks.filter { it.isFailing() }.toImmutableList(),
-            quietRules = summary.quietRules,
+            items = summary.attentionItems,
+            mutedItems = summary.mutedItems,
             failedActions = summary.actionOutcomes.values.sumOf { it.failed },
         )
 
@@ -114,6 +125,16 @@ sealed interface InsightsEvent {
     data object OnFullListSheetDismiss : InsightsEvent
     data object OnAttentionClick : InsightsEvent
     data object OnAttentionSheetDismiss : InsightsEvent
+
+    /** Hide the [type] warning of [ruleId] for [duration]. */
+    data class OnMuteWarning(val type: WarningType, val ruleId: String, val duration: MuteDuration) : InsightsEvent
+
+    /** Show a muted warning again. */
+    data class OnUnmuteWarning(val type: WarningType, val ruleId: String) : InsightsEvent
+
+    /** The "N muted" link of the attention sheet: opens the muted-warnings sheet. */
+    data object OnMutedWarningsClick : InsightsEvent
+    data object OnMutedSheetDismiss : InsightsEvent
 }
 
 sealed interface InsightsEffect {

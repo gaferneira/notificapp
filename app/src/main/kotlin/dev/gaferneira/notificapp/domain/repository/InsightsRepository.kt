@@ -4,6 +4,8 @@ import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
+import dev.gaferneira.notificapp.domain.model.MuteDuration
+import dev.gaferneira.notificapp.domain.model.WarningType
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.Flow
 
@@ -23,4 +25,10 @@ interface InsightsRepository {
      * type; null covers all of them. Failures are emitted like [observeSummary].
      */
     fun observeActionBreakdown(type: ActionType?, period: InsightsPeriod): Flow<Result<ImmutableList<ActionBreakdownRow>>>
+
+    /** Mute the [type] warning of [ruleId] for [duration]; it stops showing in [InsightsSummary.attentionItems] and moves to `mutedItems`. */
+    suspend fun muteWarning(type: WarningType, ruleId: String, duration: MuteDuration): Result<Unit>
+
+    /** Undo [muteWarning]; the warning shows again if it still applies. */
+    suspend fun unmuteWarning(type: WarningType, ruleId: String): Result<Unit>
 }

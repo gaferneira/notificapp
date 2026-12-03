@@ -1611,6 +1611,34 @@
         <item quantity="many">%d de acciones fallidas</item>
         <item quantity="other">%d acciones fallidas</item>
     </plurals>
+    <plurals name="insights_attention_rule_warnings">
+        <item quantity="one">%d aviso de regla</item>
+        <item quantity="many">%d de avisos de reglas</item>
+        <item quantity="other">%d avisos de reglas</item>
+    </plurals>
+    <plurals name="insights_attention_muted">
+        <item quantity="one">%d silenciado</item>
+        <item quantity="many">%d de silenciados</item>
+        <item quantity="other">%d silenciados</item>
+    </plurals>
+    <string name="insights_attention_unmonitored_hint">Apunta a apps que ya no se monitorean: %s</string>
+    <plurals name="insights_attention_dry_run_hint">
+        <item quantity="one">En modo de prueba desde hace %d día</item>
+        <item quantity="many">En modo de prueba desde hace %d de días</item>
+        <item quantity="other">En modo de prueba desde hace %d días</item>
+    </plurals>
+    <string name="insights_attention_too_broad_hint">Coincidió con el %1$d%% de las notificaciones en 30 días (%2$d de %3$d)</string>
+    <plurals name="insights_attention_failing_actions_hint">
+        <item quantity="one">%d acción fallida en los últimos 7 días</item>
+        <item quantity="many">%d de acciones fallidas en los últimos 7 días</item>
+        <item quantity="other">%d acciones fallidas en los últimos 7 días</item>
+    </plurals>
+    <string name="insights_attention_mute_options">Opciones de silenciado</string>
+    <string name="insights_attention_mute_30_days">Silenciar por 30 días</string>
+    <string name="insights_attention_mute_always">Silenciar siempre</string>
+    <string name="insights_attention_unmute">Dejar de silenciar</string>
+    <string name="insights_muted_sheet_title">Avisos silenciados</string>
+    <string name="insights_mute_error">No se pudo actualizar el aviso silenciado</string>
     <string name="insights_tab_rules">Reglas</string>
     <string name="insights_tab_apps">Apps</string>
     <string name="insights_tab_actions">Acciones</string>

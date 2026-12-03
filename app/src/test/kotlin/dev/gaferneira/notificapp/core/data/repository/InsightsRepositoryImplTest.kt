@@ -8,29 +8,35 @@ import dev.gaferneira.notificapp.core.data.local.dao.QuietRuleRow
 import dev.gaferneira.notificapp.core.data.local.dao.RuleDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleExecutionDao
 import dev.gaferneira.notificapp.core.data.local.dao.RuleOutcomesRow
+import dev.gaferneira.notificapp.core.data.local.dao.UnmonitoredTargetRow
 import dev.gaferneira.notificapp.core.data.local.dao.WebhookDeliveryDao
 import dev.gaferneira.notificapp.core.data.local.dao.WebhookPendingCount
 import dev.gaferneira.notificapp.core.notification.action.CurrentTimeProvider
 import dev.gaferneira.notificapp.domain.model.ActionBreakdownRow
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.AppActivity
+import dev.gaferneira.notificapp.domain.model.AttentionItem
 import dev.gaferneira.notificapp.domain.model.FieldTotal
 import dev.gaferneira.notificapp.domain.model.InsightsPeriod
 import dev.gaferneira.notificapp.domain.model.InsightsSummary
+import dev.gaferneira.notificapp.domain.model.MuteDuration
 import dev.gaferneira.notificapp.domain.model.OutcomeCounts
-import dev.gaferneira.notificapp.domain.model.QuietRule
 import dev.gaferneira.notificapp.domain.model.RuleActivity
 import dev.gaferneira.notificapp.domain.model.RuleField
 import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.TrendPoint
+import dev.gaferneira.notificapp.domain.model.WarningType
 import dev.gaferneira.notificapp.domain.model.Webhook
 import dev.gaferneira.notificapp.domain.model.WebhookDeliveryStatus
+import dev.gaferneira.notificapp.domain.model.preferences.MutedWarning
+import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import dev.gaferneira.notificapp.testutil.fakes.FakeWebhookRepository
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +64,7 @@ class InsightsRepositoryImplTest {
     private val deliveryDao = mockk<WebhookDeliveryDao> {
         every { observeUnresolvedCounts() } returns pendingCounts
     }
+    private val userPreferences = FakeUserPreferencesRepository()
     private val currentTimeProvider = mockk<CurrentTimeProvider> {
         every { nowEpochMillis() } returns NOW
     }
@@ -69,6 +76,7 @@ class InsightsRepositoryImplTest {
         ruleDao = ruleDao,
         webhookRepository = webhookRepository,
         webhookDeliveryDao = deliveryDao,
+        userPreferencesRepository = userPreferences,
         currentTimeProvider = currentTimeProvider,
         ioDispatcher = UnconfinedTestDispatcher(testScheduler),
     )
@@ -83,6 +91,9 @@ class InsightsRepositoryImplTest {
         totals: List<FieldTotal> = emptyList(),
         topRules: List<RuleActivity> = emptyList(),
         quiet: List<QuietRuleRow> = emptyList(),
+        dryRun: List<QuietRuleRow> = emptyList(),
+        unmonitored: List<UnmonitoredTargetRow> = emptyList(),
+        runCounts: List<RuleActivity> = emptyList(),
         topApps: List<AppActivity> = emptyList(),
         outcomes: List<String> = emptyList(),
         dailyFlow: Flow<List<TrendPoint>> = flowOf(daily),
@@ -103,6 +114,9 @@ class InsightsRepositoryImplTest {
         every { extractedFieldValueDao.observeNumericTotalsBetween(any(), any()) } returns flowOf(totals)
         every { ruleExecutionDao.observeTopRulesBetween(any(), any(), any()) } returns flowOf(topRules)
         every { ruleDao.observeQuietRulesSince(any(), any()) } returns flowOf(quiet)
+        every { ruleDao.observeDryRunRulesSavedBefore(any()) } returns flowOf(dryRun)
+        every { ruleDao.observeUnmonitoredTargets() } returns flowOf(unmonitored)
+        every { ruleExecutionDao.observeEnabledRuleRunCountsSince(any()) } returns flowOf(runCounts)
         every { notificationDao.observeTopAppsBetween(any(), any(), any()) } returns flowOf(topApps)
         every { ruleExecutionDao.observeActionResultsBetween(any(), any()) } returns flowOf(outcomes)
     }
@@ -182,10 +196,10 @@ class InsightsRepositoryImplTest {
         val result = summary()
 
         result.windowStart shouldBe LocalDate.of(2026, 3, 9).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        bounds shouldBe List(4) { result.windowStart }
+        bounds.filter { it != NOW - THIRTY_DAYS_MILLIS } shouldBe List(4) { result.windowStart }
         // Upper bound is the local midnight after today, so the whole current day counts.
         result.windowEnd shouldBe LocalDate.of(2026, 3, 16).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        untilBounds shouldBe List(4) { result.windowEnd }
+        untilBounds.filter { it != NOW + 1 } shouldBe List(4) { result.windowEnd }
     }
 
     @Test
@@ -205,8 +219,9 @@ class InsightsRepositoryImplTest {
         val zone = ZoneId.systemDefault()
         result.windowStart shouldBe first.atStartOfDay(zone).toInstant().toEpochMilli()
         result.windowEnd shouldBe last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        sinceBounds shouldBe List(4) { result.windowStart }
-        untilBounds shouldBe List(4) { result.windowEnd }
+        // The too-broad warning has its own fixed 30-day window (NOW-30d .. NOW+1), not the period.
+        sinceBounds.filter { it != NOW - THIRTY_DAYS_MILLIS } shouldBe List(4) { result.windowStart }
+        untilBounds.filter { it != NOW + 1 } shouldBe List(4) { result.windowEnd }
     }
 
     @Test
@@ -322,7 +337,7 @@ class InsightsRepositoryImplTest {
         val sevenDays = summary(InsightsPeriod.DAYS_7)
         summary(InsightsPeriod.DAYS_30)
 
-        sevenDays.quietRules shouldBe listOf(QuietRule("q", "Quiet", 30))
+        sevenDays.attentionItems shouldBe listOf(AttentionItem.QuietRule("q", "Quiet", 30))
         quietSince shouldBe listOf(NOW - THIRTY_DAYS_MILLIS, NOW - THIRTY_DAYS_MILLIS)
     }
 
@@ -341,14 +356,165 @@ class InsightsRepositoryImplTest {
     fun `given a rule saved 10 days ago, when observing, then its quiet span is 10 days`() = runTest {
         stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 10 * DAY_MILLIS - 5_000L)))
 
-        summary().quietRules shouldBe listOf(QuietRule("q", "Quiet", 10))
+        summary().attentionItems shouldBe listOf(AttentionItem.QuietRule("q", "Quiet", 10))
     }
 
     @Test
     fun `given a rule saved over 30 days ago, when observing, then its quiet span is capped at the window`() = runTest {
         stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 90 * DAY_MILLIS)))
 
-        summary().quietRules shouldBe listOf(QuietRule("q", "Quiet", 30))
+        summary().attentionItems shouldBe listOf(AttentionItem.QuietRule("q", "Quiet", 30))
+    }
+
+    @Test
+    fun `given an include-mode rule on unmonitored apps, when observing, then one item lists its apps`() = runTest {
+        stubDaos(
+            unmonitored = listOf(
+                UnmonitoredTargetRow("r1", "Bank", "com.bank", "Bank App"),
+                UnmonitoredTargetRow("r1", "Bank", "com.old", "com.old"),
+                UnmonitoredTargetRow("r2", "Chat", "com.chat", "Chat"),
+            ),
+        )
+
+        summary().attentionItems shouldBe listOf(
+            AttentionItem.UnmonitoredApp("r1", "Bank", persistentListOf("Bank App", "com.old")),
+            AttentionItem.UnmonitoredApp("r2", "Chat", persistentListOf("Chat")),
+        )
+    }
+
+    @Test
+    fun `given a dry-run rule saved 20 days ago, when observing, then it is flagged with its dry-run span`() = runTest {
+        val savedBefore = mutableListOf<Long>()
+        stubDaos(dryRun = listOf(QuietRuleRow("d", "Trial", NOW - 20 * DAY_MILLIS - 5_000L)))
+        every { ruleDao.observeDryRunRulesSavedBefore(capture(savedBefore)) } returns flowOf(listOf(QuietRuleRow("d", "Trial", NOW - 20 * DAY_MILLIS - 5_000L)))
+
+        summary().attentionItems shouldBe listOf(AttentionItem.LongDryRun("d", "Trial", 20))
+        savedBefore.single() shouldBe NOW - 14 * DAY_MILLIS
+    }
+
+    @Test
+    fun `given a rule matching over 30 percent of 40 notifications, when observing, then it is too broad`() = runTest {
+        stubDaos(captured = 40, runCounts = listOf(RuleActivity("b", "Broad", 13), RuleActivity("n", "Narrow", 12)))
+
+        summary().attentionItems shouldBe listOf(AttentionItem.TooBroad("b", "Broad", matched = 13, total = 40, percent = 33))
+    }
+
+    @Test
+    fun `given fewer than 20 notifications, when observing, then no rule is too broad`() = runTest {
+        stubDaos(captured = 19, runCounts = listOf(RuleActivity("b", "Broad", 19)))
+
+        summary().attentionItems shouldBe emptyList()
+    }
+
+    @Test
+    fun `given the too-broad window, when observing, then it covers the last 30 days of notifications and runs`() = runTest {
+        stubDaos()
+        val sinceRuns = mutableListOf<Long>()
+        every { ruleExecutionDao.observeEnabledRuleRunCountsSince(capture(sinceRuns)) } returns flowOf(emptyList())
+
+        summary()
+
+        sinceRuns.single() shouldBe NOW - THIRTY_DAYS_MILLIS
+        verify { notificationDao.observeCountBetween(NOW - THIRTY_DAYS_MILLIS, NOW + 1) }
+    }
+
+    @Test
+    fun `given a rule with 3 failed actions in 7 days, when observing, then it is flagged but 2 is not`() = runTest {
+        stubDaos(
+            ruleOutcomes = listOf(
+                RuleOutcomesRow("f", "Flaky", results(WEBHOOK to "FAILED", WEBHOOK to "SUCCESS")),
+                RuleOutcomesRow("f", "Flaky", results(WEBHOOK to "FAILED", DISMISS to "FAILED")),
+                RuleOutcomesRow("o", "Ok", results(WEBHOOK to "FAILED", WEBHOOK to "FAILED")),
+                RuleOutcomesRow(null, "Deleted", results(WEBHOOK to "FAILED", WEBHOOK to "FAILED", WEBHOOK to "FAILED")),
+            ),
+        )
+        val windows = mutableListOf<Pair<Long, Long>>()
+        val rows = listOf(RuleOutcomesRow("f", "Flaky", results(WEBHOOK to "FAILED", WEBHOOK to "FAILED", DISMISS to "FAILED")))
+        every { ruleExecutionDao.observeRuleActionResultsBetween(any(), any()) } answers {
+            windows += firstArg<Long>() to secondArg<Long>()
+            flowOf(rows)
+        }
+
+        val items = summary().attentionItems
+
+        items shouldBe listOf(AttentionItem.FailingActions("f", "Flaky", 3))
+        windows shouldBe listOf((NOW - 7 * DAY_MILLIS) to (NOW + 1))
+    }
+
+    @Test
+    fun `given an active mute, when observing, then the warning moves from attention to muted`() = runTest {
+        stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 10 * DAY_MILLIS)))
+        userPreferences.muteWarning(MutedWarning(WarningType.QUIET_RULE.name, "q", NOW + 1), NOW)
+
+        val result = summary()
+
+        result.attentionItems shouldBe emptyList()
+        result.mutedItems shouldBe listOf(AttentionItem.QuietRule("q", "Quiet", 10))
+    }
+
+    @Test
+    fun `given a mute of another warning type on the same rule, when observing, then the warning still shows`() = runTest {
+        stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 10 * DAY_MILLIS)))
+        userPreferences.muteWarning(MutedWarning(WarningType.TOO_BROAD.name, "q", null), NOW)
+
+        summary().attentionItems shouldBe listOf(AttentionItem.QuietRule("q", "Quiet", 10))
+    }
+
+    @Test
+    fun `given an expired mute, when observing, then the warning reappears`() = runTest {
+        stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 10 * DAY_MILLIS)))
+        userPreferences.muteWarning(MutedWarning(WarningType.QUIET_RULE.name, "q", NOW), NOW - 1)
+
+        val result = summary()
+
+        result.attentionItems shouldBe listOf(AttentionItem.QuietRule("q", "Quiet", 10))
+        result.mutedItems shouldBe emptyList()
+    }
+
+    @Test
+    fun `given a forever mute, when observing, then the warning stays muted`() = runTest {
+        stubDaos(quiet = listOf(QuietRuleRow("q", "Quiet", NOW - 10 * DAY_MILLIS)))
+        userPreferences.muteWarning(MutedWarning(WarningType.QUIET_RULE.name, "q", null), NOW)
+
+        summary().mutedItems.size shouldBe 1
+    }
+
+    @Test
+    fun `given a mute for a rule that no longer warns, when observing, then nothing is muted or shown`() = runTest {
+        stubDaos()
+        userPreferences.muteWarning(MutedWarning(WarningType.QUIET_RULE.name, "gone", null), NOW)
+
+        val result = summary()
+
+        result.attentionItems shouldBe emptyList()
+        result.mutedItems shouldBe emptyList()
+    }
+
+    @Test
+    fun `when muting for 30 days, then the mute ends 30 days from now`() = runTest {
+        repository().muteWarning(WarningType.TOO_BROAD, "r", MuteDuration.THIRTY_DAYS)
+
+        userPreferences.current().mutedWarnings shouldBe listOf(MutedWarning("TOO_BROAD", "r", NOW + THIRTY_DAYS_MILLIS))
+    }
+
+    @Test
+    fun `when muting always then unmuting, then the mute is stored without end and removed`() = runTest {
+        val repository = repository()
+        repository.muteWarning(WarningType.TOO_BROAD, "r", MuteDuration.FOREVER)
+        userPreferences.current().mutedWarnings shouldBe listOf(MutedWarning("TOO_BROAD", "r", null))
+
+        repository.unmuteWarning(WarningType.TOO_BROAD, "r")
+
+        userPreferences.current().mutedWarnings shouldBe emptyList()
+    }
+
+    @Test
+    fun `given an expired mute stored earlier, when muting another warning, then the expired one is pruned`() = runTest {
+        userPreferences.muteWarning(MutedWarning("QUIET_RULE", "old", NOW - 1), NOW - 10)
+
+        repository().muteWarning(WarningType.TOO_BROAD, "r", MuteDuration.FOREVER)
+
+        userPreferences.current().mutedWarnings.map { it.ruleId } shouldBe listOf("r")
     }
 
     @Test
