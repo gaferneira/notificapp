@@ -18,6 +18,8 @@ data class InboxUiState(
     val searchQuery: String = "",
     /** Whether notification listener access is currently granted */
     val isNotificationListenerActive: Boolean = true,
+    /** Anchor ids (latest notification id) of the same-app runs the user expanded; all others stay collapsed */
+    val expandedRuns: Set<String> = emptySet(),
 )
 
 /**
@@ -25,8 +27,8 @@ data class InboxUiState(
  * [selectedApps] (OR across apps; empty selection = every app), optionally logged at or after
  * [since]. There is no sort option, so every field counts as a filter.
  *
- * [since] is a per-visit date window (epoch millis, inclusive) set by the route (e.g. Home's
- * "Last 7 days" tiles); it is never persisted with the saved filter.
+ * [since] is a per-visit date window (epoch millis, inclusive) seeded by the route (e.g. Home's
+ * "Last 7 days" tiles) and editable from the filter sheet; it is never persisted with the saved filter.
  */
 data class InboxFilter(
     val selectedApps: Set<String> = emptySet(),
@@ -133,6 +135,9 @@ sealed interface InboxEvent {
     /** Reset the search query and every filter dimension (the filtered-empty state action) */
     data object OnClearFilters : InboxEvent
     data class OnNotificationClick(val notificationId: String) : InboxEvent
+
+    /** Expand or collapse the same-app run anchored at [anchorId] */
+    data class OnRunToggled(val anchorId: String) : InboxEvent
 
     /** Re-check notification listener status (called on resume) */
     data object OnResume : InboxEvent

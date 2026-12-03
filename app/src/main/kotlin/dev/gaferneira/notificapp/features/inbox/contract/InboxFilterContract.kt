@@ -34,11 +34,8 @@ object InboxFilterContract {
         /** Number of notifications matching [draft] (and the Inbox search query) */
         val matchCount: Int = 0,
     ) {
-        /**
-         * Whether the draft has any filter the sheet can edit. The per-visit [InboxFilter.since] window has no
-         * control here, so it never enables "Clear all" (clearing would silently drop it).
-         */
-        val hasActiveFilters: Boolean get() = draft.copy(since = null).isActive()
+        /** Whether the draft has any filter (status, apps or date) that Clear all would reset. */
+        val hasActiveFilters: Boolean get() = draft.isActive()
     }
 
     /**
@@ -63,6 +60,9 @@ object InboxFilterContract {
 
         /** Change status filter */
         data class OnStatusChange(val status: Status) : UiEvent()
+
+        /** Set (or, with null, remove) the lower date bound, epoch millis at the start of the picked day */
+        data class OnSinceChange(val since: Long?) : UiEvent()
 
         /** Clear all filters */
         data object OnClearAll : UiEvent()

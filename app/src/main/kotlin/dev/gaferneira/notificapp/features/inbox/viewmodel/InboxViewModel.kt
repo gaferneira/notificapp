@@ -46,6 +46,7 @@ import timber.log.Timber
  * - Pager is recreated when filters change via flatMapLatest
  * - cachedIn(viewModelScope) preserves data across configuration changes
  * - Day headers are inserted via PagingData.insertSeparators() when the calendar day changes
+ * - Same-app runs are folded at render time (see presentRow): the paged stream stays one item per notification
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = InboxViewModel.Factory::class)
@@ -60,6 +61,7 @@ class InboxViewModel @AssistedInject constructor(
     InboxUiState(
         filter = (savedStateHandle.resolveStatusOverride(visitArgs.initialStatus)?.let { InboxFilter(status = it) } ?: InboxFilter())
             .copy(since = savedStateHandle.resolveSince(visitArgs.since), selectedApps = savedStateHandle.resolveApps(visitArgs.app)),
+        expandedRuns = savedStateHandle.get<ArrayList<String>>(KEY_EXPANDED_RUNS).orEmpty().toSet(),
     ),
 ) {
 
@@ -176,6 +178,7 @@ class InboxViewModel @AssistedInject constructor(
                 updateSearchQuery("")
                 saveFilter(InboxFilter())
             }
+            is InboxEvent.OnRunToggled -> toggleRun(event.anchorId)
             is InboxEvent.OnNotificationClick -> onNotificationClick(event.notificationId)
             is InboxEvent.OnResume -> checkNotificationListenerStatus()
         }
@@ -223,6 +226,12 @@ class InboxViewModel @AssistedInject constructor(
         }
     }
 
+    private fun toggleRun(anchorId: String) {
+        val expanded = uiState.value.expandedRuns.let { if (anchorId in it) it - anchorId else it + anchorId }
+        savedStateHandle[KEY_EXPANDED_RUNS] = ArrayList(expanded)
+        setState { copy(expandedRuns = expanded) }
+    }
+
     private fun onNotificationClick(notificationId: String) {
         sendEffect(InboxEffect.NavigateToNotificationDetail(notificationId))
     }
@@ -245,6 +254,7 @@ data class InboxVisitArgs(
 private const val KEY_STATUS_OVERRIDE = "inbox_status_override"
 private const val KEY_SINCE = "inbox_since"
 private const val KEY_APP_OVERRIDE = "inbox_app_override"
+private const val KEY_EXPANDED_RUNS = "inbox_expanded_runs"
 
 /** What the paging query depends on; a change recreates the Pager. */
 private data class PagingKey(

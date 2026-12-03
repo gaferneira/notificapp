@@ -16,6 +16,20 @@ The system SHALL list notifications newest first, opening each calendar day (dev
 - **THEN** three headers ("Today", "Yesterday", a date) each open their day's card
 - **AND** every row shows only its time
 
+### Requirement: Collapsed same-app runs
+
+Inside each day the system SHALL fold only consecutive notifications of the same app into a run. A run of one MUST render as a normal row with no header. A run of two or more MUST be collapsed by default into one summary row: app icon, app name, the time span (earliest to latest, or the single time), "N notifications" with the latest notification's title (or content) and an expand chevron. Tapping the summary expands the run in place (the summary stays as a "Show less" header above all of the run's rows, drawn as one card); tapping it again collapses it. Tapping a notification row still opens its detail. When another app's notification sits between two notifications of an app, the second starts a new run (A, A, B, A shows [A x2 summary, B, A]); a day header always ends a run. Hidden rows of a collapsed run MUST leave no gap. Runs are computed at render time from already loaded neighbours (no page loads are triggered), so a run is never split by a page boundary that is already loaded. The expanded runs (keyed by their latest notification id) are kept in the screen state and survive configuration changes and process death.
+
+#### Scenario: Interleaved apps
+- **GIVEN** today's notifications, newest first, from apps A, A, B, A
+- **WHEN** the Inbox is shown
+- **THEN** a summary "A, 2 notifications" is followed by a plain row for B and a plain row for A
+
+#### Scenario: Expanding a run
+- **GIVEN** a collapsed run of three notifications
+- **WHEN** the user taps its summary
+- **THEN** the three rows show under a "Show less" summary, and tapping the summary again hides them
+
 ### Requirement: Compact row and outcome indicator
 
 Each row SHALL show the app icon, the title (one line) with the time, and "App · content preview" (one line). A trailing indicator MUST show what the rules did, with icon and label together: handled (green check, "N rules"), dry run only (amber flask, "Dry run"), any failed action (red alert, "Failed"). A notification no rule touched MUST show no indicator. Precedence: failed, then handled, then dry run only. Tapping a row opens Notification Detail.
@@ -36,7 +50,7 @@ The outcome summary (applied rule count, any failed action, dry run only) MUST c
 
 ### Requirement: Quick filters
 
-The system SHALL show a search field and a chip row: All / Handled / Not handled (single-select, applying and persisting the same filter as the filter sheet), followed by a dismissible chip for an active "Since" window and for each selected app. Each dismissible chip MUST describe itself as "Remove filter <label>" and remove only that filter. The top bar MUST show "Inbox", a back arrow and a filter button badged with the number of active filter dimensions.
+The system SHALL show a search field and a chip row: All / Handled / Not handled (single-select, applying and persisting the same filter as the filter sheet), followed by a dismissible chip for an active "Since" date and for each selected app. Each dismissible chip MUST describe itself as "Remove filter <label>" and remove only that filter. The top bar MUST show "Inbox", a back arrow and a filter button badged with the number of active filter dimensions.
 
 #### Scenario: Choosing Handled
 - **GIVEN** the Inbox with no status filter
@@ -56,3 +70,17 @@ The Inbox SHALL show a layout-matched skeleton while loading, an error card with
 - **GIVEN** notification access is off
 - **WHEN** the Inbox is shown
 - **THEN** the attention row "Notification access is off. Tap to turn it on." is visible
+
+### Requirement: Editable Since date
+
+The filter sheet SHALL include a "Since" section showing the current lower date bound (or "Any date") with a date picker to change it (the start of the picked day, device time zone) and a control to remove it. The bound is seeded by the route (e.g. Home's "Last 7 days" tiles), applies with the rest of the sheet's draft, and is never persisted with the saved filter. Clear all in the sheet MUST reset it together with status and apps, and the sheet's live count MUST honor the drafted date.
+
+#### Scenario: Changing the date
+- **GIVEN** the Inbox opened from "Last 7 days"
+- **WHEN** the user picks another date in the filter sheet and applies
+- **THEN** the Since chip shows the new date and the list only has notifications from that day on
+
+#### Scenario: Clearing the date
+- **GIVEN** an active Since date
+- **WHEN** the user taps Clear all in the sheet, or the chip's remove control
+- **THEN** the date bound is gone and no Since chip is shown

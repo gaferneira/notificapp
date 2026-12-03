@@ -26,7 +26,7 @@ import javax.inject.Inject
  * the repository:
  * - Options: apps that have notifications, with their notification count.
  * - Live match count for the draft, observed from the same filters the Inbox list uses
- *   (status, apps, the per-visit date window and the Inbox search text).
+ *   (status, apps, the date window and the Inbox search text).
  *
  * Draft lifecycle: the draft is hydrated from the applied filter once per sheet opening (the first
  * [InboxFilterContract.UiEvent.Init] after the previous Apply/Dismiss). Re-sending Init only
@@ -83,7 +83,8 @@ class InboxFilterBottomSheetViewModel @Inject constructor(
                 refresh()
             }
             is InboxFilterContract.UiEvent.OnStatusChange -> editDraft { copy(status = event.status) }
-            InboxFilterContract.UiEvent.OnClearAll -> editDraft { InboxFilter(since = since) }
+            is InboxFilterContract.UiEvent.OnSinceChange -> editDraft { copy(since = event.since) }
+            InboxFilterContract.UiEvent.OnClearAll -> editDraft { InboxFilter() }
             InboxFilterContract.UiEvent.OnApply -> {
                 val filter = uiState.value.draft
                 hydrated = false

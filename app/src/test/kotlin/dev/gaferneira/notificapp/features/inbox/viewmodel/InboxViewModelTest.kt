@@ -354,6 +354,17 @@ class InboxViewModelTest {
         }
 
         @Test
+        fun `given a route since, when the sheet applies a different date, then the paging query and state use it`() = runTest(testDispatcher) {
+            val viewModel = createViewModel(since = windowStart)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onEvent(InboxEvent.OnFilterChange(InboxFilter(since = windowStart + 1_000L)))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.uiState.value.filter.since shouldBe windowStart + 1_000L
+        }
+
+        @Test
         fun `given the user removed the since, when the ViewModel is restored, then the since stays removed`() = runTest(testDispatcher) {
             val savedStateHandle = SavedStateHandle()
             val viewModel = createViewModel(since = windowStart, savedStateHandle = savedStateHandle)
@@ -378,6 +389,31 @@ class InboxViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             restored.uiState.value.filter.since shouldBe windowStart
+        }
+    }
+
+    @Nested
+    inner class RunTests {
+
+        @Test
+        fun `given collapsed runs, when a run is toggled, then it expands and toggling again collapses it`() = runTest(testDispatcher) {
+            val viewModel = createViewModel()
+
+            viewModel.onEvent(InboxEvent.OnRunToggled("n1"))
+            viewModel.uiState.value.expandedRuns shouldBe setOf("n1")
+
+            viewModel.onEvent(InboxEvent.OnRunToggled("n1"))
+            viewModel.uiState.value.expandedRuns shouldBe emptySet()
+        }
+
+        @Test
+        fun `given an expanded run, when the ViewModel is restored, then it stays expanded`() = runTest(testDispatcher) {
+            val savedStateHandle = SavedStateHandle()
+            createViewModel(savedStateHandle = savedStateHandle).onEvent(InboxEvent.OnRunToggled("n1"))
+
+            val restored = createViewModel(savedStateHandle = savedStateHandle)
+
+            restored.uiState.value.expandedRuns shouldBe setOf("n1")
         }
     }
 

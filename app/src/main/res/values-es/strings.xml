@@ -423,6 +423,17 @@
     <string name="inbox_filter_cd">Filtrar notificaciones</string>
     <string name="inbox_filter_section_status">Estado</string>
     <string name="inbox_filter_chip_since">Desde el %1$s</string>
+    <plurals name="inbox_run_count">
+        <item quantity="one">%d notificación</item>
+        <item quantity="other">%d notificaciones</item>
+    </plurals>
+    <string name="inbox_run_count_and_preview">%1$s · %2$s</string>
+    <string name="inbox_run_show_less">%1$s · Mostrar menos</string>
+    <string name="inbox_run_time_span">%1$s – %2$s</string>
+    <string name="inbox_filter_section_since">Desde</string>
+    <string name="inbox_filter_since_any">Cualquier fecha</string>
+    <string name="inbox_filter_since_choose">Elegir fecha</string>
+    <string name="inbox_filter_since_clear">Quitar fecha</string>
     <string name="inbox_filter_section_apps">Apps</string>
     <string name="inbox_filter_apps_any">Cualquier app</string>
     <string name="inbox_filter_apps_group_with">Apps con notificaciones</string>
