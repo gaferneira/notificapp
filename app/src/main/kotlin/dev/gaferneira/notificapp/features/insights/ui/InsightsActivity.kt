@@ -102,9 +102,9 @@ internal fun InsightsActivityCard(
     val averageFormat = remember(locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 } }
     val countFormat = rememberIntegerFormat()
     val description = if (chart.peakDayLabel == null) {
-        stringResource(texts.descriptionEmpty, period.days)
+        stringResource(texts.descriptionEmpty, period.dayCount)
     } else {
-        stringResource(texts.description, period.days, chart.total, chart.peakCount, chart.peakDayLabel)
+        stringResource(texts.description, period.dayCount, chart.total, chart.peakCount, chart.peakDayLabel)
     }
     val summaryLine = if (chart.peakDayLabel == null) {
         stringResource(texts.summaryEmpty)

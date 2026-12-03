@@ -46,6 +46,25 @@ internal class FieldSumFormats(private val locale: Locale) {
     }
 }
 
+/** Periods this short label bars with weekday names; longer ones use the day of the month. */
+private const val WEEKDAY_LABEL_MAX_DAYS = 7
+
+/** Epoch day of a Material date picker selection, which reports the selected day as UTC midnight millis. */
+internal fun pickerMillisToEpochDay(utcMillis: Long): Long = Math.floorDiv(utcMillis, MILLIS_PER_DAY)
+
+/** UTC midnight millis of [epochDay], the form the Material date picker takes and returns. */
+internal fun epochDayToPickerMillis(epochDay: Long): Long = epochDay * MILLIS_PER_DAY
+
+private const val MILLIS_PER_DAY = 24L * 60 * 60 * 1000
+
+/** Localized short range label of a custom period, e.g. "1/5/26 - 1/12/26"; a single day shows one date. */
+internal fun InsightsPeriod.Custom.rangeLabel(locale: Locale): String {
+    val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
+    val start = LocalDate.ofEpochDay(startEpochDay).format(format)
+    val end = LocalDate.ofEpochDay(endEpochDay).format(format)
+    return if (startEpochDay == endEpochDay) start else "$start \u2013 $end"
+}
+
 /** Chart-ready data derived from a trend series. */
 internal data class TrendChart(
     val entries: ImmutableList<BarChartEntry>,
@@ -66,7 +85,7 @@ internal fun buildTrendChart(trend: List<TrendPoint>, period: InsightsPeriod, lo
     val entries = parsed.map { (point, date) ->
         val label = when {
             date == null -> point.date
-            period == InsightsPeriod.DAYS_7 -> date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+            period.dayCount <= WEEKDAY_LABEL_MAX_DAYS -> date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
             else -> date.dayOfMonth.toString()
         }
         val description = date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) ?: point.date
@@ -76,7 +95,7 @@ internal fun buildTrendChart(trend: List<TrendPoint>, period: InsightsPeriod, lo
     val peakLabel = peak?.let { (point, date) ->
         when {
             date == null -> point.date
-            period == InsightsPeriod.DAYS_7 -> date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+            period.dayCount <= WEEKDAY_LABEL_MAX_DAYS -> date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
             else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
         }
     }

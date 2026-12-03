@@ -31,6 +31,31 @@ class InsightsFormatTest {
     }
 
     @Test
+    fun `a short custom range labels bars with weekdays and a long one with the day of month`() {
+        val short = InsightsPeriod.Custom(startEpochDay = 0, endEpochDay = 2)
+        val long = InsightsPeriod.Custom(startEpochDay = 0, endEpochDay = 19)
+
+        buildTrendChart(week(1, 2, 3), short, locale).entries.map { it.label } shouldBe listOf("Mon", "Tue", "Wed")
+        buildTrendChart(week(1, 2, 3), long, locale).entries.map { it.label } shouldBe listOf("5", "6", "7")
+    }
+
+    @Test
+    fun `custom range label shows both dates in the locale format and a single day once`() {
+        val start = java.time.LocalDate.of(2026, 1, 5).toEpochDay()
+
+        InsightsPeriod.Custom(start, start + 7).rangeLabel(Locale.US) shouldBe "1/5/26 \u2013 1/12/26"
+        InsightsPeriod.Custom(start, start).rangeLabel(Locale.US) shouldBe "1/5/26"
+        InsightsPeriod.Custom(start, start + 7).rangeLabel(Locale.GERMANY) shouldBe "05.01.26 \u2013 12.01.26"
+    }
+
+    @Test
+    fun `picker UTC midnight maps to the same epoch day and back`() {
+        val epochDay = java.time.LocalDate.of(2026, 3, 9).toEpochDay()
+
+        pickerMillisToEpochDay(epochDayToPickerMillis(epochDay)) shouldBe epochDay
+    }
+
+    @Test
     fun `all-zero trend has no peak`() {
         // Given / When
         val chart = buildTrendChart(week(0, 0, 0), InsightsPeriod.DAYS_7, locale)

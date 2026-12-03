@@ -84,9 +84,9 @@ internal class InsightsRepositoryImpl @Inject constructor(
         type: ActionType?,
         period: InsightsPeriod,
     ): Flow<Result<ImmutableList<ActionBreakdownRow>>> = flow {
-        val since = windowStart(period, currentTimeProvider.nowEpochMillis()).second
+        val window = resolveWindow(period, currentTimeProvider.nowEpochMillis())
         emitAll(
-            ruleExecutionDao.observeRuleActionResultsSince(since)
+            ruleExecutionDao.observeRuleActionResultsBetween(window.startMillis, window.endMillis)
                 .map { rows -> aggregateActionBreakdown(rows, type).toImmutableList() },
         )
     }
@@ -97,38 +97,54 @@ internal class InsightsRepositoryImpl @Inject constructor(
         }
         .flowOn(ioDispatcher)
 
-    /** First local day of [period] and its local midnight in epoch millis, the inclusive bound every count uses. */
-    private fun windowStart(period: InsightsPeriod, nowMillis: Long): Pair<LocalDate, Long> {
+    /** Resolved [period]: its first and last local day plus the epoch-millis bounds `[startMillis, endMillis)` every query uses. */
+    private data class Window(val firstDay: LocalDate, val dayCount: Int, val startMillis: Long, val endMillis: Long)
+
+    private fun resolveWindow(period: InsightsPeriod, nowMillis: Long): Window {
         // Assumes the device zone matches SQLite's 'localtime' used by the daily-count queries
-        // (e.g. RuleExecutionDao.observeDailyCountsSince); the zero-fill below and that bucketing must agree.
+        // (e.g. RuleExecutionDao.observeDailyCountsBetween); the zero-fill below and that bucketing must agree.
         val zone = ZoneId.systemDefault()
-        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
-        val firstDay = today.minusDays((period.days - 1).toLong())
-        return firstDay to firstDay.atStartOfDay(zone).toInstant().toEpochMilli()
+        val (firstDay, lastDay) = when (period) {
+            is InsightsPeriod.Preset -> {
+                val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+                today.minusDays((period.days - 1).toLong()) to today
+            }
+            is InsightsPeriod.Custom -> LocalDate.ofEpochDay(period.startEpochDay) to LocalDate.ofEpochDay(period.endEpochDay)
+        }
+        return Window(
+            firstDay = firstDay,
+            dayCount = period.dayCount,
+            startMillis = firstDay.atStartOfDay(zone).toInstant().toEpochMilli(),
+            // Exclusive: the local midnight after the last day, so the whole last day counts (DST-safe).
+            endMillis = lastDay.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+        )
     }
 
     private fun summaryFlow(period: InsightsPeriod): Flow<InsightsSummary> {
         val nowMillis = currentTimeProvider.nowEpochMillis()
-        val (firstDay, since) = windowStart(period, nowMillis)
+        val window = resolveWindow(period, nowMillis)
+        val since = window.startMillis
+        val until = window.endMillis
         val quietSince = nowMillis - QUIET_WINDOW_MILLIS
         val settledBefore = nowMillis - QUIET_GRACE_MILLIS
 
         return combine(
-            overviewFlow(since),
-            breakdownFlow(since, quietSince, settledBefore, nowMillis),
-            actionStatsFlow(since),
+            overviewFlow(since, until),
+            breakdownFlow(since, until, quietSince, settledBefore, nowMillis),
+            actionStatsFlow(since, until),
             webhookHealthFlow(),
-            trendsFlow(since),
+            trendsFlow(since, until),
         ) { overview, breakdown, actions, webhooks, dailySeries ->
             InsightsSummary(
                 period = period,
                 windowStart = since,
+                windowEnd = until,
                 capturedCount = overview.captured,
                 handledCount = overview.handled,
                 actionsRunCount = actions.runCount,
                 actionsFailedCount = actions.failedCount,
                 valuesExtractedCount = overview.values,
-                trends = dailySeries.mapValues { (_, daily) -> zeroFill(daily, firstDay, period.days).toImmutableList() }.toImmutableMap(),
+                trends = dailySeries.mapValues { (_, daily) -> zeroFill(daily, window.firstDay, window.dayCount).toImmutableList() }.toImmutableMap(),
                 fieldTotals = breakdown.fieldTotals.toImmutableList(),
                 topRules = breakdown.topRules.toImmutableList(),
                 quietRules = breakdown.quietRules.toImmutableList(),
@@ -140,26 +156,26 @@ internal class InsightsRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun overviewFlow(since: Long): Flow<Overview> = combine(
-        notificationDao.observeCountSince(since),
-        notificationDao.observeProcessedCountSince(since),
-        extractedFieldValueDao.observeCountSince(since),
+    private fun overviewFlow(since: Long, until: Long): Flow<Overview> = combine(
+        notificationDao.observeCountBetween(since, until),
+        notificationDao.observeProcessedCountBetween(since, until),
+        extractedFieldValueDao.observeCountBetween(since, until),
         ruleDao.observeCount(),
     ) { captured, handled, values, rules -> Overview(captured, handled, values, rules) }
 
-    private fun breakdownFlow(since: Long, quietSince: Long, settledBefore: Long, nowMillis: Long): Flow<Breakdown> = combine(
-        extractedFieldValueDao.observeNumericTotalsSince(since),
-        ruleExecutionDao.observeTopRulesSince(since, TOP_LIMIT),
+    private fun breakdownFlow(since: Long, until: Long, quietSince: Long, settledBefore: Long, nowMillis: Long): Flow<Breakdown> = combine(
+        extractedFieldValueDao.observeNumericTotalsBetween(since, until),
+        ruleExecutionDao.observeTopRulesBetween(since, until, TOP_LIMIT),
         ruleDao.observeQuietRulesSince(quietSince, settledBefore),
-        notificationDao.observeTopAppsSince(since, TOP_LIMIT),
+        notificationDao.observeTopAppsBetween(since, until, TOP_LIMIT),
     ) { totals, top, quiet, apps -> Breakdown(totals, top, quiet.map { it.toQuietRule(nowMillis) }, apps) }
 
     /** Sparse daily counts per [TrendMetric], in enum order; each series uses the predicate of its tile. */
-    private fun trendsFlow(since: Long): Flow<Map<TrendMetric, List<TrendPoint>>> = combine(
-        notificationDao.observeDailyCountsSince(since),
-        notificationDao.observeDailyProcessedCountsSince(since),
-        ruleExecutionDao.observeDailyCountsSince(since),
-        ruleExecutionDao.observeDailyActionResultsSince(since),
+    private fun trendsFlow(since: Long, until: Long): Flow<Map<TrendMetric, List<TrendPoint>>> = combine(
+        notificationDao.observeDailyCountsBetween(since, until),
+        notificationDao.observeDailyProcessedCountsBetween(since, until),
+        ruleExecutionDao.observeDailyCountsBetween(since, until),
+        ruleExecutionDao.observeDailyActionResultsBetween(since, until),
     ) { captured, handled, ruleRuns, outcomes ->
         mapOf(
             TrendMetric.NOTIFICATIONS to captured,
@@ -169,7 +185,7 @@ internal class InsightsRepositoryImpl @Inject constructor(
         )
     }
 
-    private fun actionStatsFlow(since: Long): Flow<ActionStats> = ruleExecutionDao.observeActionResultsSince(since)
+    private fun actionStatsFlow(since: Long, until: Long): Flow<ActionStats> = ruleExecutionDao.observeActionResultsBetween(since, until)
         .map { rawResults -> aggregateActionResults(rawResults) }
 
     private fun webhookHealthFlow(): Flow<List<WebhookHealth>> = combine(

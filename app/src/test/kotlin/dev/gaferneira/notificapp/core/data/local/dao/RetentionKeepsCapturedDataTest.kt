@@ -102,7 +102,7 @@ class RetentionKeepsCapturedDataTest {
         recent.appName shouldBe "Example"
         recent.notificationTitle shouldBe null
         executions.observeRuleStats(RULE_ID, 0L, 0L).first().total shouldBe 1
-        database.extractedFieldValueDao().observeNumericTotalsSince(0L).first().single().sum shouldBe 42.5
+        database.extractedFieldValueDao().observeNumericTotalsBetween(0L, Long.MAX_VALUE).first().single().sum shouldBe 42.5
         executions.getRecentExecutionsForPackageSince("com.example", 0L).map { it.id } shouldBe listOf(EXECUTION_ID)
     }
 

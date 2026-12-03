@@ -71,6 +71,7 @@ class InsightsScreenContentTest {
     ) = InsightsSummary(
         period = InsightsPeriod.DAYS_7,
         windowStart = 0L,
+        windowEnd = 7L * 24 * 60 * 60 * 1000,
         capturedCount = 128,
         handledCount = 27,
         actionsRunCount = 42,
