@@ -112,9 +112,43 @@ internal class NotificappRobot(
         ui.require(ui.text(R.string.data_title), "Extracted data screen")
     }
 
-    /** From the Inbox, waits for the captured notification carrying [marker] and opens its detail screen. */
+    /**
+     * The Inbox folds consecutive notifications of one app into a summary row ("N notifications · title"); the rows
+     * inside only exist once it is expanded. Collapsed summaries read "<count> · <preview>", expanded ones end in "Show less".
+     */
+    private fun collapsedRunSelector(): BySelector {
+        val sentinel = 987_654_321
+        val count = ui.targetContext.resources.getQuantityString(R.plurals.inbox_run_count, sentinel, sentinel)
+        val (prefix, suffix) = count.split(sentinel.toString(), limit = 2)
+        val showLess = ui.str(R.string.inbox_run_show_less, "")
+        // "<count> · <preview>", but not the expanded form "<count> · Show less".
+        val pattern = "${Pattern.quote(prefix)}\\d+${Pattern.quote(suffix)}(?!${Pattern.quote(showLess)}).*"
+        return By.text(Pattern.compile(pattern))
+    }
+
+    /**
+     * Finds the Inbox row matching [selector], expanding collapsed same-app runs (top to bottom) when it is hidden in
+     * one. Returns null when it is nowhere in the list.
+     */
+    private fun findInboxEntry(selector: BySelector): UiObject2? {
+        ui.scrollToTop()
+        repeat(MAX_RUN_EXPANSIONS) {
+            ui.scrollToOrNull(selector)?.let { return it }
+            ui.scrollToTop()
+            val run = ui.scrollToOrNull(collapsedRunSelector()) ?: return null
+            ui.retryOnStale { run.click() }
+            device.waitForIdle()
+        }
+        return null
+    }
+
+    /** From the Inbox, waits for the captured notification carrying [marker] (expanding its run) and opens its detail screen. */
     fun openNotificationDetail(marker: String) {
-        ui.click(By.textContains(marker), "Inbox entry for $marker", E2eUi.CAPTURE_TIMEOUT_MS)
+        val entry = By.textContains(marker)
+        ui.waitForAny("the inbox entry or run for $marker", entry, collapsedRunSelector(), timeoutMs = E2eUi.CAPTURE_TIMEOUT_MS)
+        ui.retryOnStale {
+            (findInboxEntry(entry) ?: throw AssertionError("Inbox entry for $marker not found, even after expanding runs")).click()
+        }
         ui.waitForAny(
             "the notification detail screen",
             *detailScreenAnchors(),
@@ -138,11 +172,15 @@ internal class NotificappRobot(
         ui.retryOnStale { device.findObjects(label).minByOrNull { it.visibleBounds.top }?.click() }
     }
 
-    /** Opens the editor from a notification detail screen and sets the rule [name]. */
-    fun startRuleFromNotification(name: String) {
+    /**
+     * Opens the guided editor from a notification detail screen and advances to its Do step. The editor starts on
+     * When with the app, a condition and (when the notification has values) an Extract data action prefilled.
+     */
+    fun startRuleFromNotification() {
         clickCreateRule()
-        ui.require(ui.text(R.string.rule_editor_field_name), "rule name field")
-        ui.editTexts().first().text = name
+        ui.require(ui.text(R.string.rule_editor_action_next), "the guided editor's When step (Next button)")
+        ui.click(ui.text(R.string.rule_editor_action_next), "Next to the Do step")
+        ui.scrollTo(ui.text(R.string.rule_editor_add_action), "the Do step (Add action button)")
     }
 
     /** Adds the action [labelRes] from the editor's action picker; the config sheet (if any) is left to the caller. */
@@ -155,13 +193,26 @@ internal class NotificappRobot(
         ui.click(ui.text(labelRes), "action '${ui.str(labelRes)}' in the picker")
     }
 
-    /** "Extract data" action using suggested fields (smart amount) (a currency-typed value carrying code and amount) plus a merchant between "at " and ". Ref". */
-    fun addExtractionAction() {
-        pickAction(R.string.action_type_save_data_label)
-        ui.click(ui.text(R.string.extract_data_suggest_fields), "Suggest fields")
-        ui.require(ui.text(R.string.field_summary_smart_amount), "suggested smart-amount field")
+    /**
+     * Opens the prefilled "Extract data" action (the editor adds it with the notification's amount) and adds a
+     * merchant field between "at " and ". Ref".
+     */
+    fun addMerchantToExtractionAction() {
+        ui.clickUntil(
+            target = { ui.scrollTo(ui.text(R.string.action_type_save_data_label), "the prefilled Extract data action") },
+            expected = ui.text(R.string.extract_data_add_field),
+            description = "the Extract data sheet",
+        )
         addTextField("Merchant", "at ", ". Ref")
-        ui.click(ui.text(R.string.rule_editor_action_add_action), "confirm Extract data action")
+        val confirm = ui.waitForAny(
+            "the Extract data sheet's confirm button",
+            ui.text(R.string.rule_editor_action_update),
+            ui.text(R.string.rule_editor_action_add_action),
+        )
+        ui.click(
+            if (confirm == 0) ui.text(R.string.rule_editor_action_update) else ui.text(R.string.rule_editor_action_add_action),
+            "confirm Extract data action",
+        )
     }
 
     private fun addTextField(name: String, startAnchor: String, endAnchor: String) {
@@ -182,8 +233,11 @@ internal class NotificappRobot(
         ui.require(By.text(name), "field '$name' in the Extract data sheet")
     }
 
-    /** Saves the rule and waits for the editor to close. */
-    fun saveRule() {
+    /** From the Do step: goes to Review, names the rule [name], saves it and waits for the editor to close. */
+    fun nameAndSaveRule(name: String) {
+        ui.click(ui.text(R.string.rule_editor_action_next), "Next to the Review step")
+        ui.require(ui.text(R.string.rule_editor_field_name), "rule name field")
+        ui.editTexts().first().text = name
         ui.click(ui.text(R.string.rule_editor_action_save), "Save rule")
         ui.waitGone(ui.text(R.string.rule_editor_field_name), "the rule editor")
     }
@@ -230,8 +284,8 @@ internal class NotificappRobot(
         clearInboxFilters()
         awaitInboxLoaded()
         while (deleted < MAX_NOTIFICATION_DELETIONS) {
-            val entry = ui.scrollToOrNull(By.text(MARKER_PATTERN)) ?: break
-            entry.click()
+            val entry = findInboxEntry(By.text(MARKER_PATTERN)) ?: break
+            ui.retryOnStale { entry.click() }
             ui.waitForAny(
                 "the notification detail screen",
                 *detailScreenAnchors(),
@@ -298,7 +352,7 @@ internal class NotificappRobot(
 
     /** Waits for the Inbox to leave its loading state: a notification row or one of the (unlocalised) empty states. */
     private fun awaitInboxLoaded() {
-        device.wait(Until.hasObject(By.text(MARKER_PATTERN)), FILTER_CHIP_TIMEOUT_MS)
+        ui.find(By.text(MARKER_PATTERN), FILTER_CHIP_TIMEOUT_MS) ?: ui.find(collapsedRunSelector(), FILTER_CHIP_TIMEOUT_MS)
     }
 
     /**
@@ -351,6 +405,7 @@ internal class NotificappRobot(
         private val MARKER_PATTERN: Pattern = Pattern.compile(".*\\bQA-[0-9A-F]{6}\\b.*")
         private const val MAX_NOTIFICATION_DELETIONS = 500
         private const val MAX_FILTER_CHIPS = 5
+        private const val MAX_RUN_EXPANSIONS = 40
         private const val MENU_TIMEOUT_MS = 3_000L
         private const val RULES_SETTLE_MS = 3_000L
         private const val OVERFLOW_X_FRACTION = 0.93

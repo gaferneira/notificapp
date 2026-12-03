@@ -172,6 +172,17 @@ internal class E2eUi(val device: UiDevice, val targetContext: Context) {
 
     private fun visibleAboveInset(obj: UiObject2, bottomInsetPx: Int): Boolean = obj.visibleCenter.y < device.displayHeight - bottomInsetPx
 
+    /** Swipes the content back down until a swipe changes nothing (top of the list), bounded by [MAX_LIST_SWIPES]. */
+    fun scrollToTop() {
+        var previous = visibleTexts()
+        repeat(MAX_LIST_SWIPES) {
+            swipeDown()
+            val current = visibleTexts()
+            if (current == previous) return
+            previous = current
+        }
+    }
+
     private fun swipeDown() {
         val x = device.displayWidth / 2
         device.swipe(x, (device.displayHeight * SWIPE_TO).toInt(), x, (device.displayHeight * SWIPE_FROM).toInt(), SWIPE_STEPS)
