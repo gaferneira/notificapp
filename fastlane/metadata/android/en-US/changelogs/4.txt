@@ -1,0 +1,1 @@
+Redesigned look across the whole app, a rule debugger that explains why a rule did or didn't run, bulk actions for rules and the inbox, optional notification retention choice, and more flexible backups. Also fixes snoozed notifications being processed twice and a few rough edges in rule creation.
