@@ -3,6 +3,7 @@ package dev.gaferneira.notificapp.core.notification
 import dev.gaferneira.notificapp.BuildConfig
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
+import dev.gaferneira.notificapp.core.notification.action.SnoozeReleaseTracker
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionType
@@ -18,6 +19,7 @@ import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestDayOfWeekCondition
 import dev.gaferneira.notificapp.testutil.createTestField
 import dev.gaferneira.notificapp.testutil.createTestNotification
+import dev.gaferneira.notificapp.testutil.createTestReleaseTracker
 import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.shouldBe
@@ -40,6 +42,7 @@ class ProcessNotificationUseCaseTest {
     private lateinit var ruleExecutionRepository: RuleExecutionRepository
     private lateinit var actionDispatcher: ActionDispatcher
     private lateinit var userPreferencesRepository: FakeUserPreferencesRepository
+    private lateinit var releaseTracker: SnoozeReleaseTracker
     private lateinit var useCase: ProcessNotificationUseCase
     private val testDispatcher = StandardTestDispatcher()
     private val zone = ZoneId.of("UTC")
@@ -52,6 +55,7 @@ class ProcessNotificationUseCaseTest {
         ruleExecutionRepository = mockk()
         actionDispatcher = mockk()
         userPreferencesRepository = FakeUserPreferencesRepository()
+        releaseTracker = createTestReleaseTracker()
         useCase = ProcessNotificationUseCase(
             deduplicator = deduplicator,
             notificationRepository = notificationRepository,
@@ -59,6 +63,7 @@ class ProcessNotificationUseCaseTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = ruleExecutionRepository,
             actionDispatcher = actionDispatcher,
+            releaseTracker = releaseTracker,
             userPreferencesRepository = userPreferencesRepository,
             ioDispatcher = testDispatcher,
         )
@@ -105,6 +110,40 @@ class ProcessNotificationUseCaseTest {
         coVerify(exactly = 0) { notificationRepository.saveNotification(any()) }
         coVerify(exactly = 0) { ruleRepository.getRulesForApp(any()) }
         coVerify(exactly = 0) { actionDispatcher.executeAll(any(), any()) }
+    }
+
+    @Test
+    fun `snooze release is skipped without deduplicating, saving, or evaluating rules`() = runTest(testDispatcher) {
+        // Given: a notification the OS re-posted because its snooze ended
+        val notification = createTestNotification(sbnKey = "sbn-key")
+        releaseTracker.markPending("sbn-key", snoozeDelayMs = 60_000L)
+
+        // When: it re-enters the pipeline
+        val result = useCase.invoke(notification)
+
+        // Then: it is neither stored again nor re-evaluated (no duplicate inbox entry, no repeated actions)
+        result.isSuccess shouldBe true
+        result.getOrNull() shouldBe emptyList()
+        coVerify(exactly = 0) { deduplicator.isDuplicate(any()) }
+        coVerify(exactly = 0) { notificationRepository.saveNotification(any()) }
+        coVerify(exactly = 0) { ruleRepository.getRulesForApp(any()) }
+    }
+
+    @Test
+    fun `a genuinely new notification after a release was consumed is processed normally`() = runTest(testDispatcher) {
+        // Given: a release already consumed for this key, and a following post under the same key
+        val notification = createTestNotification(sbnKey = "sbn-key")
+        releaseTracker.markPending("sbn-key", snoozeDelayMs = 60_000L)
+        useCase.invoke(notification)
+        coEvery { deduplicator.isDuplicate(any()) } returns false
+        coEvery { notificationRepository.saveNotification(any()) } returns Result.success(Unit)
+        coEvery { ruleRepository.getRulesForApp(any()) } returns Result.success(emptyList())
+
+        // When: the next post arrives
+        useCase.invoke(notification)
+
+        // Then: it is deduplicated, saved and evaluated like any other
+        coVerify(exactly = 1) { notificationRepository.saveNotification(any()) }
     }
 
     @Test
@@ -379,6 +418,7 @@ class ProcessNotificationUseCaseTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = ruleExecutionRepository,
             actionDispatcher = actionDispatcher,
+            releaseTracker = releaseTracker,
             userPreferencesRepository = userPreferencesRepository,
             ioDispatcher = testDispatcher,
         )

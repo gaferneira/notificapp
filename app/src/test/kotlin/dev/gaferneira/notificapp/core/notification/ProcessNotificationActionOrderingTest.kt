@@ -20,6 +20,7 @@ import dev.gaferneira.notificapp.domain.repository.RuleRepository
 import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestNotification
+import dev.gaferneira.notificapp.testutil.createTestReleaseTracker
 import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.shouldBe
@@ -65,6 +66,7 @@ class ProcessNotificationActionOrderingTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = executionRepository,
             actionDispatcher = ActionDispatcher(executors),
+            releaseTracker = createTestReleaseTracker(),
             userPreferencesRepository = FakeUserPreferencesRepository(),
             ioDispatcher = testDispatcher,
         )

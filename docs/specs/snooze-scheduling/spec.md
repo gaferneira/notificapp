@@ -5,7 +5,7 @@ Defines how snooze modes work and how the Android OS-native snoozing mechanism i
 ## Requirements
 
 ### Requirement: Duration-mode snoozing uses the native OS snooze
-The system SHALL snooze notifications using `NotificationListenerService.snoozeNotification(sbnKey, durationMs)`. In `DURATION` mode this is the only scheduling mechanism involved — the OS owns hiding and re-posting the notification after the given duration; the app does not track or reschedule it.
+The system SHALL snooze notifications using `NotificationListenerService.snoozeNotification(sbnKey, durationMs)`. In `DURATION` mode this is the only scheduling mechanism involved — the OS owns hiding and re-posting the notification after the given duration; the app does not schedule anything itself, but it does track the expected re-post so it is not snoozed again (see "Snooze release is not immediately re-batched").
 
 #### Scenario: Notification hidden and reappears after the OS-managed duration
 - **WHEN** a notification is snoozed for a duration in `DURATION` mode
@@ -77,13 +77,18 @@ Checkpoints are wall-clock times in the device time zone. The system SHALL compu
 - **WHEN** the same match occurs at 01:30 on the night clocks fall back
 - **THEN** the snooze lasts 7h30 of real time
 
-### Requirement: Scheduled checkpoint release is not immediately re-batched
-Because a re-posted (checkpoint-released) notification re-enters rule evaluation like any other post, the system SHALL track which notifications are expected to reappear from a scheduled release and SHALL NOT re-snooze that specific reappearance to the next checkpoint. The tracking SHALL be keyed by the notification's system key (`sbnKey`) and consumed (cleared) on the first post event observed for that key after a schedule was set. The expectation SHALL be recorded only when a snooze was actually issued (never for a pass-through or skipped match) and SHALL expire after the snooze delay plus a 5-minute margin (late OS release under Doze or alarm batching), so a release that never arrives cannot swallow a later genuinely new match.
+### Requirement: Snooze release is not immediately re-batched
+This applies to both `DURATION` and `SCHEDULED` modes. Because the OS re-posts a snoozed notification and that post re-enters the processing pipeline like any other, the system SHALL track which notifications are expected to reappear from a snooze release and SHALL NOT process that specific reappearance again: it is not stored a second time, no rule is evaluated and no action (snooze, webhook, alarm, ...) re-runs, since all of that already happened when it was first posted. The tracking SHALL be keyed by the notification's system key (`sbnKey`) and consumed (cleared) by the pipeline on the first post event observed for that key after a snooze was issued, before deduplication. The expectation SHALL be recorded only when a snooze was actually issued (never for a pass-through or skipped match) and SHALL expire after the snooze delay plus a 5-minute margin (late OS release under Doze or alarm batching), so a release that never arrives cannot swallow a later genuinely new match.
 
 #### Scenario: Checkpoint release shows the notification
 - **WHEN** a `SCHEDULED`-mode snooze reaches its checkpoint and the OS reposts the notification
 - **THEN** the reappearance is recognized as the expected release
 - **AND** the notification is left visible, not re-snoozed to the next checkpoint
+- **AND** it is not saved again and none of the rules' other actions run a second time
+
+#### Scenario: Duration release shows the notification
+- **WHEN** a `DURATION`-mode snooze ends and the OS reposts the notification
+- **THEN** the reappearance is recognized as the expected release and left visible, not snoozed again
 
 #### Scenario: A genuinely new match after a release is batched normally
 - **WHEN** a new notification for the same app arrives after a previous scheduled release was already consumed

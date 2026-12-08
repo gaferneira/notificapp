@@ -6,6 +6,7 @@ import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.core.extraction.RuleEngine
 import dev.gaferneira.notificapp.core.notification.action.ActionDispatcher
 import dev.gaferneira.notificapp.core.notification.action.ActionPlan
+import dev.gaferneira.notificapp.core.notification.action.SnoozeReleaseTracker
 import dev.gaferneira.notificapp.domain.model.ActionOutcome
 import dev.gaferneira.notificapp.domain.model.ActionResult
 import dev.gaferneira.notificapp.domain.model.ActionResultReason
@@ -45,6 +46,8 @@ import javax.inject.Inject
  * @property ruleEngine Pure rule evaluation engine
  * @property ruleExecutionRepository Repository for recording rule executions
  * @property actionDispatcher Dispatches enabled rule actions to their registered executors
+ * @property releaseTracker Recognises a notification the OS re-posted when a snooze ended, so it is
+ * not captured or processed a second time
  * @property userPreferencesRepository Source of the global monitoring-paused kill switch, checked
  * at the top of [invoke] so a paused user's notifications are never captured or processed
  * @property ioDispatcher Coroutine dispatcher for IO operations
@@ -57,6 +60,7 @@ class ProcessNotificationUseCase @Inject constructor(
     private val ruleEngine: RuleEngine,
     private val ruleExecutionRepository: RuleExecutionRepository,
     private val actionDispatcher: ActionDispatcher,
+    private val releaseTracker: SnoozeReleaseTracker,
     private val userPreferencesRepository: UserPreferencesRepository,
     @Dispatcher(DispatcherType.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
@@ -78,6 +82,14 @@ class ProcessNotificationUseCase @Inject constructor(
 
             if (userPreferencesRepository.observeMonitoringPaused().first()) {
                 Timber.d("Monitoring paused; skipping notification from ${notification.packageName}")
+                return@withContext Result.success(emptyList())
+            }
+
+            // The OS re-posts a snoozed notification when its snooze ends. It was already captured and
+            // processed when first posted, so re-processing it would store a duplicate and re-run every
+            // other action (webhooks, alarms...). Skipping it also means it can't be re-snoozed.
+            if (notification.sbnKey?.let { releaseTracker.consumeIfPending(it) } == true) {
+                Timber.d("Notification ${notification.id} is a snooze release; already processed, leaving it visible")
                 return@withContext Result.success(emptyList())
             }
 

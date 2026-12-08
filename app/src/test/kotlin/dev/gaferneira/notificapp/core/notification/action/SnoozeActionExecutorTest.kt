@@ -41,16 +41,18 @@ class SnoozeActionExecutorTest {
         coEvery { lastThrottleDeliveryAt(any(), any(), any()) } returns Result.success(null)
     }
 
+    @Suppress("LongParameterList")
     private fun executor(
         controller: SystemNotificationController? = null,
         now: LocalDateTime = LocalDateTime.of(2026, 7, 11, 9, 30),
         nowEpochMillis: Long = now.toInstant(ZoneOffset.UTC).toEpochMilli(),
         ruleExecutionRepository: RuleExecutionRepository = noopRuleExecutionRepository(),
         zone: ZoneId = ZoneId.of("UTC"),
+        releaseTracker: SnoozeReleaseTracker = SnoozeReleaseTracker(FixedTimeProvider(now, nowEpochMillis, zone)),
     ) = SnoozeActionExecutor(
         controllerHolder = SystemNotificationControllerHolder().apply { set(controller) },
         timeProvider = FixedTimeProvider(now, nowEpochMillis, zone),
-        releaseTracker = SnoozeReleaseTracker(FixedTimeProvider(now, nowEpochMillis, zone)),
+        releaseTracker = releaseTracker,
         throttleTracker = NotificationThrottleTracker(ruleExecutionRepository, FixedTimeProvider(now, nowEpochMillis, zone)),
     )
 
@@ -179,23 +181,6 @@ class SnoozeActionExecutorTest {
         // Then: it snoozes for exactly 30 minutes (until 10:00) and succeeds
         outcome shouldBe ActionOutcome.SUCCESS
         verify(exactly = 1) { controller.snooze("sbn-key", 30 * 60_000L) }
-    }
-
-    @Test
-    fun `scheduled mode does not re-snooze a checkpoint's own release`() = runTest {
-        // Given: an executor that already scheduled a release for this key
-        val controller = mockk<SystemNotificationController>(relaxed = true)
-        val executor = executor(controller, now = LocalDateTime.of(2026, 7, 11, 9, 30))
-        val notification = createTestNotification(sbnKey = "sbn-key")
-        val action = RuleAction.createScheduledSnooze(id = "a", schedule = SnoozeSchedule(startHour = 10, startMinute = 0))
-        executor.execute(notification, action, ExtractedFields.EMPTY)
-
-        // When: the notification "reappears" (the same key is processed again)
-        val outcome = executor.execute(notification, action, ExtractedFields.EMPTY)
-
-        // Then: it is left visible - snooze() is called only once (from the first execution)
-        outcome shouldBe ActionOutcome.SUCCESS
-        verify(exactly = 1) { controller.snooze(any(), any()) }
     }
 
     @Test
@@ -356,19 +341,37 @@ class SnoozeActionExecutorTest {
     }
 
     @Test
-    fun `scheduled snooze marks a release only after actually snoozing`() = runTest {
-        // Given: a schedule with a future checkpoint
+    fun `duration snooze marks its release as pending`() = runTest {
+        // Given: a shared tracker and a duration snooze
         val controller = mockk<SystemNotificationController>(relaxed = true)
-        val executor = executor(controller, now = LocalDateTime.of(2026, 7, 11, 9, 30))
-        val notification = createTestNotification(sbnKey = "sbn-key")
+        val tracker = SnoozeReleaseTracker(FixedTimeProvider(LocalDateTime.of(2026, 7, 11, 9, 30)))
+        val executor = executor(controller, releaseTracker = tracker)
+        val action = createTestAction(
+            type = ActionType.SNOOZE_NOTIFICATION,
+            config = mapOf(SNOOZE_DURATION_MINUTES_KEY to "240"),
+        )
+
+        // When: the match is snoozed
+        executor.execute(createTestNotification(sbnKey = "sbn-key"), action, ExtractedFields.EMPTY)
+
+        // Then: the OS re-post is expected for that key (the pipeline consumes it)
+        tracker.consumeIfPending("sbn-key") shouldBe true
+    }
+
+    @Test
+    fun `scheduled snooze marks its release as pending only after actually snoozing`() = runTest {
+        // Given: a shared tracker and a schedule with a future checkpoint
+        val controller = mockk<SystemNotificationController>(relaxed = true)
+        val tracker = SnoozeReleaseTracker(FixedTimeProvider(LocalDateTime.of(2026, 7, 11, 9, 30)))
+        val executor = executor(controller, now = LocalDateTime.of(2026, 7, 11, 9, 30), releaseTracker = tracker)
         val action = RuleAction.createScheduledSnooze(id = "a", schedule = SnoozeSchedule(startHour = 10, startMinute = 0))
 
-        // When: the first match snoozes, and the repost (same key) arrives
-        executor.execute(notification, action, ExtractedFields.EMPTY)
-        executor.execute(notification, action, ExtractedFields.EMPTY)
+        // When: the match is snoozed
+        executor.execute(createTestNotification(sbnKey = "sbn-key"), action, ExtractedFields.EMPTY)
 
-        // Then: only one snooze was issued - the repost was recognised as the release
+        // Then: the release is expected for that key
         verify(exactly = 1) { controller.snooze("sbn-key", any()) }
+        tracker.consumeIfPending("sbn-key") shouldBe true
     }
 }
 

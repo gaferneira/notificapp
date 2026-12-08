@@ -25,7 +25,9 @@ import javax.inject.Inject
  * until the next checkpoint computed by [SnoozeScheduleCalculator], or passes the notification
  * through unsnoozed when outside a configured recurrence window. [SnoozeMode.THROTTLE] lets the
  * first match in a rolling window through and drops (cancels, never re-delivers) every further
- * match inside that window. See `docs/specs/snooze-scheduling/spec.md`.
+ * match inside that window. DURATION and SCHEDULED record the expected release in
+ * [SnoozeReleaseTracker]; the pipeline ([dev.gaferneira.notificapp.core.notification.ProcessNotificationUseCase])
+ * consumes it so the OS re-post is neither re-processed nor re-snoozed. See `docs/specs/snooze-scheduling/spec.md`.
  */
 class SnoozeActionExecutor @Inject constructor(
     private val controllerHolder: SystemNotificationControllerHolder,
@@ -54,21 +56,26 @@ class SnoozeActionExecutor @Inject constructor(
         }
     }
 
-    private fun executeDuration(
+    private suspend fun executeDuration(
         controller: SystemNotificationController,
         sbnKey: String,
         notification: Notification,
         action: RuleAction,
     ): ActionOutcome {
         val durationMinutes = action.getValidSnoozeDurationMinutes()
-        if (durationMinutes == null) {
-            Timber.w("Cannot snooze notification ${notification.id}: invalid snooze duration")
-            return ActionOutcome.SKIPPED
+        return when {
+            durationMinutes == null -> {
+                Timber.w("Cannot snooze notification ${notification.id}: invalid snooze duration")
+                ActionOutcome.SKIPPED
+            }
+            else -> {
+                val durationMs = durationMinutes * 60_000L
+                controller.snooze(sbnKey, durationMs)
+                releaseTracker.markPending(sbnKey, durationMs)
+                Timber.d("Snoozed notification ${notification.id} for $durationMinutes minutes")
+                ActionOutcome.SUCCESS
+            }
         }
-        val durationMs = durationMinutes * 60_000L
-        controller.snooze(sbnKey, durationMs)
-        Timber.d("Snoozed notification ${notification.id} for $durationMinutes minutes")
-        return ActionOutcome.SUCCESS
     }
 
     private suspend fun executeScheduled(
@@ -77,11 +84,6 @@ class SnoozeActionExecutor @Inject constructor(
         notification: Notification,
         action: RuleAction,
     ): ActionOutcome {
-        if (releaseTracker.consumeIfPending(sbnKey)) {
-            Timber.d("Notification ${notification.id} is a scheduled release, leaving it visible")
-            return ActionOutcome.SUCCESS
-        }
-
         val schedule = action.getSnoozeSchedule()
         return if (schedule == null) {
             Timber.w("Cannot schedule-snooze notification ${notification.id}: invalid schedule config")

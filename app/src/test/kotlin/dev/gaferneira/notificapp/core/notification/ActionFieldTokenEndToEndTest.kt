@@ -28,6 +28,7 @@ import dev.gaferneira.notificapp.testutil.createTestAction
 import dev.gaferneira.notificapp.testutil.createTestCondition
 import dev.gaferneira.notificapp.testutil.createTestField
 import dev.gaferneira.notificapp.testutil.createTestNotification
+import dev.gaferneira.notificapp.testutil.createTestReleaseTracker
 import dev.gaferneira.notificapp.testutil.createTestRule
 import dev.gaferneira.notificapp.testutil.fakes.FakeUserPreferencesRepository
 import io.kotest.matchers.shouldBe
@@ -115,6 +116,7 @@ class ActionFieldTokenEndToEndTest {
             ruleEngine = RuleEngine(),
             ruleExecutionRepository = executionRepository,
             actionDispatcher = dispatcher,
+            releaseTracker = createTestReleaseTracker(),
             userPreferencesRepository = FakeUserPreferencesRepository(),
             ioDispatcher = dispatcherScope,
         )
