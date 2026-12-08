@@ -14,8 +14,8 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["verification code", "one-time code", "security code", "login code"] },
-      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["OTP", "passcode"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["verification code", "one-time code", "security code", "login code", "confirmation code", "authentication code", "your code is", "código de verificación", "código de seguridad", "código de confirmación", "codigo de verificacion", "tu código es", "tu codigo es"]},
+      {"type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["OTP", "passcode", "2FA", "TOTP"]}
     ],
     "actions": [
       {
@@ -24,17 +24,25 @@
         "isEnabled": true,
         "config": {},
         "fields": [
-          { "id": "field-1", "name": "Code", "fieldType": "string", "isRequired": false, "method": { "type": "smart_code" }, "source": "title_and_content" }
+          {"id": "field-1", "name": "Code", "fieldType": "string", "isRequired": false, "method": {"type": "smart_code"}, "source": "title_and_content"},
+          {"id": "field-2", "name": "Sender", "fieldType": "string", "isRequired": false, "method": {"type": "line_extraction", "lineNumber": 1}, "source": "title"},
+          {"id": "field-3", "name": "Expires in", "fieldType": "number", "isRequired": false, "method": {"type": "regex", "pattern": "(\\d{1,3})\\s?(?:minutes?|mins?|minutos?)", "captureGroup": 1}, "unit": "min", "source": "title_and_content"}
         ]
       },
       {
         "id": "action-2",
         "type": "copy_to_clipboard",
         "isEnabled": true,
-        "config": { "copy_to_clipboard_template": "{{field.field-1}}" },
+        "config": {"copy_to_clipboard_template": "{{field.field-1}}"},
         "fields": []
       },
-      { "id": "action-3", "type": "dismiss_notification", "isEnabled": true, "config": {}, "fields": [] }
+      {
+        "id": "action-3",
+        "type": "dismiss_notification",
+        "isEnabled": true,
+        "config": {},
+        "fields": []
+      }
     ],
     "createdAt": 0,
     "updatedAt": 0

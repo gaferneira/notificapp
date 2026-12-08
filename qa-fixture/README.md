@@ -26,7 +26,8 @@ All String extras on the launcher activity (handled in `onCreate` and `onNewInte
 | Extra | Meaning |
 | --- | --- |
 | `marker` | Overrides the run marker |
-| `action` | `post_bank`, `post_chat`, or `clear` |
+| `action` | `post_bank`, `post_chat`, `post_template`, or `clear` |
+| `template` | With `post_template`: a bundled template asset name without `.json` (`bank-payment-tracker`, `package-delivery-tracker`, ...; all 15 listed in `QaTemplates.kt`) |
 | `amount`, `currency`, `merchant` | Bank alert fields (defaults `42.50`, `USD`, `Corner Cafe`) |
 | `variant` | With `post_bank`: `control` posts a non-bank notification instead |
 
@@ -39,6 +40,7 @@ adb shell am start -n dev.gaferneira.notificapp.qafixture/.MainActivity \
 
 - Bank: title `QA Bank`, text `Card purchase of <currency> <amount> at <merchant>. Ref <marker>`
 - Control (`variant=control`): title `QA Weather`, text `Sunny tomorrow <marker>`
+- Template (`post_template`): title and text from `QaTemplates` (same as the golden samples in `RuleTemplateGoldenSamplesTest`), run marker in the sub text. The screen shows one button per template.
 - Chat: five notifications, title `QA Chat`, text `Message <n> of 5 <marker>`
 - `clear` cancels all of the fixture's notifications and reports `Cleared all test alerts (<marker>)` (pass a fresh `marker` nonce to wait on).
 - If POST_NOTIFICATIONS is not granted, post actions report `Not posted: POST_NOTIFICATIONS not granted` (no marker in the status).

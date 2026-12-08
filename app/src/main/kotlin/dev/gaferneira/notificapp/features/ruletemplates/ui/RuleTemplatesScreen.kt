@@ -23,7 +23,6 @@ import dev.gaferneira.notificapp.core.ui.mvi.CollectOneOffEffects
 import dev.gaferneira.notificapp.core.ui.navigation.NavOptions
 import dev.gaferneira.notificapp.core.ui.navigation.Routes
 import dev.gaferneira.notificapp.core.ui.navigation.Screen
-import dev.gaferneira.notificapp.core.ui.navigation.navOptions
 import dev.gaferneira.notificapp.core.ui.rule.RuleTemplateCard
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplateItem
 import dev.gaferneira.notificapp.features.ruletemplates.contract.RuleTemplatesEffect
@@ -44,11 +43,11 @@ fun RuleTemplatesScreen(
 
     CollectOneOffEffects(viewModel.effect) { effect ->
         when (effect) {
-            // The gallery is a decision step, not a place to return to: pop it so that saving
-            // (or backing out of) the editor lands on the screen the user came from.
+            // Keep the gallery on the back stack: backing out of the editor returns to it so the
+            // user can pick a different template.
             is RuleTemplatesEffect.OpenRuleEditor -> navigateTo(
                 Routes.ruleEditor(templateAssetFileName = effect.templateAssetFileName),
-                navOptions { popUpTo(Screen.RuleTemplates::class, inclusive = true) },
+                null,
             )
         }
     }

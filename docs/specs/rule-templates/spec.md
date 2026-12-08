@@ -18,7 +18,7 @@ The gallery SHALL show a title, a one-line subtitle explaining that nothing is s
 Templates SHALL be ordered by local relevance (see "Rule Templates" in `docs/capabilities.md`): a card whose template would have matched recent notifications shows "Matches N of your recent notifications"; a template the user already added shows "Added" and sinks to the end.
 
 ### Requirement: Opening a template
-Tapping a card SHALL open the rule editor pre-populated and unsaved; "Create rule from scratch" SHALL open a blank editor. In both cases the gallery is removed from the back stack. The back arrow returns to the previous screen.
+Tapping a card SHALL open the rule editor pre-populated and unsaved; "Create rule from scratch" SHALL open a blank editor. The gallery stays on the back stack: backing out of (or saving from) the editor returns to the gallery, and its back arrow returns to the previous screen.
 
 #### Scenario: Template selected
 - WHEN the user taps a template card

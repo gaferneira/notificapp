@@ -14,11 +14,17 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["verification code", "one-time code", "security code", "login code"] },
-      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["OTP", "passcode"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["verification code", "one-time code", "security code", "login code", "confirmation code", "authentication code", "your code is", "código de verificación", "código de seguridad", "código de confirmación", "codigo de verificacion", "tu código es", "tu codigo es"]},
+      {"type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["OTP", "passcode", "2FA", "TOTP"]}
     ],
     "actions": [
-      { "id": "action-1", "type": "flash_alert", "isEnabled": true, "config": {}, "fields": [] }
+      {
+        "id": "action-1",
+        "type": "flash_alert",
+        "isEnabled": true,
+        "config": {},
+        "fields": []
+      }
     ],
     "createdAt": 0,
     "updatedAt": 0

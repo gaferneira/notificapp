@@ -6,13 +6,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Random
 
 /**
  * QA fixture screen. Intent extras (all optional Strings) let tests drive it without typing:
- * `marker` (overrides the field), `action` (`post_bank` | `post_chat` | `clear`),
+ * `marker` (overrides the field), `action` (`post_bank` | `post_chat` | `post_template` | `clear`),
+ * for `post_template`: `template` (an asset file name without `.json`, e.g. `bank-payment-tracker`; see [QaTemplates],
+ * the list screen has one button per template),
  * and for `post_bank`: `amount`, `currency`, `merchant`, `variant` (`control` posts a non-bank
  * "QA Weather" notification instead). Handled in onCreate (first creation only, not on recreation) and onNewIntent (singleTop).
  * `clear` reports `Cleared all test alerts (<marker>)`, so callers can wait on a fresh marker nonce.
@@ -36,6 +40,17 @@ class MainActivity : Activity() {
         }
         findViewById<android.view.View>(R.id.send_chat_alerts).setOnClickListener {
             show(notifier.postChats(marker()))
+        }
+        val templateList = findViewById<LinearLayout>(R.id.template_list)
+        QaTemplates.all.forEach { sample ->
+            templateList.addView(
+                Button(this).apply {
+                    text = sample.key
+                    tag = "template_${sample.key}"
+                    isAllCaps = false
+                    setOnClickListener { show(notifier.postTemplate(sample.key, marker())) }
+                },
+            )
         }
         findViewById<android.view.View>(R.id.clear_test_alerts).setOnClickListener {
             show(notifier.clear(marker()))
@@ -73,6 +88,8 @@ class MainActivity : Activity() {
                     )
                 }
             ACTION_POST_CHAT -> show(notifier.postChats(marker()))
+            ACTION_POST_TEMPLATE ->
+                show(notifier.postTemplate(intent.getStringExtra(EXTRA_TEMPLATE).orEmpty(), marker()))
             ACTION_CLEAR -> show(notifier.clear(marker()))
         }
     }
@@ -95,8 +112,10 @@ class MainActivity : Activity() {
         const val EXTRA_CURRENCY = "currency"
         const val EXTRA_MERCHANT = "merchant"
         const val EXTRA_VARIANT = "variant"
+        const val EXTRA_TEMPLATE = "template"
         const val ACTION_POST_BANK = "post_bank"
         const val ACTION_POST_CHAT = "post_chat"
+        const val ACTION_POST_TEMPLATE = "post_template"
         const val ACTION_CLEAR = "clear"
         const val VARIANT_CONTROL = "control"
         private const val REQUEST_POST_NOTIFICATIONS = 1

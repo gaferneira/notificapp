@@ -14,11 +14,25 @@
     "isIncludeMode": true,
     "conditionLogic": "ALL",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["urgent", "emergency"] },
-      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains", "values": ["not urgent", "non-urgent"], "negate": true }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["urgent", "emergency", "critical", "asap", "sos", "urgente", "emergencia", "crítico", "critico", "crítica"]},
+      {"type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains", "values": ["not urgent", "non-urgent", "no urgente", "no es urgente", "sin urgencia"], "negate": true}
     ],
     "actions": [
-      { "id": "action-1", "type": "create_alarm", "isEnabled": true, "config": {}, "fields": [] }
+      {
+        "id": "action-1",
+        "type": "save_data",
+        "isEnabled": true,
+        "config": {},
+        "fields": [
+          {"id": "field-1", "name": "Alert", "fieldType": "string", "isRequired": false, "method": {"type": "line_extraction", "lineNumber": 1}, "source": "title"}
+        ]
+      },
+      {
+        "id": "action-2",
+        "type": "create_alarm",
+        "isEnabled": true,
+        "config": {"alarm_sound_enabled": "true", "alarm_vibration_enabled": "true", "alarm_fullscreen_enabled": "true", "alarm_repeat_interval_seconds": "60"}
+      }
     ],
     "createdAt": 0,
     "updatedAt": 0

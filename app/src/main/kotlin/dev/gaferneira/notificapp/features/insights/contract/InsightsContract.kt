@@ -37,8 +37,6 @@ data class InsightsUiState(
     /** The full-list ("See all") sheet for this tab; null while it is closed. Never [InsightsBreakdownTab.VALUES]. */
     val fullListSheet: InsightsBreakdownTab? = null,
     val isAttentionSheetOpen: Boolean = false,
-    /** The muted-warnings sheet (unmute); only ever open while there is something muted. */
-    val isMutedSheetOpen: Boolean = false,
 ) {
     /** Things that need the user's attention, derived from [summary]; empty when there is no summary. */
     val attention: InsightsAttention
@@ -61,7 +59,7 @@ enum class InsightsBreakdownTab { RULES, APPS, ACTIONS, VALUES }
 /**
  * What needs attention: webhooks that are failing or have queued retries, per-rule warnings ([items],
  * muted ones excluded) and failed actions. [hasIssues] is false when everything is healthy; the row
- * stays visible while [mutedItems] exist, so they can be reviewed and unmuted.
+ * is then hidden even if [mutedItems] exist (they are listed, with "Unmute", only inside the sheet).
  */
 @Immutable
 data class InsightsAttention(
@@ -73,9 +71,9 @@ data class InsightsAttention(
     val hasIssues: Boolean
         get() = failingWebhooks.isNotEmpty() || items.isNotEmpty() || failedActions > 0
 
-    /** Whether the attention row is shown at all. */
+    /** Whether the attention row is shown at all: only for non-muted issues. */
     val isVisible: Boolean
-        get() = hasIssues || mutedItems.isNotEmpty()
+        get() = hasIssues
 
     companion object {
         fun from(summary: InsightsSummary): InsightsAttention = InsightsAttention(
@@ -131,10 +129,6 @@ sealed interface InsightsEvent {
 
     /** Show a muted warning again. */
     data class OnUnmuteWarning(val type: WarningType, val ruleId: String) : InsightsEvent
-
-    /** The "N muted" link of the attention sheet: opens the muted-warnings sheet. */
-    data object OnMutedWarningsClick : InsightsEvent
-    data object OnMutedSheetDismiss : InsightsEvent
 }
 
 sealed interface InsightsEffect {

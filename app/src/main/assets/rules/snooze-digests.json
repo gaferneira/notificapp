@@ -14,10 +14,16 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["newsletter", "digest", "roundup"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["newsletter", "digest", "roundup", "weekly summary", "daily summary", "weekly update", "what you missed", "top stories", "resumen semanal", "resumen diario", "boletín", "boletin", "lo que te perdiste"]}
     ],
     "actions": [
-      { "id": "action-1", "type": "snooze_notification", "isEnabled": true, "config": { "snooze_duration_minutes": "240" }, "fields": [] }
+      {
+        "id": "action-1",
+        "type": "snooze_notification",
+        "isEnabled": true,
+        "config": {"snooze_duration_minutes": "240"},
+        "fields": []
+      }
     ],
     "createdAt": 0,
     "updatedAt": 0

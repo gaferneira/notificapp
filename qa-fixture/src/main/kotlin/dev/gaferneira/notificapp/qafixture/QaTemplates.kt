@@ -1,0 +1,34 @@
+package dev.gaferneira.notificapp.qafixture
+
+/**
+ * One synthetic notification per bundled Notificapp rule template (`app/src/main/assets/rules/<key>.json`).
+ * Titles and texts mirror the golden samples in `RuleTemplateGoldenSamplesTest`, so the matching template fires
+ * on them. The run marker is not part of the text (it would feed the extractors); it goes in the sub text.
+ *
+ * Some templates need context: `throttle-chatty-group` and `partner-priority-reminder` match their placeholder
+ * condition values (`Group name`, `Name`) until the user edits them, and `partner-priority-reminder` only fires
+ * on weekdays from 9:00 to 21:00.
+ */
+object QaTemplates {
+    data class Sample(val key: String, val title: String, val text: String)
+
+    val all: List<Sample> = listOf(
+        Sample("appointment-tracker", "Clinic", "Your appointment with Dr. Lee is on Nov 21 at 3:30 PM"),
+        Sample("bank-payment-tracker", "Payment received", "Your payment of \$54.20 to Coffee House was paid on Nov 18"),
+        Sample("batch-news-every-2h", "Morning Brief", "Markets open higher after earnings"),
+        Sample("bill-due-today", "Billing reminder", "Your electricity bill of \$80.00 is due today"),
+        Sample("copy-otp-and-dismiss", "Acme", "Your verification code is 482913. It expires in 10 minutes"),
+        Sample("data-usage-tracker", "Data usage", "You have used 8 GB of your 10 GB data plan (80%)"),
+        Sample("device-alert-sound-vibration", "Battery", "Your device is fully charged"),
+        Sample("flash-verification-codes", "Acme", "Your verification code is 482913"),
+        Sample("large-purchase-alert", "Card alert", "Purchase of \$250.00 at Electro Store"),
+        Sample("mute-promotions", "Weekend offer", "Get 40% off everything today only"),
+        Sample("package-delivery-tracker", "Order 1Z999AA10123456784", "Your package was delivered to the front door"),
+        Sample("partner-priority-reminder", "Name", "Can you call me when you're free?"),
+        Sample("snooze-digests", "Tech Weekly", "Your weekly newsletter is here"),
+        Sample("throttle-chatty-group", "Group name", "Mia: who's bringing snacks?"),
+        Sample("wake-for-urgent-alerts", "Monitoring", "URGENT: server cpu above 95%"),
+    )
+
+    fun find(key: String): Sample? = all.firstOrNull { it.key == key }
+}

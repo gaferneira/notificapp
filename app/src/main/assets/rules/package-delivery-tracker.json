@@ -14,29 +14,28 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["delivered"] },
-      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains", "values": ["shipped", "out for delivery", "on its way"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["delivered", "entregado", "entregada"]},
+      {"type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains", "values": ["shipped", "out for delivery", "on its way", "dispatched", "arriving", "tracking number", "en camino", "en reparto", "enviado", "enviamos"]}
     ],
     "actions": [
       {
         "id": "action-1",
         "type": "save_data",
         "isEnabled": true,
-        "config": {},
+        "config": {"webhook_selected_fields": "title,field.field-1,field.field-2,field.field-3,field.field-4,field.field-5"},
         "fields": [
-          { "id": "field-1", "name": "Tracking number", "fieldType": "string", "isRequired": false, "method": { "type": "regex", "pattern": "([A-Z0-9]{10,})", "captureGroup": 1 }, "source": "title_and_content" },
-          { "id": "field-2", "name": "Expected date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" }, "source": "title_and_content" },
-          { "id": "field-3", "name": "Delivered", "fieldType": "boolean", "isRequired": false, "method": { "type": "contains_text", "terms": ["was delivered", "has been delivered", "delivered to", "left at"] }, "source": "title_and_content" }
+          {"id": "field-1", "name": "Tracking number", "fieldType": "string", "isRequired": false, "method": {"type": "regex", "pattern": "([A-Z0-9]{10,})", "captureGroup": 1}, "source": "title_and_content"},
+          {"id": "field-2", "name": "Expected date", "fieldType": "date", "isRequired": false, "method": {"type": "smart_date"}, "source": "title_and_content"},
+          {"id": "field-3", "name": "Delivered", "fieldType": "boolean", "isRequired": false, "method": {"type": "contains_text", "terms": ["was delivered", "has been delivered", "delivered to", "left at", "fue entregado", "fue entregada", "ha sido entregado", "ha sido entregada", "entregado en", "dejado en"]}, "source": "title_and_content"},
+          {"id": "field-4", "name": "Carrier", "fieldType": "string", "isRequired": false, "method": {"type": "regex", "pattern": "\\b(UPS|FedEx|DHL|USPS|Amazon|Correos|Chilexpress|Estafeta|Servientrega|Royal Mail)\\b", "captureGroup": 1}, "source": "title_and_content"},
+          {"id": "field-5", "name": "Out for delivery", "fieldType": "boolean", "isRequired": false, "method": {"type": "contains_text", "terms": ["out for delivery", "en reparto", "arriving today", "llega hoy"]}, "source": "title_and_content"}
         ]
       },
       {
         "id": "action-2",
         "type": "send_webhook",
         "isEnabled": false,
-        "config": {
-          "webhook_payload_mode": "FIELDS",
-          "webhook_selected_fields": "title,field.field-1,field.field-2,field.field-3"
-        },
+        "config": {"webhook_payload_mode": "FIELDS", "webhook_selected_fields": "title,field.field-1,field.field-2,field.field-3"},
         "fields": []
       }
     ],

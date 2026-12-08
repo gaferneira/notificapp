@@ -60,7 +60,7 @@ internal fun attentionSummaryText(attention: InsightsAttention): String {
     ).joinToString(" · ")
 }
 
-/** The one-line summary under the stats; shown only when [attention] has issues or muted warnings. */
+/** The one-line summary under the stats; shown only when [attention] has non-muted issues. */
 @Composable
 internal fun InsightsAttentionRow(attention: InsightsAttention, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (!attention.isVisible) return
@@ -69,7 +69,7 @@ internal fun InsightsAttentionRow(attention: InsightsAttention, onClick: () -> U
 
 /**
  * One row per problem: failing webhooks, failed actions and each per-rule warning (with a mute menu);
- * each leads to its existing destination. A "N muted" link opens the muted-warnings sheet.
+ * each leads to its existing destination. Muted warnings follow below, each with an "Unmute" button.
  */
 @Composable
 internal fun InsightsAttentionSheet(attention: InsightsAttention, onEvent: (InsightsEvent) -> Unit, modifier: Modifier = Modifier) {
@@ -88,46 +88,36 @@ internal fun InsightsAttentionSheet(attention: InsightsAttention, onEvent: (Insi
             GroupedListCard(items = attention.rows()) { it.Content(onEvent) }
         }
         if (attention.mutedItems.isNotEmpty()) {
-            TextButton(
-                onClick = { onEvent(InsightsEvent.OnMutedWarningsClick) },
-                modifier = Modifier.padding(horizontal = tokens.spacing.sm),
+            Text(
+                text = stringResource(R.string.insights_muted_sheet_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = tokens.spacing.gutter, vertical = tokens.spacing.sm),
+            )
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = tokens.spacing.gutter)
+                    .heightIn(max = tokens.sizes.minTouchTarget * ATTENTION_LIST_MAX_ROWS)
+                    .verticalScroll(rememberScrollState()),
             ) {
-                Text(pluralStringResource(R.plurals.insights_attention_muted, attention.mutedItems.size, attention.mutedItems.size))
+                GroupedListCard(items = attention.mutedItems) { item -> MutedRow(item, onEvent) }
             }
         }
     }
 }
 
-/** Muted warnings, each with an "Unmute" button; unmuting the last one returns to the attention sheet. */
 @Composable
-internal fun InsightsMutedSheet(muted: List<AttentionItem>, onEvent: (InsightsEvent) -> Unit, modifier: Modifier = Modifier) {
-    val tokens = NotificappTheme.tokens
-    InsightsSheet(
-        title = stringResource(R.string.insights_muted_sheet_title),
-        onDismiss = { onEvent(InsightsEvent.OnMutedSheetDismiss) },
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = tokens.spacing.gutter)
-                .heightIn(max = tokens.sizes.minTouchTarget * ATTENTION_LIST_MAX_ROWS)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            GroupedListCard(items = muted) { item ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InsightsRow(
-                        title = item.ruleName,
-                        subtitle = item.reasonText(),
-                        icon = item.icon(),
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = { onEvent(InsightsEvent.OnUnmuteWarning(item.type, item.ruleId)) },
-                        modifier = Modifier.padding(end = tokens.spacing.sm),
-                    ) { Text(stringResource(R.string.insights_attention_unmute)) }
-                }
-            }
-        }
+private fun MutedRow(item: AttentionItem, onEvent: (InsightsEvent) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        InsightsRow(
+            title = item.ruleName,
+            subtitle = item.reasonText(),
+            icon = item.icon(),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = { onEvent(InsightsEvent.OnUnmuteWarning(item.type, item.ruleId)) },
+            modifier = Modifier.padding(end = NotificappTheme.tokens.spacing.sm),
+        ) { Text(stringResource(R.string.insights_attention_unmute)) }
     }
 }
 

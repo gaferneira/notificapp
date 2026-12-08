@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the Insights dashboard, the Data tab (bottom-nav label "Insights"): a compact, at-a-glance, on-device summary of what rules did over a selectable period, with drill-downs to the Inbox, Rule Details, Webhooks and the Extracted data browser. All figures exclude dry-run executions and update live as data changes. The screen is a single scrolling column: stats card, attention row (only with issues or muted warnings), activity card, breakdown card.
+Defines the Insights dashboard, the Data tab (bottom-nav label "Insights"): a compact, at-a-glance, on-device summary of what rules did over a selectable period, with drill-downs to the Inbox, Rule Details, Webhooks and the Extracted data browser. All figures exclude dry-run executions and update live as data changes. The screen is a single scrolling column: stats card, attention row (only with non-muted issues), activity card, breakdown card.
 
 ## Requirements
 
@@ -52,10 +52,10 @@ The screen SHALL show one card with four stats in a single row, in this order: C
 
 ### Requirement: Attention row
 
-Below the stats card the screen SHALL show a single attention row, only when at least one of these holds: a webhook is failing (its last delivery status is Config error or Unreachable, or it has more than zero pending retries), at least one action failed in the period, at least one unmuted per-rule warning applies (see "Rule warnings"), or at least one warning is muted. The row SHALL summarise only the non-empty parts in one line, for example "2 webhooks failing · 3 quiet rules · 1 rule warning · 4 failed actions · 2 muted" ("N rule warnings" counts every unmuted warning that is not a quiet rule). The row SHALL be hidden when none of these holds. Tapping the row SHALL always open the "Needs attention" bottom sheet, which lists: one row for all failing webhooks (title with the count, subtitle with their names) that opens the webhook list; one row for failed actions that opens the action breakdown sheet for every action type; and one row per unmuted rule warning (rule name plus a reason line, with a leading icon per warning type and an overflow menu) that opens that rule's Rule Details. When any warning is muted the sheet SHALL end with an "N muted" link that opens the "Muted warnings" sheet. Choosing a row closes the Needs attention sheet before navigating or opening the next sheet. Webhook and failed-action rows are not per-rule and cannot be muted.
+Below the stats card the screen SHALL show a single attention row, only when at least one of these holds: a webhook is failing (its last delivery status is Config error or Unreachable, or it has more than zero pending retries), at least one action failed in the period or at least one unmuted per-rule warning applies (see "Rule warnings"). Muted warnings alone never show the row. The row SHALL summarise only the non-empty parts in one line, for example "2 webhooks failing · 3 quiet rules · 1 rule warning · 4 failed actions · 2 muted" ("N rule warnings" counts every unmuted warning that is not a quiet rule). The row SHALL be hidden when none of these holds, even if warnings are muted. Tapping the row SHALL always open the "Needs attention" bottom sheet, which lists: one row for all failing webhooks (title with the count, subtitle with their names) that opens the webhook list; one row for failed actions that opens the action breakdown sheet for every action type; and one row per unmuted rule warning (rule name plus a reason line, with a leading icon per warning type and an overflow menu) that opens that rule's Rule Details. When any warning is muted the sheet SHALL continue, below the active issues, with a "Muted warnings" section listing each muted warning (rule name, reason line) with an "Unmute" button. Muting or unmuting keeps the sheet open; the sheet closes once no active issue remains. Choosing a row closes the Needs attention sheet before navigating or opening the next sheet. Webhook and failed-action rows are not per-rule and cannot be muted.
 
 #### Scenario: Healthy dashboard
-- GIVEN no webhook is failing, no rule warning applies, no action failed and nothing is muted
+- GIVEN no webhook is failing, no rule warning applies and no action failed
 - WHEN Insights is displayed
 - THEN no attention row is shown
 
@@ -123,7 +123,7 @@ Per-rule warnings are independent of the selected period and each uses its own f
 
 ### Requirement: Muting warnings
 
-Every rule warning row SHALL have an overflow menu with "Mute for 30 days" and "Mute always". A mute is keyed by warning type and rule and stored on-device in the user preferences (`mutedWarnings`: type, rule id, optional mute end; none means forever; an additive field with an empty default, included in backups). A muted warning is removed from the Needs attention list and the attention summary and counted in "N muted"; a mute of one type never hides another type of the same rule. A timed mute SHALL stop applying once its end passes, so the warning reappears on its own (the end is checked against the clock resolved when the dashboard is observed, so it takes effect the next time Insights is opened or re-observed). Muting again replaces the earlier mute of the same warning and drops expired mutes. Mutes whose rule was deleted, or whose warning no longer applies, are inert and simply never shown. The "Muted warnings" sheet SHALL list every muted warning that currently applies, with its reason line and an "Unmute" button; unmuting the last one returns to the Needs attention sheet; dismissing the sheet also returns there. A failed mute or unmute shows a transient error and changes nothing.
+Every rule warning row SHALL have an overflow menu with "Mute for 30 days" and "Mute always". A mute is keyed by warning type and rule and stored on-device in the user preferences (`mutedWarnings`: type, rule id, optional mute end; none means forever; an additive field with an empty default, included in backups). A muted warning is removed from the Needs attention list and the attention summary and counted in "N muted"; a mute of one type never hides another type of the same rule. A timed mute SHALL stop applying once its end passes, so the warning reappears on its own (the end is checked against the clock resolved when the dashboard is observed, so it takes effect the next time Insights is opened or re-observed). Muting again replaces the earlier mute of the same warning and drops expired mutes. Mutes whose rule was deleted, or whose warning no longer applies, are inert and simply never shown. The "Muted warnings" section of the Needs attention sheet SHALL list every muted warning that currently applies, with its reason line and an "Unmute" button. A failed mute or unmute shows a transient error and changes nothing.
 
 #### Scenario: Muting for 30 days
 - GIVEN the Needs attention sheet lists a warning for rule "Bank"
@@ -133,13 +133,13 @@ Every rule warning row SHALL have an overflow menu with "Mute for 30 days" and "
 
 #### Scenario: Muting always and unmuting
 - GIVEN the user chose "Mute always" for a warning
-- WHEN the user opens "1 muted" and taps "Unmute"
+- WHEN the user taps "Unmute" in the sheet's muted section
 - THEN the warning is listed again in Needs attention
 
 #### Scenario: Only muted warnings remain
 - GIVEN every warning is muted and nothing else needs attention
 - WHEN Insights is displayed
-- THEN the attention row reads "N muted" and opens the Needs attention sheet with only the "N muted" link
+- THEN no attention row is shown
 
 ### Requirement: Activity chart card
 

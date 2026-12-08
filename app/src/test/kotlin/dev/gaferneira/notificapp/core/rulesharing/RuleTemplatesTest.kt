@@ -135,7 +135,7 @@ class RuleTemplatesTest {
 
     @Test
     fun `urgent alerts template skips notifications that say they are not urgent`() {
-        runTemplate("wake-for-urgent-alerts.json", "URGENT: server cpu above 95%") shouldBe emptyMap()
+        runTemplate("wake-for-urgent-alerts.json", "URGENT: server cpu above 95%", title = "Monitoring") shouldBe mapOf("Alert" to "Monitoring")
         runTemplate("wake-for-urgent-alerts.json", "Not urgent: weekly report is ready") shouldBe null
     }
 
@@ -152,7 +152,7 @@ class RuleTemplatesTest {
         val rule = RuleJsonCodec.decode(readTemplateAsset("copy-otp-and-dismiss.json")).getOrThrow().single().rule
 
         rule.actions.map { it.type } shouldBe listOf(ActionType.SAVE_DATA, ActionType.COPY_TO_CLIPBOARD, ActionType.DISMISS_NOTIFICATION)
-        val codeFieldId = rule.saveDataFields().single().id
+        val codeFieldId = rule.saveDataFields().first { it.name == "Code" }.id
         rule.actions[1].config[COPY_TO_CLIPBOARD_TEMPLATE_KEY] shouldBe "{{field.$codeFieldId}}"
         runTemplate("copy-otp-and-dismiss.json", "Your verification code is 482913")?.get("Code") shouldBe "482913"
     }

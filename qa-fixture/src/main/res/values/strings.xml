@@ -6,5 +6,6 @@
     <string name="post_bank_alert">Post bank alert</string>
     <string name="send_chat_alerts">Send five chat alerts</string>
     <string name="clear_test_alerts">Clear test alerts</string>
+    <string name="template_samples">Rule template samples</string>
     <string name="status_idle">Nothing posted yet</string>
 </resources>

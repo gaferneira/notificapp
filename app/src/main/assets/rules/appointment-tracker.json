@@ -14,7 +14,7 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["appointment", "reservation", "booking", "booked"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["appointment", "appointments", "reservation", "booking", "booked", "scheduled", "cita", "reserva", "reservación", "turno médico"]}
     ],
     "actions": [
       {
@@ -23,8 +23,8 @@
         "isEnabled": true,
         "config": {},
         "fields": [
-          { "id": "field-1", "name": "Date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" }, "source": "title_and_content" },
-          { "id": "field-2", "name": "Time", "fieldType": "string", "isRequired": false, "method": { "type": "smart_time" }, "source": "title_and_content" }
+          {"id": "field-1", "name": "Date", "fieldType": "date", "isRequired": false, "method": {"type": "smart_date"}, "source": "title_and_content"},
+          {"id": "field-2", "name": "Time", "fieldType": "string", "isRequired": false, "method": {"type": "smart_time"}, "source": "title_and_content"}
         ]
       }
     ],

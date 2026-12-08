@@ -14,11 +14,17 @@
     "isIncludeMode": true,
     "conditionLogic": "ANY",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["% off", "limited time", "promo code"] },
-      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["sale", "deal", "coupon"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains", "values": ["% off", "limited time", "promo code", "special offer", "flash sale", "free shipping", "last chance", "% de descuento", "oferta especial", "código promocional", "envío gratis", "última oportunidad"]},
+      {"type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["sale", "sales", "deal", "deals", "coupon", "discount", "voucher", "promo", "promotion", "oferta", "ofertas", "descuento", "cupón", "promoción", "rebajas"]}
     ],
     "actions": [
-      { "id": "action-1", "type": "dismiss_notification", "isEnabled": true, "config": {}, "fields": [] }
+      {
+        "id": "action-1",
+        "type": "dismiss_notification",
+        "isEnabled": true,
+        "config": {},
+        "fields": []
+      }
     ],
     "createdAt": 0,
     "updatedAt": 0

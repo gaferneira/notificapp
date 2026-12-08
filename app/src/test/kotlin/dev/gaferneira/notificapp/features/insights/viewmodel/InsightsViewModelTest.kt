@@ -713,39 +713,42 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `only muted warnings keep the attention row visible but are not issues`() = runTest(testDispatcher) {
+    fun `only muted warnings hide the attention row`() = runTest(testDispatcher) {
         val viewModel = loadedWith(populated(1).copy(mutedItems = persistentListOf(quietItem)))
 
         val attention = viewModel.uiState.value.attention
         attention.hasIssues shouldBe false
-        attention.isVisible shouldBe true
+        attention.isVisible shouldBe false
         attention.mutedItems.shouldContainExactly(quietItem)
     }
 
     @Test
-    fun `muted sheet opens from the attention sheet and dismissing it returns there`() = runTest(testDispatcher) {
-        val viewModel = loadedWith(populated(1).copy(mutedItems = persistentListOf(quietItem)))
+    fun `an issue plus muted warnings keeps the row visible`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(attentionItems = persistentListOf(quietItem), mutedItems = persistentListOf(quietItem)))
+
+        viewModel.uiState.value.attention.isVisible shouldBe true
+    }
+
+    @Test
+    fun `attention sheet stays open when a warning is muted or unmuted while issues remain`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(attentionItems = persistentListOf(quietItem)))
         viewModel.onEvent(InsightsEvent.OnAttentionClick)
 
-        viewModel.onEvent(InsightsEvent.OnMutedWarningsClick)
-        viewModel.uiState.value.isMutedSheetOpen shouldBe true
-        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
+        repository.setSummary(populated(1).copy(attentionItems = persistentListOf(quietItem), mutedItems = persistentListOf(quietItem)))
+        advanceUntilIdle()
 
-        viewModel.onEvent(InsightsEvent.OnMutedSheetDismiss)
-        viewModel.uiState.value.isMutedSheetOpen shouldBe false
         viewModel.uiState.value.isAttentionSheetOpen shouldBe true
     }
 
     @Test
-    fun `unmuting the last warning closes the muted sheet and returns to attention`() = runTest(testDispatcher) {
-        val viewModel = loadedWith(populated(1).copy(mutedItems = persistentListOf(quietItem)))
-        viewModel.onEvent(InsightsEvent.OnMutedWarningsClick)
+    fun `attention sheet closes when muting leaves no active issue`() = runTest(testDispatcher) {
+        val viewModel = loadedWith(populated(1).copy(attentionItems = persistentListOf(quietItem)))
+        viewModel.onEvent(InsightsEvent.OnAttentionClick)
 
-        repository.setSummary(populated(1).copy(attentionItems = persistentListOf(quietItem)))
+        repository.setSummary(populated(1).copy(mutedItems = persistentListOf(quietItem)))
         advanceUntilIdle()
 
-        viewModel.uiState.value.isMutedSheetOpen shouldBe false
-        viewModel.uiState.value.isAttentionSheetOpen shouldBe true
+        viewModel.uiState.value.isAttentionSheetOpen shouldBe false
     }
 
     @Test

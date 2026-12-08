@@ -14,8 +14,8 @@
     "isIncludeMode": true,
     "conditionLogic": "ALL",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["data"] },
-      { "type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["GB", "MB"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["data", "datos", "internet"]},
+      {"type": "content_match", "id": "cond-2", "condition": "title_or_content", "operator": "contains_word", "values": ["GB", "MB", "GiB", "MiB"]}
     ],
     "actions": [
       {
@@ -24,8 +24,9 @@
         "isEnabled": true,
         "config": {},
         "fields": [
-          { "id": "field-1", "name": "Used", "fieldType": "number", "isRequired": false, "method": { "type": "smart_number", "occurrence": 1 }, "unit": "GB", "source": "title_and_content" },
-          { "id": "field-2", "name": "Plan", "fieldType": "number", "isRequired": false, "method": { "type": "smart_number", "occurrence": 2 }, "unit": "GB", "source": "title_and_content" }
+          {"id": "field-1", "name": "Used", "fieldType": "number", "isRequired": false, "method": {"type": "smart_number", "occurrence": 1}, "unit": "GB", "source": "title_and_content"},
+          {"id": "field-2", "name": "Plan", "fieldType": "number", "isRequired": false, "method": {"type": "smart_number", "occurrence": 2}, "unit": "GB", "source": "title_and_content"},
+          {"id": "field-3", "name": "Percent used", "fieldType": "number", "isRequired": false, "method": {"type": "regex", "pattern": "(\\d{1,3})\\s?%", "captureGroup": 1}, "unit": "%", "source": "title_and_content"}
         ]
       }
     ],

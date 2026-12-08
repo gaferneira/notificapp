@@ -14,7 +14,7 @@
     "isIncludeMode": true,
     "conditionLogic": "ALL",
     "conditions": [
-      { "type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["paid", "payment", "purchase", "compra", "pago", "pagaste"] }
+      {"type": "content_match", "id": "cond-1", "condition": "title_or_content", "operator": "contains_word", "values": ["paid", "payment", "purchase", "charged", "spent", "debit", "debited", "withdrawal", "transfer", "transferred", "compra", "pago", "pagaste", "cargo", "retiro", "transferencia", "gastaste"]}
     ],
     "actions": [
       {
@@ -23,15 +23,16 @@
         "isEnabled": true,
         "config": {},
         "fields": [
-          { "id": "field-1", "name": "Amount", "fieldType": "currency", "isRequired": false, "method": { "type": "smart_amount" }, "source": "title_and_content" },
-          { "id": "field-2", "name": "Date", "fieldType": "date", "isRequired": false, "method": { "type": "smart_date" }, "source": "title_and_content" }
+          {"id": "field-1", "name": "Amount", "fieldType": "currency", "isRequired": false, "method": {"type": "smart_amount"}, "source": "title_and_content"},
+          {"id": "field-2", "name": "Date", "fieldType": "date", "isRequired": false, "method": {"type": "smart_date"}, "source": "title_and_content"},
+          {"id": "field-3", "name": "Merchant", "fieldType": "string", "isRequired": false, "method": {"type": "regex", "pattern": "\\b(?:at|to|en|a)\\s+([A-Z][A-Za-z0-9&'\\-]*(?:\\s+[A-Z][A-Za-z0-9&'\\-]*){0,3})", "captureGroup": 1}, "source": "title_and_content"}
         ]
       },
       {
         "id": "action-2",
         "type": "read_aloud",
         "isEnabled": true,
-        "config": { "read_aloud_template": "Payment: {{field.field-1}}" },
+        "config": {"read_aloud_template": "Payment: {{field.field-1}}"},
         "fields": []
       }
     ],

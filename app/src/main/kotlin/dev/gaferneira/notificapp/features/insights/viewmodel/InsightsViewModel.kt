@@ -12,6 +12,7 @@ import dev.gaferneira.notificapp.domain.model.TrendMetric
 import dev.gaferneira.notificapp.domain.model.preferences.NotificationStatusFilter
 import dev.gaferneira.notificapp.domain.repository.InsightsRepository
 import dev.gaferneira.notificapp.features.insights.contract.ActionBreakdownUiState
+import dev.gaferneira.notificapp.features.insights.contract.InsightsAttention
 import dev.gaferneira.notificapp.features.insights.contract.InsightsBreakdownTab
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEffect
 import dev.gaferneira.notificapp.features.insights.contract.InsightsEvent
@@ -69,8 +70,6 @@ class InsightsViewModel @Inject constructor(
             InsightsEvent.OnFullListSheetDismiss,
             InsightsEvent.OnAttentionClick,
             InsightsEvent.OnAttentionSheetDismiss,
-            InsightsEvent.OnMutedWarningsClick,
-            InsightsEvent.OnMutedSheetDismiss,
             -> onSheetEvent(event)
             is InsightsEvent.OnMuteWarning -> mute(event)
             is InsightsEvent.OnUnmuteWarning -> unmute(event)
@@ -84,7 +83,7 @@ class InsightsViewModel @Inject constructor(
     }
 
     private fun closeListSheets() {
-        setState { copy(fullListSheet = null, isAttentionSheetOpen = false, isMutedSheetOpen = false) }
+        setState { copy(fullListSheet = null, isAttentionSheetOpen = false) }
     }
 
     private fun onValuesEvent(event: InsightsEvent) {
@@ -102,9 +101,6 @@ class InsightsViewModel @Inject constructor(
             InsightsEvent.OnFullListSheetDismiss -> setState { copy(fullListSheet = null) }
             InsightsEvent.OnAttentionClick -> setState { copy(isAttentionSheetOpen = true) }
             InsightsEvent.OnAttentionSheetDismiss -> setState { copy(isAttentionSheetOpen = false) }
-            // The muted sheet replaces the attention sheet; dismissing it returns there.
-            InsightsEvent.OnMutedWarningsClick -> setState { copy(isAttentionSheetOpen = false, isMutedSheetOpen = true) }
-            InsightsEvent.OnMutedSheetDismiss -> setState { copy(isMutedSheetOpen = false, isAttentionSheetOpen = true) }
             else -> Unit
         }
     }
@@ -209,15 +205,13 @@ class InsightsViewModel @Inject constructor(
                 .collect { result ->
                     result
                         .onSuccess { summary ->
-                            // The muted sheet has nothing left to show once the last warning is unmuted: back to the attention sheet.
+                            // The attention sheet stays open across mute/unmute, but closes once no active issue remains.
                             setState {
-                                val mutedGone = isMutedSheetOpen && summary.mutedItems.isEmpty()
                                 copy(
                                     summary = summary,
                                     isLoading = false,
                                     error = null,
-                                    isMutedSheetOpen = isMutedSheetOpen && !mutedGone,
-                                    isAttentionSheetOpen = isAttentionSheetOpen || mutedGone,
+                                    isAttentionSheetOpen = isAttentionSheetOpen && InsightsAttention.from(summary).hasIssues,
                                 )
                             }
                         }

@@ -18,6 +18,8 @@ import androidx.core.content.ContextCompat
  * - Control:       title `QA Weather`, text `Sunny tomorrow <marker>`, id [CONTROL_ID].
  * - Chat alerts:   five notifications, title `QA Chat`, text `Message <n> of 5 <marker>` (n = 1..5),
  *   ids [CHAT_ID_BASE] + n.
+ * - Template:     title and text from [QaTemplates] (one per bundled rule template), sub text `<marker>`,
+ *   id [TEMPLATE_ID_BASE] + index in [QaTemplates.all]; status `Posted template <key> (<marker>)`.
  * - Clear:         cancels every notification this app has posted; status `Cleared all test alerts (<marker>)`.
  * - If POST_NOTIFICATIONS is not granted nothing is posted and the status is [NOT_POSTED] (it never contains the marker).
  */
@@ -54,6 +56,16 @@ class QaNotifier(private val context: Context) {
         return "Posted $CHAT_COUNT chat alerts ($marker)"
     }
 
+    fun postTemplate(
+        key: String,
+        marker: String,
+    ): String {
+        val sample = QaTemplates.find(key) ?: return "Unknown template: $key"
+        val id = TEMPLATE_ID_BASE + QaTemplates.all.indexOf(sample)
+        if (!post(id, sample.title, sample.text, subText = marker)) return NOT_POSTED
+        return "Posted template ${sample.key} ($marker)"
+    }
+
     fun clear(marker: String): String {
         manager.cancelAll()
         return "Cleared all test alerts ($marker)"
@@ -64,6 +76,7 @@ class QaNotifier(private val context: Context) {
         id: Int,
         title: String,
         text: String,
+        subText: String? = null,
     ): Boolean {
         ensureChannel()
         if (!hasPermission()) return false
@@ -73,6 +86,7 @@ class QaNotifier(private val context: Context) {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setAutoCancel(true)
+                .apply { subText?.let { setSubText(it) } }
                 .build()
         manager.notify(id, notification)
         return true
@@ -88,6 +102,7 @@ class QaNotifier(private val context: Context) {
         const val BANK_ID = 1001
         const val CONTROL_ID = 1002
         const val CHAT_ID_BASE = 2000
+        const val TEMPLATE_ID_BASE = 3000
         const val CHAT_COUNT = 5
         const val DEFAULT_AMOUNT = "42.50"
         const val DEFAULT_CURRENCY = "USD"
