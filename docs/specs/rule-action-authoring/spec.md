@@ -286,19 +286,35 @@ The Read aloud sheet SHALL let the user author a spoken-text template with a chi
 - **THEN** the sheet opens pre-populated with its template
 
 ### Requirement: Copy-to-clipboard configuration sheet
-The Copy to clipboard sheet SHALL let the user author a template with the same placeholder chip row as Read aloud. The confirm button SHALL be disabled while the template is blank. The template SHALL be committed as `copy_to_clipboard_template` only on confirm, and editing an existing action SHALL reopen the sheet with its saved template.
+The Copy to clipboard sheet SHALL let the user choose the "Text to copy" source from a radio list: one option per extraction field of the rule (labelled with the field name), one per built-in token (title, content, app_name, package_name, timestamp, raw_content) and a final "Custom text" option. Choosing a field or built-in SHALL store exactly one `{{field.<id>}}` / `{{<builtin>}}` token as `copy_to_clipboard_template` and hide the text box; choosing "Custom text" SHALL show the placeholder chip row and free-text field. A new action SHALL default to the first field, or to "Custom text" when the rule has no fields. When reopening an action, a template that is exactly one token matching a known field or built-in SHALL open as that source; any other template, including a lone token whose field no longer exists, SHALL open as "Custom text" with the raw template. The confirm button SHALL be disabled while the resulting template is blank. Everything SHALL be committed only on confirm.
 
 #### Scenario: Confirm disabled for a blank template
-- **GIVEN** the Copy to clipboard sheet with an empty text field
+- **GIVEN** the Copy to clipboard sheet with "Custom text" selected and an empty text field
 - **THEN** the confirm button is disabled
 
-#### Scenario: Inserting a field token
-- **WHEN** the user taps an extraction field chip
-- **THEN** that field's `{{field.<id>}}` token is inserted into the template
+#### Scenario: Picking a field
+- **WHEN** the user selects the extraction field "Code"
+- **THEN** the text box is hidden and confirming stores `{{field.<id>}}` as the template
+
+#### Scenario: Picking a built-in
+- **WHEN** the user selects the built-in "title"
+- **THEN** confirming stores `{{title}}` as the template
+
+#### Scenario: Custom text
+- **WHEN** the user selects "Custom text"
+- **THEN** the chip row and text field are shown and tapping a field chip inserts its `{{field.<id>}}` token
+
+#### Scenario: Lone token round trip
+- **WHEN** the user taps an existing action whose template is exactly `{{field.<id>}}` for an existing field
+- **THEN** the sheet opens with that field selected and no text box
+
+#### Scenario: Lone token of a deleted field
+- **WHEN** the user taps an existing action whose template is a single `{{field.<id>}}` for a field that no longer exists
+- **THEN** the sheet opens with "Custom text" selected showing the raw template
 
 #### Scenario: Editing reopens with the saved template
-- **WHEN** the user taps an existing `COPY_TO_CLIPBOARD` action card
-- **THEN** the sheet opens pre-populated with its template
+- **WHEN** the user taps an existing `COPY_TO_CLIPBOARD` action card with a free-text template
+- **THEN** the sheet opens on "Custom text" pre-populated with its template
 
 ### Requirement: Alarm repeat reminder option
 The alarm sheet SHALL offer a "Repeat reminder" option with interval chips (30s, 1m, 5m, 15m, 30m, 1h) and an off state (default). The selection SHALL be committed as `alarm_repeat_interval_seconds` (`0` when off) only on confirm, and editing an existing alarm SHALL reopen the sheet with its saved interval.

@@ -6,7 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
+import android.widget.Toast
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import kotlinx.coroutines.CoroutineDispatcher
@@ -34,6 +36,11 @@ class AndroidClipboardController @Inject constructor(
                 }
             }
             manager.setPrimaryClip(clip)
+            // Android 13+ shows its own "Copied" confirmation, even for a background writer; older
+            // versions show nothing, and a rule copies in the background, so confirm it ourselves.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(context, R.string.copy_to_clipboard_toast, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

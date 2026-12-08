@@ -18,7 +18,8 @@ import androidx.core.content.ContextCompat
  * - Control:       title `QA Weather`, text `Sunny tomorrow <marker>`, id [CONTROL_ID].
  * - Chat alerts:   five notifications, title `QA Chat`, text `Message <n> of 5 <marker>` (n = 1..5),
  *   ids [CHAT_ID_BASE] + n.
- * - Template:     title and text from [QaTemplates] (one per bundled rule template), sub text `<marker>`,
+ * - Template:     title and text from [QaTemplates] (one per bundled rule template; a `{code}` placeholder becomes a
+ *   fresh random 6-digit code per post), sub text `<marker>`,
  *   id [TEMPLATE_ID_BASE] + index in [QaTemplates.all]; status `Posted template <key> (<marker>)`.
  * - Clear:         cancels every notification this app has posted; status `Cleared all test alerts (<marker>)`.
  * - If POST_NOTIFICATIONS is not granted nothing is posted and the status is [NOT_POSTED] (it never contains the marker).
@@ -62,7 +63,7 @@ class QaNotifier(private val context: Context) {
     ): String {
         val sample = QaTemplates.find(key) ?: return "Unknown template: $key"
         val id = TEMPLATE_ID_BASE + QaTemplates.all.indexOf(sample)
-        if (!post(id, sample.title, sample.text, subText = marker)) return NOT_POSTED
+        if (!post(id, sample.title, QaTemplates.render(sample), subText = marker)) return NOT_POSTED
         return "Posted template ${sample.key} ($marker)"
     }
 

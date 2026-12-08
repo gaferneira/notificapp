@@ -1120,6 +1120,9 @@
     <string name="read_aloud_spoken_hint">Received {{field.&lt;id>}} from {{field.&lt;id>}}</string>
     <string name="copy_to_clipboard_text">Text to copy</string>
     <string name="copy_to_clipboard_hint">Code: {{field.&lt;id>}}</string>
+    <string name="copy_to_clipboard_source_label">Text to copy</string>
+    <string name="copy_to_clipboard_source_custom">Custom text</string>
+    <string name="copy_to_clipboard_toast">Copied to clipboard</string>
     <string name="send_reply_text">Reply text</string>
     <string name="send_reply_text_hint">Got it, thanks {{field.&lt;id>}}</string>
     <string name="send_reply_best_effort_note">Only works on apps that support direct reply. If they don\'t, this action quietly does nothing - check the notification\'s per-action outcomes to see whether it fired.</string>

@@ -1,5 +1,7 @@
 package dev.gaferneira.notificapp.qafixture
 
+import kotlin.random.Random
+
 /**
  * One synthetic notification per bundled Notificapp rule template (`app/src/main/assets/rules/<key>.json`).
  * Titles and texts mirror the golden samples in `RuleTemplateGoldenSamplesTest`, so the matching template fires
@@ -8,6 +10,9 @@ package dev.gaferneira.notificapp.qafixture
  * Some templates need context: `throttle-chatty-group` and `partner-priority-reminder` match their placeholder
  * condition values (`Group name`, `Name`) until the user edits them, and `partner-priority-reminder` only fires
  * on weekdays from 9:00 to 21:00.
+ *
+ * A `{code}` placeholder in a sample's text is replaced with a fresh random 6-digit code on every post (see
+ * [render]), so reposting is never dropped by Notificapp's duplicate detection (same app + title + text).
  */
 object QaTemplates {
     data class Sample(val key: String, val title: String, val text: String)
@@ -17,10 +22,10 @@ object QaTemplates {
         Sample("bank-payment-tracker", "Payment received", "Your payment of \$54.20 to Coffee House was paid on Nov 18"),
         Sample("batch-news-every-2h", "Morning Brief", "Markets open higher after earnings"),
         Sample("bill-due-today", "Billing reminder", "Your electricity bill of \$80.00 is due today"),
-        Sample("copy-otp-and-dismiss", "Acme", "Your verification code is 482913. It expires in 10 minutes"),
+        Sample("copy-otp-and-dismiss", "Acme", "Your verification code is {code}. It expires in 10 minutes"),
         Sample("data-usage-tracker", "Data usage", "You have used 8 GB of your 10 GB data plan (80%)"),
         Sample("device-alert-sound-vibration", "Battery", "Your device is fully charged"),
-        Sample("flash-verification-codes", "Acme", "Your verification code is 482913"),
+        Sample("flash-verification-codes", "Acme", "Your verification code is {code}"),
         Sample("large-purchase-alert", "Card alert", "Purchase of \$250.00 at Electro Store"),
         Sample("mute-promotions", "Weekend offer", "Get 40% off everything today only"),
         Sample("package-delivery-tracker", "Order 1Z999AA10123456784", "Your package was delivered to the front door"),
@@ -29,6 +34,14 @@ object QaTemplates {
         Sample("throttle-chatty-group", "Group name", "Mia: who's bringing snacks?"),
         Sample("wake-for-urgent-alerts", "Monitoring", "URGENT: server cpu above 95%"),
     )
+
+    private const val CODE_PLACEHOLDER = "{code}"
+
+    /** The text to post for [sample]: its `{code}` placeholder, if any, replaced by a random 6-digit code. */
+    fun render(sample: Sample, random: Random = Random.Default): String = sample.text.replace(CODE_PLACEHOLDER, random.nextInt(CODE_MIN, CODE_MAX + 1).toString())
+
+    private const val CODE_MIN = 100_000
+    private const val CODE_MAX = 999_999
 
     fun find(key: String): Sample? = all.firstOrNull { it.key == key }
 }

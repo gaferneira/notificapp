@@ -40,7 +40,7 @@ adb shell am start -n dev.gaferneira.notificapp.qafixture/.MainActivity \
 
 - Bank: title `QA Bank`, text `Card purchase of <currency> <amount> at <merchant>. Ref <marker>`
 - Control (`variant=control`): title `QA Weather`, text `Sunny tomorrow <marker>`
-- Template (`post_template`): title and text from `QaTemplates` (same as the golden samples in `RuleTemplateGoldenSamplesTest`), run marker in the sub text. The screen shows one button per template.
+- Template (`post_template`): title and text from `QaTemplates` (same as the golden samples in `RuleTemplateGoldenSamplesTest`), run marker in the sub text. Verification-code samples get a fresh random 6-digit code on every post, so repeated posts aren't dropped by Notificapp's duplicate detection. The screen shows one button per template.
 - Chat: five notifications, title `QA Chat`, text `Message <n> of 5 <marker>`
 - `clear` cancels all of the fixture's notifications and reports `Cleared all test alerts (<marker>)` (pass a fresh `marker` nonce to wait on).
 - If POST_NOTIFICATIONS is not granted, post actions report `Not posted: POST_NOTIFICATIONS not granted` (no marker in the status).

@@ -223,7 +223,7 @@ The system SHALL speak text via on-device text-to-speech when a matched rule has
 - **THEN** the outcome is `FAILED`
 
 ### Requirement: Copy-to-clipboard action execution
-The system SHALL copy text to the system clipboard when a matched rule has an enabled `COPY_TO_CLIPBOARD` action, via a `ClipboardActionExecutor` bound into the `ActionExecutor` multibinding. The copied text SHALL be the action's `copy_to_clipboard_template` resolved with the same tokens as Read aloud. On Android 13+ the clip SHALL be marked sensitive so it is hidden from clipboard previews. If the resolved text is blank (including an unset or blank template), the executor SHALL NOT touch the clipboard and SHALL return `SKIPPED`. If copying throws, the executor SHALL return `FAILED` (cancellation is rethrown).
+The system SHALL copy text to the system clipboard when a matched rule has an enabled `COPY_TO_CLIPBOARD` action, via a `ClipboardActionExecutor` bound into the `ActionExecutor` multibinding. The copied text SHALL be the action's `copy_to_clipboard_template` resolved with the same tokens as Read aloud. On Android 13+ the clip SHALL be marked sensitive so it is hidden from clipboard previews. If the resolved text is blank (including an unset or blank template), the executor SHALL NOT touch the clipboard and SHALL return `SKIPPED`. If copying throws, the executor SHALL return `FAILED` (cancellation is rethrown). Android 13+ shows its own "Copied" confirmation, so there the app SHALL NOT show one. On Android 12 and below, which show nothing, the controller SHALL show a short "Copied to clipboard" toast after a successful copy, never when the copy is `SKIPPED` or `FAILED`.
 
 #### Scenario: Template with field token is copied
 - **GIVEN** a `COPY_TO_CLIPBOARD` action with template `{{field.code}}`
@@ -241,7 +241,15 @@ The system SHALL copy text to the system clipboard when a matched rule has an en
 
 #### Scenario: Clipboard failure
 - **WHEN** the clipboard controller throws while copying
-- **THEN** the outcome is `FAILED`
+- **THEN** the outcome is `FAILED` and no toast is shown
+
+#### Scenario: Confirmation toast on Android 12 and below
+- **WHEN** the copy succeeds on Android 12 or below
+- **THEN** the "Copied to clipboard" toast is shown
+
+#### Scenario: No app toast on Android 13+
+- **WHEN** the copy succeeds on Android 13 or later
+- **THEN** only the system's own confirmation is shown, not an app toast
 
 ### Requirement: Send-reply action execution
 The system SHALL reply to the source notification through its Android direct-reply (`RemoteInput`) action when a matched rule has an enabled `SEND_REPLY` (BETA) action, via a `NotificationReplyActionExecutor`. The reply text SHALL be the action's `send_reply_template` resolved with the same tokens as Read aloud. The action needs a live notification: it SHALL return `SKIPPED`, without error, when the notification has no `sbnKey` (for example the re-evaluate path), when the resolved text is blank, when the notification listener is not connected, or when the source notification exposes no reply action. It SHALL return `SUCCESS` only when the reply was dispatched, and `FAILED` only when dispatching throws (cancellation is rethrown).

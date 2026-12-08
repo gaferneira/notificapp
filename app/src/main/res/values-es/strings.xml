@@ -948,6 +948,9 @@
     <string name="rule_editor_insert_field">Insertar campo</string>
     <string name="copy_to_clipboard_text">Texto a copiar</string>
     <string name="copy_to_clipboard_hint">Código: {{field.&lt;id>}}</string>
+    <string name="copy_to_clipboard_source_label">Texto a copiar</string>
+    <string name="copy_to_clipboard_source_custom">Texto personalizado</string>
+    <string name="copy_to_clipboard_toast">Copiado al portapapeles</string>
     <string name="read_aloud_spoken_text">Texto hablado</string>
     <string name="read_aloud_spoken_hint">Recibido {{field.&lt;id>}} de {{field.&lt;id>}}</string>
     <string name="send_reply_text">Texto de la respuesta</string>
