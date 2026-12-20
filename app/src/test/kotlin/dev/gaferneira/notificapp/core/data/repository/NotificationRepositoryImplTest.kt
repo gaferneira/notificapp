@@ -4,6 +4,8 @@ import app.cash.turbine.test
 import dev.gaferneira.notificapp.core.data.local.dao.AppWithLatestName
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
 import dev.gaferneira.notificapp.core.data.local.entity.NotificationEntity
+import dev.gaferneira.notificapp.domain.model.ButtonSemanticType
+import dev.gaferneira.notificapp.domain.model.NotificationButton
 import dev.gaferneira.notificapp.testutil.createTestNotification
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -55,6 +57,37 @@ class NotificationRepositoryImplTest {
             awaitItem().single().utcOffsetMinutes shouldBe 330
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `saving a notification persists its button labels and stable semantic keys`() = runTest(testDispatcher) {
+        val notification = createTestNotification().copy(
+            actionButtons = listOf(NotificationButton("Archive", ButtonSemanticType.ARCHIVE)),
+        )
+        coEvery { dao.upsert(any()) } returns Unit
+
+        repository.saveNotification(notification).isSuccess shouldBe true
+
+        coVerify(exactly = 1) { dao.upsert(match { it.actionButtons == """[{"label":"Archive","type":"archive"}]""" }) }
+    }
+
+    @Test
+    fun `reading buttons tolerates extra fields and unknown semantic keys`() = runTest(testDispatcher) {
+        val payload = """[{"label":"Archive","type":"archive","extra":true},{"label":"Open","type":"future"},{"label":"View"}]"""
+        coEvery { dao.getById("n1") } returns entity("n1").copy(actionButtons = payload)
+
+        repository.getNotification("n1").getOrThrow()?.actionButtons shouldBe listOf(
+            NotificationButton("Archive", ButtonSemanticType.ARCHIVE),
+            NotificationButton("Open", null),
+            NotificationButton("View", null),
+        )
+    }
+
+    @Test
+    fun `reading malformed action buttons keeps the notification and uses an empty list`() = runTest(testDispatcher) {
+        coEvery { dao.getById("n1") } returns entity("n1").copy(actionButtons = "[{")
+
+        repository.getNotification("n1").getOrThrow()?.actionButtons shouldBe emptyList<NotificationButton>()
     }
 
     @Test

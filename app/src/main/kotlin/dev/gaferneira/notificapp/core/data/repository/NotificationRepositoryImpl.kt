@@ -11,6 +11,7 @@ import dev.gaferneira.notificapp.core.data.local.dao.FtsQuerySanitizer
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationDao
 import dev.gaferneira.notificapp.core.data.local.dao.NotificationWithOutcomeRow
 import dev.gaferneira.notificapp.core.data.local.entity.NotificationEntity
+import dev.gaferneira.notificapp.core.data.local.mapper.NotificationButtonMapper
 import dev.gaferneira.notificapp.core.di.Dispatcher
 import dev.gaferneira.notificapp.core.di.DispatcherType
 import dev.gaferneira.notificapp.domain.model.AppInfo
@@ -335,6 +336,7 @@ private fun NotificationEntity.toModel(): Notification = Notification(
     appliedRulesCount = this.appliedRulesCount,
     sbnKey = this.sbnKey,
     utcOffsetMinutes = this.utcOffsetMinutes,
+    actionButtons = NotificationButtonMapper.decode(actionButtons),
 )
 
 /**
@@ -364,6 +366,7 @@ private fun Notification.toEntity(): NotificationEntity = NotificationEntity(
     sbnKey = this.sbnKey,
     utcOffsetMinutes = this.utcOffsetMinutes,
     contentHash = ContentHasher.hash(this.packageName, this.title, this.content),
+    actionButtons = NotificationButtonMapper.encode(actionButtons),
 )
 
 /**

@@ -147,7 +147,7 @@ class FakeNotificationRepository(initial: List<Notification> = emptyList()) : No
         redactContentCallCount++
         redactedNotificationIds += notificationId
         notifications.update { list ->
-            list.map { if (it.id == notificationId) it.copy(rawContent = "", content = null, title = null) else it }
+            list.map { if (it.id == notificationId) it.copy(rawContent = "", content = null, title = null, actionButtons = emptyList()) else it }
         }
         return Result.success(Unit)
     }
