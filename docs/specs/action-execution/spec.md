@@ -152,6 +152,20 @@ An executor MAY hand an action off to a longer-lived component (for example, a f
 - **THEN** remaining actions for that rule match are still executed
 - **AND** the failure is logged
 
+### Requirement: Capture and redact notification buttons
+
+The system SHALL store each eligible notification button's label and recognized Android semantic type in the order supplied by Android. Buttons with blank labels, contextual actions, and actions with a remote input that accepts free-form text or offers no choices SHALL be excluded.
+
+#### Scenario: Capture a notification with mixed actions
+- **GIVEN** a notification with Archive, a free-form Reply, a contextual suggestion, and a choice-only input
+- **WHEN** the notification is captured
+- **THEN** the stored buttons contain Archive and the choice-only action in their original order
+
+#### Scenario: Delete raw content after extraction
+- **GIVEN** a captured notification with stored buttons and a matching rule that deletes raw content after successful extraction
+- **WHEN** Notificapp redacts the notification
+- **THEN** the notification's stored buttons are cleared along with its original text
+
 ### Requirement: Executors receive extracted fields with id, name and value
 The system SHALL pass each executor the match's extracted values as `ExtractedFields`: a list of entries each carrying the field's stable `id`, its user-facing `name` and its `value`. `{{field.<id>}}` template tokens (Send-webhook TEMPLATE mode, Read aloud, Send reply) and a webhook's FIELDS-mode selections SHALL resolve by field **id**, so renaming a field does not break them. A token whose built-in name is unknown, or whose field id has no extracted value for this match, SHALL resolve to an empty string rather than failing the action. A webhook FIELDS payload SHALL key each extracted value by the field's current **name**, under the `fields` object.
 
