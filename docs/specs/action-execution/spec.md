@@ -301,3 +301,31 @@ The system SHALL reply to the source notification through its Android direct-rep
 #### Scenario: Dispatch throws
 - **WHEN** the controller throws while replying
 - **THEN** the outcome is `FAILED`
+
+### Requirement: Tap a notification button
+
+For an enabled `TAP_NOTIFICATION_ACTION` (BETA), the system SHALL look up the live source notification by its `sbnKey` and use the same eligibility filter as [capture](#requirement-capture-and-redact-notification-buttons). Text-input and contextual actions SHALL never be tapped. Label and semantic type matching SHALL select the first eligible match in Android's order. Label matching SHALL use the same text matching semantics as rule conditions. Semantic type matching SHALL try the optional label fallback only when no eligible button has the requested type. Position SHALL count eligible buttons from 1 through 3.
+
+#### Scenario: First matching button dispatched
+- **GIVEN** multiple eligible buttons that match the target
+- **WHEN** the rule runs against the live notification
+- **THEN** the system sends only the first matching button's pending intent and records `SUCCESS` once dispatch returns
+
+#### Scenario: Position counts eligible buttons
+- **GIVEN** a live notification with a text-input Reply, a contextual suggestion, then Mark as read and Archive
+- **WHEN** the action targets position 1
+- **THEN** the system dispatches Mark as read
+
+#### Scenario: Semantic type with label fallback
+- **GIVEN** an earlier eligible button matches the fallback label and a later one has the requested semantic type
+- **WHEN** the action runs
+- **THEN** the system dispatches the button with the requested type
+- **AND** if the type is absent, it dispatches the first eligible label match
+
+#### Scenario: Tap skipped
+- **WHEN** the source has no `sbnKey`, the target configuration is missing or invalid, the listener is disconnected, the notification is no longer live, or the first eligible match is missing or has no pending intent
+- **THEN** the system sends nothing and records `SKIPPED`
+
+#### Scenario: Dispatch fails
+- **WHEN** sending the pending intent throws
+- **THEN** the system records `FAILED`, with coroutine cancellation rethrown
