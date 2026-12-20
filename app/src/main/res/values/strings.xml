@@ -326,6 +326,7 @@
     <string name="alarm_repeat_subtitle">Every %1$s until dismissed</string>
     <string name="alarm_sound_label">Sound</string>
     <string name="alarm_sound_default">Default alarm sound</string>
+    <string name="alarm_sound_unavailable">Sound unavailable, the default alarm sound will play</string>
     <string name="alarm_vibration_label">Vibration</string>
     <string name="alarm_vibration_pattern_basic_call">Basic call</string>
     <string name="alarm_vibration_pattern_pulse">Pulse</string>
