@@ -124,6 +124,23 @@ internal class NotificationRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun recentButtonLabels(packageNames: List<String>, limit: Int): Result<List<String>> = withContext(ioDispatcher) {
+        dbCatching("Failed to get recent notification button labels") {
+            if (packageNames.isEmpty() || limit <= 0) {
+                emptyList()
+            } else {
+                dao.getRecentByPackageNames(packageNames, RECENT_BUTTON_NOTIFICATION_LIMIT)
+                    .asSequence()
+                    .flatMap { NotificationButtonMapper.decode(it.actionButtons) }
+                    .map { it.label }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(limit)
+                    .toList()
+            }
+        }
+    }
+
     override fun observeNotification(id: String): Flow<Notification?> = dao.observeById(id)
         .map { entity -> entity?.toModel() }
         .catch { e ->
@@ -372,6 +389,8 @@ private fun Notification.toEntity(): NotificationEntity = NotificationEntity(
 /**
  * Paging configuration constants.
  */
+internal const val RECENT_BUTTON_NOTIFICATION_LIMIT = 100
+
 private const val PAGE_SIZE = 50
 private const val PREFETCH_DISTANCE = 100
 private const val INITIAL_LOAD_SIZE = 100
