@@ -111,11 +111,7 @@ private fun ActionSheetForType(
         ActionType.SNOOZE_NOTIFICATION ->
             SnoozeBottomSheet(initial = editing, onSave = onSave, onDismiss = onSheetDismiss)
         ActionType.CREATE_ALARM ->
-            AlarmBottomSheet(
-                initial = editing,
-                onSave = onSave,
-                onDismiss = onSheetDismiss,
-            )
+            AlarmBottomSheet(initial = editing, onSave = onSave, onDismiss = onSheetDismiss)
         ActionType.FLASH_ALERT ->
             FlashBottomSheet(initial = editing, onSave = onSave, onDismiss = onSheetDismiss)
         ActionType.SAVE_DATA ->
@@ -155,7 +151,14 @@ private fun ActionSheetForType(
                 onSave = onSave,
                 onDismiss = onSheetDismiss,
             )
-        ActionType.DISMISS_NOTIFICATION, ActionType.TAP_NOTIFICATION_ACTION, null -> Unit
+        ActionType.TAP_NOTIFICATION_ACTION ->
+            TapNotificationActionBottomSheet(
+                initial = editing,
+                targetPackages = uiState.rule.targetApps.map { it.packageName },
+                onSave = onSave,
+                onDismiss = onSheetDismiss,
+            )
+        ActionType.DISMISS_NOTIFICATION, null -> Unit
     }
 }
 

@@ -49,6 +49,5 @@ private fun ActionType.actionTypeUi(@StringRes labelRes: Int, @StringRes descrip
  * enforcing at most one action per type.
  */
 fun availableActionTypes(configured: List<ActionType>): List<ActionType> = ActionType.entries.filter {
-    // Offer the tap action when its configuration sheet is available.
-    it != ActionType.TAP_NOTIFICATION_ACTION && it !in configured
+    it !in configured
 }
