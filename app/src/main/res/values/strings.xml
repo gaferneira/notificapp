@@ -744,6 +744,8 @@
     <string name="action_type_copy_to_clipboard_description">Copy text built from the notification\'s data, such as a verification code</string>
     <string name="action_type_send_reply_label">Send reply</string>
     <string name="action_type_send_reply_description">Reply to the notification directly. Best effort: only works on apps that support it</string>
+    <string name="action_type_tap_notification_action_label">Tap a notification button</string>
+    <string name="action_type_tap_notification_action_description">Press one of the notification\'s buttons, such as \"Mark as read\"</string>
 
     <!-- Condition labels -->
     <string name="condition_field_text">Content</string>

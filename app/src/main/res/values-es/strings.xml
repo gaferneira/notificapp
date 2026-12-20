@@ -485,6 +485,8 @@
     <string name="action_type_read_aloud_description">Dice un mensaje breve creado con los datos de la notificación</string>
     <string name="action_type_send_reply_label">Enviar respuesta</string>
     <string name="action_type_send_reply_description">Responde directamente a la notificación. Puede fallar: solo funciona en apps compatibles</string>
+    <string name="action_type_tap_notification_action_label">Pulsar un botón de la notificación</string>
+    <string name="action_type_tap_notification_action_description">Pulsa uno de los botones de la notificación, como \"Marcar como leído\"</string>
 
     <!-- Condition labels -->
     <string name="condition_field_text">Contenido</string>

@@ -155,8 +155,7 @@ private fun ActionSheetForType(
                 onSave = onSave,
                 onDismiss = onSheetDismiss,
             )
-        // Dismiss adds directly (no sheet) and Extract-data uses its own sheet.
-        else -> Unit
+        ActionType.DISMISS_NOTIFICATION, ActionType.TAP_NOTIFICATION_ACTION, null -> Unit
     }
 }
 
