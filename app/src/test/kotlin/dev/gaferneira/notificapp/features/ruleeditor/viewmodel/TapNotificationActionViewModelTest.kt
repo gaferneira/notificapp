@@ -1,7 +1,9 @@
 package dev.gaferneira.notificapp.features.ruleeditor.viewmodel
 
 import app.cash.turbine.test
+import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.common.Failure
+import dev.gaferneira.notificapp.core.ui.UiText
 import dev.gaferneira.notificapp.domain.model.ButtonSemanticType
 import dev.gaferneira.notificapp.domain.model.MatchingOperator
 import dev.gaferneira.notificapp.domain.model.RuleAction
@@ -11,6 +13,7 @@ import dev.gaferneira.notificapp.domain.repository.NotificationRepository
 import dev.gaferneira.notificapp.features.ruleeditor.contract.TapNotificationActionContract.Mode
 import dev.gaferneira.notificapp.features.ruleeditor.contract.TapNotificationActionContract.UiEffect
 import dev.gaferneira.notificapp.features.ruleeditor.contract.TapNotificationActionContract.UiEvent
+import dev.gaferneira.notificapp.features.ruleeditor.contract.TapNotificationActionContract.UiState
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
@@ -116,6 +119,54 @@ class TapNotificationActionViewModelTest {
     }
 
     @Test
+    fun `adding an invalid regex keeps the input and shows an error`() {
+        viewModel.onEvent(UiEvent.SelectOperator(MatchingOperator.REGEX_MATCH))
+        viewModel.onEvent(UiEvent.ChangeLabelInput("["))
+        viewModel.onEvent(UiEvent.AddLabelInput)
+
+        state.label.values shouldBe emptyList()
+        state.labelInput shouldBe "["
+        state.labelError shouldBe UiText.StringResource(R.string.matching_logic_error_regex_invalid)
+    }
+
+    @Test
+    fun `correcting a regex clears the error and allows adding the value`() {
+        viewModel.onEvent(UiEvent.SelectOperator(MatchingOperator.REGEX_MATCH))
+        viewModel.onEvent(UiEvent.ChangeLabelInput("["))
+
+        viewModel.onEvent(UiEvent.ChangeLabelInput("^Read.*"))
+        state.labelError shouldBe null
+        viewModel.onEvent(UiEvent.AddLabelInput)
+
+        state.labelInput shouldBe ""
+        state.targetOrNull() shouldBe TapActionTarget.Label(listOf("^Read.*"), MatchingOperator.REGEX_MATCH, ignoreCase = true)
+    }
+
+    @Test
+    fun `switching to regex blocks saving an invalid existing value`() {
+        viewModel.onEvent(UiEvent.AddPreset("["))
+
+        viewModel.onEvent(UiEvent.SelectOperator(MatchingOperator.REGEX_MATCH))
+
+        state.label.values shouldBe listOf("[")
+        state.labelError shouldBe UiText.StringResource(R.string.matching_logic_error_regex_invalid)
+        state.targetOrNull() shouldBe null
+    }
+
+    @Test
+    fun `regex mode rejects an invalid preset and an unsupported seen label`() {
+        viewModel.onEvent(UiEvent.SelectOperator(MatchingOperator.REGEX_MATCH))
+
+        viewModel.onEvent(UiEvent.AddPreset("["))
+        state.labelError shouldBe UiText.StringResource(R.string.matching_logic_error_regex_invalid)
+        viewModel.onEvent(UiEvent.PickSeenLabel("(?=Read)"))
+
+        state.label.values shouldBe emptyList()
+        state.label.operator shouldBe MatchingOperator.REGEX_MATCH
+        state.labelError shouldBe UiText.StringResource(R.string.regex_error_unsupported)
+    }
+
+    @Test
     fun `out of range positions have no target`() {
         viewModel.onEvent(UiEvent.SelectMode(Mode.POSITION))
         viewModel.onEvent(UiEvent.SelectPosition(4))
@@ -130,7 +181,6 @@ class TapNotificationActionViewModelTest {
         viewModel.onEvent(UiEvent.Initialize(null, packages))
         dispatcher.scheduler.advanceUntilIdle()
 
-        state.showSeenLabels shouldBe true
         state.seenLabels shouldBe listOf("Archive", "Read")
     }
 
@@ -141,7 +191,6 @@ class TapNotificationActionViewModelTest {
         viewModel.onEvent(UiEvent.Initialize(null, packages))
         dispatcher.scheduler.advanceUntilIdle()
 
-        state.showSeenLabels shouldBe true
         state.seenLabels shouldBe emptyList()
     }
 
@@ -150,7 +199,7 @@ class TapNotificationActionViewModelTest {
         viewModel.onEvent(UiEvent.Initialize(null, emptyList()))
         dispatcher.scheduler.advanceUntilIdle()
 
-        state.showSeenLabels shouldBe false
+        state.seenLabels shouldBe null
         coVerify(exactly = 0) { repository.recentButtonLabels(any(), any()) }
     }
 
@@ -201,6 +250,54 @@ class TapNotificationActionViewModelTest {
             action.isEnabled shouldBe true
             action.getTapActionTarget() shouldBe state.targetOrNull()
         }
+    }
+
+    @Test
+    fun `initializing again with the same arguments keeps edits`() {
+        val initial = RuleAction.createTapNotificationAction("tap", TapActionTarget.Position(1), isEnabled = true)
+        viewModel.onEvent(UiEvent.Initialize(initial, emptyList()))
+        viewModel.onEvent(UiEvent.SelectPosition(2))
+
+        viewModel.onEvent(UiEvent.Initialize(initial.copy(), emptyList()))
+
+        state.targetOrNull() shouldBe TapActionTarget.Position(2)
+    }
+
+    @Test
+    fun `initializing with a different action replaces edits`() {
+        initializeWith(TapActionTarget.Position(1))
+        viewModel.onEvent(UiEvent.SelectPosition(2))
+
+        initializeWith(TapActionTarget.Position(3))
+
+        state.targetOrNull() shouldBe TapActionTarget.Position(3)
+    }
+
+    @Test
+    fun `opening a fresh add after confirmation restores defaults`() = runTest(dispatcher) {
+        val initialize = UiEvent.Initialize(null, emptyList())
+        viewModel.onEvent(initialize)
+        viewModel.onEvent(UiEvent.AddPreset("Read"))
+
+        viewModel.effect.test {
+            viewModel.onEvent(UiEvent.Confirm)
+            awaitItem().shouldBeInstanceOf<UiEffect.Save>()
+        }
+        viewModel.onEvent(initialize)
+
+        state shouldBe UiState()
+    }
+
+    @Test
+    fun `opening a fresh add after dismissal restores defaults`() {
+        val initialize = UiEvent.Initialize(null, emptyList())
+        viewModel.onEvent(initialize)
+        viewModel.onEvent(UiEvent.ChangeLabelInput("Read"))
+
+        viewModel.onEvent(UiEvent.Dismiss)
+        viewModel.onEvent(initialize)
+
+        state shouldBe UiState()
     }
 
     private fun initializeWith(target: TapActionTarget) {

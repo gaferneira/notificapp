@@ -84,7 +84,10 @@ fun TapNotificationActionBottomSheet(
         } else {
             null
         },
-        onDismiss = onDismiss,
+        onDismiss = {
+            viewModel.onEvent(UiEvent.Dismiss)
+            onDismiss()
+        },
     ) {
         TapNotificationActionContent(state = state, onEvent = viewModel::onEvent)
     }
@@ -156,7 +159,7 @@ private fun LabelTargetContent(
             onSelect = { onEvent(UiEvent.SelectOperator(it.operator)) },
             allowNegation = false,
         )
-        LabelValueField(value = state.labelInput, onEvent = onEvent)
+        LabelValueField(value = state.labelInput, error = state.labelError?.asString(), onEvent = onEvent)
         LabelValueChips(values = state.label.values, onRemove = { onEvent(UiEvent.RemoveLabel(it)) })
         IgnoreCaseToggle(ignoreCase = state.label.ignoreCase, onChange = { onEvent(UiEvent.ChangeIgnoreCase(it)) })
         LabelSuggestionChips(
@@ -167,16 +170,17 @@ private fun LabelTargetContent(
             ),
             onPick = { onEvent(UiEvent.AddPreset(it)) },
         )
-        if (state.showSeenLabels) {
+        val seenLabels = state.seenLabels
+        if (seenLabels != null) {
             Text(stringResource(R.string.tap_action_buttons_seen), style = MaterialTheme.typography.titleSmall)
-            if (state.seenLabels.isEmpty()) {
+            if (seenLabels.isEmpty()) {
                 Text(
                     text = stringResource(R.string.tap_action_buttons_seen_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = NotificappTheme.tokens.colors.textSecondary,
                 )
             } else {
-                LabelSuggestionChips(labels = state.seenLabels, onPick = { onEvent(UiEvent.PickSeenLabel(it)) })
+                LabelSuggestionChips(labels = seenLabels, onPick = { onEvent(UiEvent.PickSeenLabel(it)) })
             }
         }
     }
@@ -186,6 +190,7 @@ private fun LabelTargetContent(
 private fun LabelValueField(
     modifier: Modifier = Modifier,
     value: String,
+    error: String?,
     onEvent: (UiEvent) -> Unit,
 ) {
     val add = { onEvent(UiEvent.AddLabelInput) }
@@ -195,6 +200,8 @@ private fun LabelValueField(
         label = { Text(stringResource(R.string.tap_action_button_label)) },
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         keyboardOptions = literalKeyboardOptions(ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { add() }),
         trailingIcon = {
@@ -289,7 +296,6 @@ private fun TapNotificationActionPreviewContent(mode: Mode) {
     NotificappTheme {
         val state = UiState(
             mode = mode,
-            showSeenLabels = true,
             seenLabels = persistentListOf(stringResource(R.string.tap_action_type_archive)),
         )
         SheetScaffold(

@@ -154,7 +154,7 @@ private fun ActionSheetForType(
         ActionType.TAP_NOTIFICATION_ACTION ->
             TapNotificationActionBottomSheet(
                 initial = editing,
-                targetPackages = uiState.rule.targetApps.map { it.packageName },
+                targetPackages = if (uiState.rule.isIncludeMode) uiState.rule.targetApps.map { it.packageName } else emptyList(),
                 onSave = onSave,
                 onDismiss = onSheetDismiss,
             )
