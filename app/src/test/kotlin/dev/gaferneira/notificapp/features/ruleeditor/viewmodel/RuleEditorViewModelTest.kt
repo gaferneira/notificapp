@@ -1587,8 +1587,8 @@ class RuleEditorViewModelTest {
         }
 
         @Test
-        fun `saving reuses an existing webhook with the same URL and method`() = runTest(testDispatcher) {
-            val existing = Webhook(name = "My ntfy webhook", url = "https://ntfy.sh", needsSetup = true)
+        fun `saving reuses an existing ready webhook with the same URL and method`() = runTest(testDispatcher) {
+            val existing = Webhook(name = "My ntfy webhook", url = "https://ntfy.sh")
             webhookRepository.setWebhooks(listOf(existing))
             openTemplate()
 
@@ -1596,6 +1596,19 @@ class RuleEditorViewModelTest {
 
             webhookRepository.currentWebhooks() shouldBe listOf(existing)
             verifySavedWebhook(existing.id)
+        }
+
+        @Test
+        fun `saving does not reuse a needs-setup webhook that would never deliver`() = runTest(testDispatcher) {
+            val existing = Webhook(name = "My ntfy webhook", url = "https://ntfy.sh", needsSetup = true)
+            webhookRepository.setWebhooks(listOf(existing))
+            openTemplate()
+
+            save()
+
+            val created = webhookRepository.currentWebhooks().single { it.id != existing.id }
+            created.needsSetup shouldBe false
+            verifySavedWebhook(created.id)
         }
 
         @Test

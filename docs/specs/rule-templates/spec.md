@@ -33,7 +33,7 @@ A template MAY contain the template-only marker `{{template.random_id}}` in an a
 - THEN each rule's Send webhook payload carries a different ntfy topic
 
 ### Requirement: Template webhooks
-A template MAY list webhooks its Send webhook actions use. They SHALL be created only on Save, for actions still pointing at the template's webhook (the user did not pick another one): a local webhook with the same URL and method is reused, otherwise the template's webhook is created. A template webhook with no credentials, headers or query parameters SHALL be created ready to deliver; one with any of those SHALL be created as "needs setup". If this fails, nothing is saved and the save error is shown.
+A template MAY list webhooks its Send webhook actions use. They SHALL be created only on Save, for actions still pointing at the template's webhook (the user did not pick another one): a local webhook with the same URL and method is reused (a "needs setup" one is not reused for a template webhook that is ready to deliver, since it would never send), otherwise the template's webhook is created. A template webhook with no credentials, headers or query parameters SHALL be created ready to deliver; one with any of those SHALL be created as "needs setup". If this fails, nothing is saved and the save error is shown.
 
 #### Scenario: Saving the forward template twice
 - GIVEN no webhook for `https://ntfy.sh` exists
