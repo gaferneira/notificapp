@@ -66,6 +66,10 @@ class RawNotificationReaderTest {
         val choices = action("Choose").addRemoteInput(
             RemoteInput.Builder("choice").setAllowFreeFormInput(false).setChoices(arrayOf("Yes")).build(),
         ).build()
+        val dataOnly = action("Attach image").addRemoteInput(
+            RemoteInput.Builder("image").setAllowFreeFormInput(false).setAllowDataType("image/png", true).build(),
+        ).build()
+        val markAsRead = action("Mark as read").setSemanticAction(Notification.Action.SEMANTIC_ACTION_MARK_AS_READ).build()
         val notification = Notification.Builder(context, "chat")
             .addAction(archive)
             .addAction(freeForm)
@@ -73,11 +77,28 @@ class RawNotificationReaderTest {
             .addAction(contextualAction("Smart action"))
             .addAction(action(" ").build())
             .addAction(choices)
+            .addAction(dataOnly)
+            .addAction(markAsRead)
             .build()
 
         val buttons = sbn(notification).toRawData().actionButtons
 
-        buttons shouldBe listOf(NotificationButton("Archive", ButtonSemanticType.ARCHIVE), NotificationButton("Choose", null))
+        buttons shouldBe listOf(
+            NotificationButton("Archive", ButtonSemanticType.ARCHIVE),
+            NotificationButton("Mark as read", ButtonSemanticType.MARK_AS_READ),
+        )
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun `button capture excludes activity intents on Android 12`() {
+        sbn(notificationWithActivityButton()).toRawData().actionButtons shouldBe emptyList()
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `button capture keeps activity intents before Android 12`() {
+        sbn(notificationWithActivityButton()).toRawData().actionButtons shouldBe listOf(NotificationButton("Open", null))
     }
 
     @Test
@@ -86,6 +107,13 @@ class RawNotificationReaderTest {
         val notification = Notification.Builder(context, "chat").addAction(action("Open").build()).build()
 
         sbn(notification).toRawData().actionButtons shouldBe listOf(NotificationButton("Open", null))
+    }
+
+    private fun notificationWithActivityButton(): Notification {
+        val intent = Intent("test.action.OPEN").setPackage(context.packageName)
+        val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        val open = Notification.Action.Builder(null, "Open", pendingIntent).build()
+        return Notification.Builder(context, "chat").addAction(open).build()
     }
 
     /** The platform rejects a contextual action without an icon. */

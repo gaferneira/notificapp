@@ -64,7 +64,7 @@ class TapNotificationActionExecutorTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = TapResult::class, names = ["ListenerDisconnected", "NotificationGone", "NoMatch"])
+    @EnumSource(value = TapResult::class, names = ["ListenerDisconnected", "NotificationGone", "NoMatch", "RequiresUnlock"])
     fun `controller skip results yield SKIPPED`(result: TapResult) = runTest {
         every { controller.tapAction("sbn-key", target) } returns result
 

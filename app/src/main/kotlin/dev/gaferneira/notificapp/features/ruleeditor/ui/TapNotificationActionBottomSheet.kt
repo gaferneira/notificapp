@@ -101,6 +101,11 @@ private fun TapNotificationActionContent(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NotificappTheme.tokens.spacing.md)) {
         BetaBadge()
+        Text(
+            text = stringResource(R.string.tap_action_limitations_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = NotificappTheme.tokens.colors.textSecondary,
+        )
         TapChoiceRow(
             choices = Mode.entries,
             selected = state.mode,

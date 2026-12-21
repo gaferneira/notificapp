@@ -48,4 +48,7 @@ enum class TapResult {
     ListenerDisconnected,
     NotificationGone,
     NoMatch,
+
+    /** The matched button requires authentication and the device is locked. */
+    RequiresUnlock,
 }

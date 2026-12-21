@@ -346,7 +346,7 @@ The Send reply sheet SHALL present a Beta badge, a notice that the action is bes
 
 ### Requirement: Tap a notification button configuration sheet
 
-The sheet SHALL show a Beta badge and offer By label, By type, and By position. By label SHALL support multiple label values, the condition text operators with negated operators omitted, and an Ignore case switch. By type SHALL offer Android semantic types and an optional label fallback. A fallback entered in the sheet SHALL use case-insensitive Contains matching. By position SHALL offer 1, 2, and 3, counting only eligible buttons. Add or Update SHALL require a valid target for the selected mode. Label mode requires at least one added non-blank value, and a blank fallback is omitted in type mode.
+The sheet SHALL show a Beta badge with a limitations note underneath and offer By label, By type, and By position. By label SHALL support multiple label values, the condition text operators with negated operators omitted, and an Ignore case switch. By type SHALL offer Android semantic types and an optional label fallback. A fallback entered in the sheet SHALL use case-insensitive Contains matching. By position SHALL offer 1, 2, and 3, counting only eligible buttons. Add or Update SHALL require a valid target for the selected mode. Label mode requires at least one added non-blank value, and a blank fallback is omitted in type mode.
 
 #### Scenario: Confirm a label target
 - **GIVEN** By label is selected with no added values

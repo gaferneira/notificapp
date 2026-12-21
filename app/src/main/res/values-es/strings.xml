@@ -489,6 +489,7 @@
     <string name="action_type_tap_notification_action_description">Pulsa uno de los botones de la notificación, como \"Marcar como leído\"</string>
 
     <!-- Tap notification button configuration -->
+    <string name="tap_action_limitations_note">Solo pulsa botones que funcionan en segundo plano. Se omiten los botones que requieren escribir o abren una pantalla, y los que requieren desbloquear se omiten mientras el teléfono está bloqueado. Revisa los resultados por acción de la notificación para ver si se ejecutó.</string>
     <string name="tap_action_by_label">Por etiqueta</string>
     <string name="tap_action_by_type">Por tipo</string>
     <string name="tap_action_by_position">Por posición</string>

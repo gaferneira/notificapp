@@ -1,5 +1,6 @@
 package dev.gaferneira.notificapp.features.notification
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.Context
@@ -7,6 +8,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
@@ -220,11 +222,22 @@ class NotificappListenerService :
     private fun tapMatchingButton(notification: Notification, target: TapActionTarget): TapResult {
         val buttons = notification.tappableButtons()
         val index = NotificationButtonMatcher.match(buttons.map { it.second }, target)
-        val intent = index?.let { buttons[it].first.actionIntent } ?: return TapResult.NoMatch
+        val action = index?.let { buttons[it].first } ?: return TapResult.NoMatch
+        val intent = action.actionIntent
 
-        intent.send()
-        return TapResult.Tapped
+        return when {
+            requiresUnlock(action) -> TapResult.RequiresUnlock
+            intent == null -> TapResult.NoMatch
+            else -> {
+                intent.send()
+                TapResult.Tapped
+            }
+        }
     }
+
+    private fun requiresUnlock(action: Notification.Action): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        action.isAuthenticationRequired &&
+        getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
 
     private fun findActiveNotification(sbnKey: String): StatusBarNotification? = activeNotifications?.firstOrNull { it.key == sbnKey }
 

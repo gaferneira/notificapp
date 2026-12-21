@@ -43,6 +43,7 @@ class TapNotificationActionExecutor @Inject constructor(
                 TapResult.ListenerDisconnected -> skip(notification, "listener not connected")
                 TapResult.NotificationGone -> skip(notification, "notification no longer live")
                 TapResult.NoMatch -> skip(notification, "no matching button available")
+                TapResult.RequiresUnlock -> skip(notification, "button requires unlocking while the device is locked")
             }
         },
         onFailure = { e ->

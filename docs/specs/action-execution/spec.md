@@ -154,12 +154,12 @@ An executor MAY hand an action off to a longer-lived component (for example, a f
 
 ### Requirement: Capture and redact notification buttons
 
-The system SHALL store each eligible notification button's label and recognized Android semantic type in the order supplied by Android. Buttons with blank labels, contextual actions, and actions with a remote input that accepts free-form text or offers no choices SHALL be excluded.
+The system SHALL store each eligible notification button's label and recognized Android semantic type in the order supplied by Android. Buttons with blank labels, contextual actions, and actions with any remote input SHALL be excluded. On Android 12 and later, actions whose pending intent opens an activity SHALL also be excluded.
 
 #### Scenario: Capture a notification with mixed actions
-- **GIVEN** a notification with Archive, a free-form Reply, a contextual suggestion, and a choice-only input
+- **GIVEN** a notification on Android 12 or later with Archive, a free-form Reply, a contextual suggestion, a choice-only input, an Open button that launches an activity, and Mark as read
 - **WHEN** the notification is captured
-- **THEN** the stored buttons contain Archive and the choice-only action in their original order
+- **THEN** the stored buttons contain only Archive and Mark as read in their original order
 
 #### Scenario: Delete raw content after extraction
 - **GIVEN** a captured notification with stored buttons and a matching rule that deletes raw content after successful extraction
@@ -304,7 +304,7 @@ The system SHALL reply to the source notification through its Android direct-rep
 
 ### Requirement: Tap a notification button
 
-For an enabled `TAP_NOTIFICATION_ACTION` (BETA), the system SHALL look up the live source notification by its `sbnKey` and use the same eligibility filter as [capture](#requirement-capture-and-redact-notification-buttons). Text-input and contextual actions SHALL never be tapped. Label and semantic type matching SHALL select the first eligible match in Android's order. Label matching SHALL use the same text matching semantics as rule conditions. Semantic type matching SHALL try the optional label fallback only when no eligible button has the requested type. Position SHALL count eligible buttons from 1 through 3.
+For an enabled `TAP_NOTIFICATION_ACTION` (BETA), the system SHALL look up the live source notification by its `sbnKey` and use the same eligibility filter as [capture](#requirement-capture-and-redact-notification-buttons). Label and semantic type matching SHALL select the first eligible match in Android's order. Label matching SHALL use the same text matching semantics as rule conditions. Semantic type matching SHALL try the optional label fallback only when no eligible button has the requested type. Position SHALL count eligible buttons from 1 through 3. On Android 12 and later, the system SHALL check whether the matched button requires unlocking while the device is locked before sending its pending intent.
 
 #### Scenario: First matching button dispatched
 - **GIVEN** multiple eligible buttons that match the target
@@ -322,8 +322,13 @@ For an enabled `TAP_NOTIFICATION_ACTION` (BETA), the system SHALL look up the li
 - **THEN** the system dispatches the button with the requested type
 - **AND** if the type is absent, it dispatches the first eligible label match
 
+#### Scenario: Locked device and a button that requires unlocking
+- **GIVEN** an Android 12 or later device is locked and the first eligible match requires authentication
+- **WHEN** the action runs against the live notification
+- **THEN** the system records `SKIPPED` without sending the matched button's pending intent or tapping any other button
+
 #### Scenario: Tap skipped
-- **WHEN** the source has no `sbnKey`, the target configuration is missing or invalid, the listener is disconnected, the notification is no longer live, or the first eligible match is missing or has no pending intent
+- **WHEN** the source has no `sbnKey`, the target configuration is missing or invalid, the listener is disconnected, the notification is no longer live, the first eligible match is missing or has no pending intent, or the live lookup returns `RequiresUnlock`
 - **THEN** the system sends nothing and records `SKIPPED`
 
 #### Scenario: Dispatch fails

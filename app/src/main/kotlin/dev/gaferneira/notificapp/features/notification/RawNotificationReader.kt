@@ -47,9 +47,10 @@ fun StatusBarNotification.toRawData(): RawNotificationData {
  */
 internal fun Notification.tappableButtons(): List<Pair<Action, NotificationButton>> = actions.orEmpty().mapNotNull { action ->
     val label = action.title?.toString()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-    val needsTextInput = action.remoteInputs.orEmpty().any { it.allowFreeFormInput || it.choices.isNullOrEmpty() }
+    val needsInput = !action.remoteInputs.isNullOrEmpty() || !action.dataOnlyRemoteInputs.isNullOrEmpty()
     val contextual = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && action.isContextual
-    if (needsTextInput || contextual) null else action to NotificationButton(label, action.buttonSemanticType())
+    val opensActivity = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && action.actionIntent?.isActivity == true
+    if (needsInput || contextual || opensActivity) null else action to NotificationButton(label, action.buttonSemanticType())
 }
 
 private fun Action.buttonSemanticType(): ButtonSemanticType? {

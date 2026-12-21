@@ -748,6 +748,7 @@
     <string name="action_type_tap_notification_action_description">Press one of the notification\'s buttons, such as \"Mark as read\"</string>
 
     <!-- Tap notification button configuration -->
+    <string name="tap_action_limitations_note">Only taps buttons that work in the background. Buttons that need typing or open a screen are skipped, and buttons that require unlocking are skipped while the phone is locked. Check the notification\'s per-action outcomes to see whether it fired.</string>
     <string name="tap_action_by_label">By label</string>
     <string name="tap_action_by_type">By type</string>
     <string name="tap_action_by_position">By position</string>
