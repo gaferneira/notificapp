@@ -960,6 +960,8 @@
     <string name="webhook_get_notice">Este webhook usa GET: no se envía ninguna carga. Usa parámetros de consulta en el webhook para pasar datos.</string>
     <string name="webhook_section_title">Webhook</string>
     <string name="webhook_new">Nuevo webhook</string>
+    <string name="webhook_template_target">Webhook de la plantilla</string>
+    <string name="webhook_template_target_pending">Se crea al guardar la regla</string>
     <string name="webhook_mode_fields">Campos</string>
     <string name="webhook_mode_template">Plantilla</string>
     <string name="webhook_notification_fields">Campos de la notificación</string>

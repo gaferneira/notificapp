@@ -1140,6 +1140,8 @@
     <string name="webhook_get_notice">This webhook uses GET — no payload is sent. Use query parameters on the webhook to pass data.</string>
     <string name="webhook_section_title">Webhook</string>
     <string name="webhook_new">New webhook</string>
+    <string name="webhook_template_target">Template webhook</string>
+    <string name="webhook_template_target_pending">Created when you save the rule</string>
     <string name="webhook_mode_fields">Fields</string>
     <string name="webhook_mode_template">Template</string>
     <string name="webhook_notification_fields">Notification fields</string>
