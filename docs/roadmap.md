@@ -46,6 +46,7 @@ Sections: **Now** (being built), **Next** (committed direction, rough priority o
 
 ## Now
 
+- **Forward to another device** — a starter template that sends matching notifications to ntfy.sh on a random per-rule topic, covering device-to-device forwarding without SMS ([#5](https://github.com/gaferneira/notificapp/issues/5))
 - **Tap a notification button** — a rule taps the button whose label matches (e.g. "Mark as read") on the live notification ([#6](https://github.com/gaferneira/notificapp/issues/6))
 - **F-Droid main-repository listing** — store descriptions (en-US, es-ES) and screenshots are in `fastlane/metadata/`; track inclusion in the [F-Droid checklist](release/f-droid.md)
 - **30-second README demo GIF** — a synthetic bank alert becomes a row with amount, currency and merchant, then a total and a CSV/JSON export; pair it with a short after-hours noise-control walkthrough

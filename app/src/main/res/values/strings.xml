@@ -1239,6 +1239,8 @@
     <string name="template_flash_codes_description">Flashes the camera torch when a one-time verification code arrives.</string>
     <string name="template_urgent_alerts_name">Wake me for urgent alerts</string>
     <string name="template_urgent_alerts_description">Rings a full alarm when a notification is marked urgent or an emergency, even on silent, unless it says it is not urgent.</string>
+    <string name="template_forward_to_another_device_name">Forward to another device</string>
+    <string name="template_forward_to_another_device_description">Sends matching notifications to another phone or computer through ntfy.sh. Pick the apps in the next step, then install the ntfy app on the other device and subscribe to the topic shown in the Send webhook action. Messages pass through the ntfy.sh server, and sharing this rule shares the topic.</string>
     <string name="template_category_finance">Finance</string>
     <string name="template_category_deliveries">Deliveries</string>
     <string name="template_category_noise">Noise control</string>
