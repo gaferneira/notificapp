@@ -342,11 +342,11 @@ For an enabled `TAP_NOTIFICATION_ACTION` (BETA), the system SHALL look up the li
 #### Scenario: An activity target is available
 
 - **GIVEN** the phone is locked and the action's `locked_behavior` is `"skip"`
-- **THEN** the action SHALL return `SKIPPED`
+- **THEN** the action SHALL return `SKIPPED`, also when the screen is off with a secure lock set, because Android may still be locking
 - **OTHERWISE** Android versions below API 29 or devices with Display over other apps granted SHALL use the direct activity
 - **OTHERWISE** the action SHALL post a one-tap prompt if Notificapp's notification permission, app notification settings, and Open notifications channel allow it, and SHALL return `SKIPPED` if blocked
 
-The direct activity SHALL use the latest incoming target, send it at most once, and expire it after 60 seconds. While unlocked it SHALL stay transparent and wait for window focus before sending. While locked it SHALL provide Unlock and Not now, request keyguard dismissal after focus, and retry once after a quick cancellation. The prompt SHALL use the source's original tap target, expire after 60 seconds, and redact the source title in its public lock-screen version. The companion removal policy SHALL cancel it for user and source-app removals and retain it across rule-driven Dismiss and Snooze.
+With `"skip"`, the direct activity SHALL check the lock again and close without asking to unlock if the phone locked in the meantime. The direct activity SHALL use the latest incoming target, send it at most once, and expire it after 60 seconds. While unlocked it SHALL stay transparent and wait for window focus before sending. While locked it SHALL provide Unlock and Not now, request keyguard dismissal after focus, and retry once after a quick cancellation. The prompt SHALL use the source's original tap target, expire after 60 seconds, and redact the source title in its public lock-screen version. The companion removal policy SHALL cancel it for user and source-app removals and retain it across rule-driven Dismiss and Snooze.
 
 A successful send, direct handoff, or prompt post SHALL record `SUCCESS`. A dispatch exception SHALL record `FAILED`, and coroutine cancellation SHALL propagate. Keyguard cancellation after a direct handoff is logged without changing the recorded outcome.
 

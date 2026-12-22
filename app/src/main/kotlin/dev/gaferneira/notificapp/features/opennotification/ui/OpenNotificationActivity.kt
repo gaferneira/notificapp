@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import dev.gaferneira.notificapp.core.designsystem.theme.NotificappTheme
 import dev.gaferneira.notificapp.features.opennotification.EXTRA_OPEN_APP_NAME
 import dev.gaferneira.notificapp.features.opennotification.EXTRA_OPEN_TARGET
+import dev.gaferneira.notificapp.features.opennotification.EXTRA_SKIP_IF_LOCKED
 import dev.gaferneira.notificapp.features.opennotification.OpenNotificationSession
 import timber.log.Timber
 
@@ -182,9 +183,11 @@ class OpenNotificationActivity : AppCompatActivity() {
 
     private fun isLive(request: OpenNotificationRequest): Boolean {
         if (isFinishing || isDestroyed || requestStore.request !== request) return false
+        // The phone can finish locking after the action chose this route, so "Do nothing" is checked here too.
+        val skip = request.intent.getBooleanExtra(EXTRA_SKIP_IF_LOCKED, false) && keyguard.isDeviceLocked
         val expired = SystemClock.elapsedRealtime() >= request.session.expiresAt
-        if (expired) finish()
-        return !expired && !request.session.consumed
+        if (skip || expired) finish()
+        return !skip && !expired && !request.session.consumed
     }
 
     private fun send(request: OpenNotificationRequest) {

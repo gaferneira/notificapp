@@ -30,7 +30,7 @@ class OpenNotificationActionExecutorTest {
     private val capability = mockk<OpenNotificationCapability>(relaxed = true)
     private val platform = mockk<OpenNotificationPlatform>(relaxUnitFun = true) {
         every { isActivity(target) } returns true
-        every { isDeviceLocked() } returns false
+        every { isLockedOrLocking() } returns false
     }
     private val direct = mockk<OpenNotificationDirectLauncher>(relaxUnitFun = true)
     private val prompt = mockk<OpenNotificationPromptNotifier>()
@@ -69,13 +69,13 @@ class OpenNotificationActionExecutorTest {
         execute(LockedBehavior.SKIP) shouldBe ActionOutcome.SUCCESS
 
         verify(exactly = 1) { platform.send(target) }
-        verify(exactly = 0) { platform.isDeviceLocked() }
+        verify(exactly = 0) { platform.isLockedOrLocking() }
         verify { capability wasNot Called }
     }
 
     @Test
     fun `locked skip does not launch or post`() = runTest {
-        every { platform.isDeviceLocked() } returns true
+        every { platform.isLockedOrLocking() } returns true
         every { capability.canOpenDirectly() } returns true
 
         execute(LockedBehavior.SKIP) shouldBe ActionOutcome.SKIPPED
@@ -86,13 +86,22 @@ class OpenNotificationActionExecutorTest {
 
     @Test
     fun `direct handoff succeeds while locked with ask`() = runTest {
-        every { platform.isDeviceLocked() } returns true
+        every { platform.isLockedOrLocking() } returns true
         every { capability.canOpenDirectly() } returns true
 
         execute() shouldBe ActionOutcome.SUCCESS
 
-        verify(exactly = 1) { direct.launch(target, notification.appName) }
+        verify(exactly = 1) { direct.launch(target, notification.appName, LockedBehavior.ASK) }
         verify { prompt wasNot Called }
+    }
+
+    @Test
+    fun `direct handoff carries skip so the activity can recheck the lock`() = runTest {
+        every { capability.canOpenDirectly() } returns true
+
+        execute(LockedBehavior.SKIP) shouldBe ActionOutcome.SUCCESS
+
+        verify(exactly = 1) { direct.launch(target, notification.appName, LockedBehavior.SKIP) }
     }
 
     @Test
@@ -124,7 +133,7 @@ class OpenNotificationActionExecutorTest {
     @Test
     fun `launch exception fails`() = runTest {
         every { capability.canOpenDirectly() } returns true
-        every { direct.launch(any(), any()) } throws IllegalStateException()
+        every { direct.launch(any(), any(), any()) } throws IllegalStateException()
 
         execute() shouldBe ActionOutcome.FAILED
     }

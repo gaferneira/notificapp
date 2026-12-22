@@ -31,21 +31,21 @@ internal class OpenNotificationActionExecutor @Inject constructor(
         val key = notification.sbnKey ?: return ActionOutcome.SKIPPED
         // This runs in phase one so a Dismiss in the same rule cannot remove the target first.
         val target = controllers.get()?.originalContentIntent(key)
-        return target?.let { dispatch(notification, key, it, plan(it, behavior)) } ?: ActionOutcome.SKIPPED
+        return target?.let { dispatch(notification, key, it, behavior) } ?: ActionOutcome.SKIPPED
     }
 
     private fun dispatch(
         notification: Notification,
         key: String,
         target: OriginalContentIntent,
-        plan: OpenNotificationPlan,
-    ): ActionOutcome = when (plan) {
+        behavior: LockedBehavior,
+    ): ActionOutcome = when (val plan = plan(target, behavior)) {
         OpenNotificationPlan.SendNow -> {
             platform.send(target)
             ActionOutcome.SUCCESS
         }
         OpenNotificationPlan.Direct -> {
-            direct.launch(target, notification.appName)
+            direct.launch(target, notification.appName, behavior)
             ActionOutcome.SUCCESS
         }
         OpenNotificationPlan.Prompt -> {
@@ -59,7 +59,7 @@ internal class OpenNotificationActionExecutor @Inject constructor(
 
     private fun plan(target: OriginalContentIntent, behavior: LockedBehavior): OpenNotificationPlan {
         val isActivity = platform.isActivity(target)
-        val isLocked = isActivity && platform.isDeviceLocked()
+        val isLocked = isActivity && platform.isLockedOrLocking()
         val canLaunch = isActivity && !(isLocked && behavior == LockedBehavior.SKIP)
         val canOpenDirectly = canLaunch && capability.canOpenDirectly()
         val canPrompt = canLaunch && !canOpenDirectly && capability.canPrompt()

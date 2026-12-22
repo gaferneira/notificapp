@@ -121,10 +121,10 @@ class ProcessNotificationActionOrderingTest {
         }
         val platform = mockk<OpenNotificationPlatform> {
             every { isActivity(target) } returns true
-            every { isDeviceLocked() } returns false
+            every { isLockedOrLocking() } returns false
         }
         val capability = mockk<OpenNotificationCapability> { every { canOpenDirectly() } returns true }
-        val launcher = OpenNotificationDirectLauncher { captured, _ ->
+        val launcher = OpenNotificationDirectLauncher { captured, _, _ ->
             captured shouldBe target
             executed += "launch"
         }
