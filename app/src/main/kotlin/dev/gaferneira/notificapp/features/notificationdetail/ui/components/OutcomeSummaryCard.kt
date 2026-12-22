@@ -54,6 +54,14 @@ internal fun OutcomeSummaryCard(outcome: OutcomeSummary, modifier: Modifier = Mo
                 outcome.actions.forEach { ActionChip(it) }
             }
         }
+        if (outcome.openNotificationRequested) {
+            Text(
+                text = stringResource(R.string.open_notification_history_note),
+                modifier = Modifier.padding(top = tokens.spacing.sm),
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textSecondary,
+            )
+        }
         if (onCreateRule != null) {
             Button(
                 onClick = onCreateRule,

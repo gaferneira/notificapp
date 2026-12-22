@@ -25,3 +25,11 @@ internal class AndroidOpenNotificationCapability @Inject constructor(
 
     override fun canPrompt(): Boolean = manager.canPostToChannel(context, OPEN_NOTIFICATION_CHANNEL)
 }
+
+enum class OpenNotificationAvailability { AUTOMATIC, ALERT, BLOCKED }
+
+fun OpenNotificationCapability.availability(): OpenNotificationAvailability = when {
+    canOpenDirectly() -> OpenNotificationAvailability.AUTOMATIC
+    canPrompt() -> OpenNotificationAvailability.ALERT
+    else -> OpenNotificationAvailability.BLOCKED
+}

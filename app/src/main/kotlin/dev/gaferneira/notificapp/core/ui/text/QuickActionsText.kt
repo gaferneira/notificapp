@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.gaferneira.notificapp.R
 import dev.gaferneira.notificapp.core.ui.mapping.defaultLabelRes
+import dev.gaferneira.notificapp.core.ui.mapping.ui
 import dev.gaferneira.notificapp.domain.model.ActionType
 import dev.gaferneira.notificapp.domain.model.QuickActionButton
 import dev.gaferneira.notificapp.domain.model.RuleAction
@@ -28,3 +29,10 @@ internal fun RuleAction.configuredActionText(): String? = when (type) {
     ActionType.SEND_BROADCAST -> stringResource(R.string.action_type_broadcast_summary, getBroadcastPackage() ?: getBroadcastAction())
     else -> null
 }
+
+/** What the action does, for places that show no separate action name: a lock option alone would hide it. */
+@Composable
+internal fun RuleAction.standaloneActionText(): String = when (type) {
+    ActionType.OPEN_NOTIFICATION -> null
+    else -> configuredActionText()
+} ?: stringResource(type.ui().labelRes)
