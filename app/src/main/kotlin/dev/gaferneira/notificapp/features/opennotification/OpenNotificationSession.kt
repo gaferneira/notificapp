@@ -18,6 +18,10 @@ internal class OpenNotificationSession(
     var automaticAt: Long? = automaticAt
         private set
 
+    /** No automatic unlock is left, so only the user can continue. */
+    val needsManualUnlock: Boolean
+        get() = attempts > 0 && automaticAt == null
+
     fun focused(now: Long) {
         if (attempts == 0 && automaticAt == null) automaticAt = now + FOCUS_DELAY_MS
     }

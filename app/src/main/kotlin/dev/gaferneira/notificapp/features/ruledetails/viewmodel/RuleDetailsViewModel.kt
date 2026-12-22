@@ -100,6 +100,7 @@ class RuleDetailsViewModel @Inject constructor(
 
     override fun onEvent(event: UiEvent) {
         when (event) {
+            UiEvent.OnResume -> refreshHealth()
             UiEvent.OnBackClicked -> exit()
             UiEvent.OnEditClicked -> onEditClicked()
             UiEvent.OnSaveToFileClicked,

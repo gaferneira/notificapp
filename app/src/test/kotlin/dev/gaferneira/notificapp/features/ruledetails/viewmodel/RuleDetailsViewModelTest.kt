@@ -848,6 +848,18 @@ class RuleDetailsViewModelTest {
         }
 
         @Test
+        fun `turning notifications on elsewhere clears the open notification issue on resume`() = runTest(testDispatcher) {
+            val vm = healthViewModel(rule.copy(actions = persistentListOf(RuleAction.createOpenNotification("open"))))
+            vm.uiState.value.healthIssues shouldBe listOf(RuleHealthIssue.CannotOpenNotifications)
+
+            every { openNotificationCapability.canPrompt() } returns true
+            vm.onEvent(UiEvent.OnResume)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            vm.uiState.value.healthIssues shouldBe emptyList()
+        }
+
+        @Test
         fun `a rule on an unmonitored app is flagged`() = runTest(testDispatcher) {
             val vm = healthViewModel(bankScoped)
 

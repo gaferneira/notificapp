@@ -132,7 +132,9 @@ class OpenNotificationActivity : AppCompatActivity() {
         if (!isLive(request) || !hasWindowFocus()) return
         // A swipe-only lock is not "device locked", but the target would still open behind it.
         if (keyguard.isKeyguardLocked) {
-            lockedAppName = request.appName.takeIf { keyguard.isDeviceLocked }
+            // Without the unlock screen, a lock that is not "device locked" would stay covered by a transparent window.
+            val needsButton = keyguard.isDeviceLocked || (!dismissing && request.session.needsManualUnlock)
+            lockedAppName = request.appName.takeIf { needsButton }
             if (!dismissing) scheduleAutomaticUnlock(request)
         } else {
             send(request)
@@ -176,6 +178,7 @@ class OpenNotificationActivity : AppCompatActivity() {
                     if (!isLive(request)) return
                     Timber.w("Open notification unlock request failed")
                     dismissing = false
+                    updateFocusedWindow()
                 }
             },
         )

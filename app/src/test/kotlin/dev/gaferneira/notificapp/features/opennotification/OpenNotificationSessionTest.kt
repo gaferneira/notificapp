@@ -41,6 +41,22 @@ class OpenNotificationSessionTest {
     }
 
     @Test
+    fun `the user has to unlock only once no automatic attempt is pending`() {
+        val session = OpenNotificationSession(0L)
+        session.needsManualUnlock shouldBe false
+        session.focused(0L)
+        session.needsManualUnlock shouldBe false
+
+        session.startedDismissal(automatic = true)
+        session.dismissalCancelled(start = 500L, now = 600L, automatic = true)
+        session.needsManualUnlock shouldBe false
+
+        session.startedDismissal(automatic = true)
+        session.dismissalCancelled(start = 1_300L, now = 1_400L, automatic = true)
+        session.needsManualUnlock shouldBe true
+    }
+
+    @Test
     fun `a restored session cannot consume a target twice`() {
         val session = OpenNotificationSession(500L)
         session.consume(1_000L) shouldBe true
