@@ -62,6 +62,14 @@ internal class QaFixture(private val instrumentation: Instrumentation, private v
         drive("post_custom", marker, "title" to title, "text" to "$text $marker")
     }
 
+    /** Schedules `post_open` and waits for command acceptance. Its target displays `Opened <marker>`. */
+    fun postOpen(marker: String, title: String, text: String, delayMs: Long) {
+        drive("post_open", marker, "title" to title, "text" to text, "delay_ms" to delayMs.toString())
+    }
+
+    /** Marker-specific receipts from the delayed `post_open` command and its target. */
+    fun openEvents(): List<String> = shell("logcat -d -s -v raw QaFixture:I").lines()
+
     fun postGrouped(marker: String) {
         drive("post_grouped", marker, "title" to "E2E grouped alert", "text" to "E2E grouped message")
     }
@@ -86,7 +94,7 @@ internal class QaFixture(private val instrumentation: Instrumentation, private v
             if (status != null) check(status == "${statusPrefix}true") { "Fixture failed to $action for $marker" }
             status != null
         }
-        device.waitForIdle()
+        if (action != "post_open") device.waitForIdle()
     }
 
     /**
