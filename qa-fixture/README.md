@@ -83,6 +83,8 @@ Two taps within the same second still produce identical text.
   `<stamp>`. Its immutable content intent targets the non-exported `OpenedActivity`, which has an empty task
   affinity and displays `Opened <marker>`. The intent has no background activity launch opt-in. The `QaFixture`
   log records `Open notification (<marker>) posted=true` when posted and `Opened <marker>` when the target launches.
+  `PostOpenReceiver` posts the same notification at once from a broadcast, without showing a fixture screen. The E2E
+  check uses it after going Home or locking the phone.
 - `clear` cancels pending open posts and all of the fixture's notifications and reports `Cleared all test alerts (<marker>)` (pass a fresh `marker` nonce to wait on).
 - If POST_NOTIFICATIONS is not granted, post actions report `Not posted: POST_NOTIFICATIONS not granted` (no marker in the status).
 

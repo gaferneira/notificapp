@@ -62,12 +62,19 @@ internal class QaFixture(private val instrumentation: Instrumentation, private v
         drive("post_custom", marker, "title" to title, "text" to "$text $marker")
     }
 
-    /** Schedules `post_open` and waits for command acceptance. Its target displays `Opened <marker>`. */
-    fun postOpen(marker: String, title: String, text: String, delayMs: Long) {
-        drive("post_open", marker, "title" to title, "text" to text, "delay_ms" to delayMs.toString())
+    /** Posts from the background, leaving the current screen and lock state alone. Its target displays `Opened <marker>`. */
+    fun postOpen(marker: String, title: String, text: String) {
+        instrumentation.targetContext.sendBroadcast(
+            Intent().setClassName(FIXTURE_PACKAGE, "$FIXTURE_PACKAGE.PostOpenReceiver")
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra("marker", marker).putExtra("title", title).putExtra("text", text),
+        )
+        ui.poll("the fixture to post the open notification for $marker", E2eUi.CAPTURE_TIMEOUT_MS) {
+            "Open notification ($marker) posted=true" in openEvents()
+        }
     }
 
-    /** Marker-specific receipts from the delayed `post_open` command and its target. */
+    /** Marker-specific receipts from [postOpen] and its target. */
     fun openEvents(): List<String> = shell("logcat -d -s -v raw QaFixture:I").lines()
 
     fun postGrouped(marker: String) {
@@ -94,7 +101,7 @@ internal class QaFixture(private val instrumentation: Instrumentation, private v
             if (status != null) check(status == "${statusPrefix}true") { "Fixture failed to $action for $marker" }
             status != null
         }
-        if (action != "post_open") device.waitForIdle()
+        device.waitForIdle()
     }
 
     /**

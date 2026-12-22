@@ -36,7 +36,7 @@ class OpenNotificationE2ETest {
     @Test
     fun opensAutomaticallyFromHome() {
         activateRule(overlayAllowed = true)
-        postAndLeaveFixture()
+        postFromHome()
 
         ui.require(opened, openedText, E2eUi.CAPTURE_TIMEOUT_MS)
     }
@@ -44,7 +44,7 @@ class OpenNotificationE2ETest {
     @Test
     fun opensOnlyAfterTappingAlert() {
         activateRule(overlayAllowed = false)
-        postAndLeaveFixture()
+        postFromHome()
 
         val manager = checkNotNull(e2e.targetContext.getSystemService(NotificationManager::class.java))
         ui.poll("the open notification alert for $marker", E2eUi.CAPTURE_TIMEOUT_MS) {
@@ -65,11 +65,8 @@ class OpenNotificationE2ETest {
     @Test
     fun skipsWhileLocked() {
         activateRule(overlayAllowed = true, behavior = LockedBehavior.SKIP)
-        postAndLock()
+        postWhileLocked()
 
-        ui.poll("the fixture notification to be posted while locked", E2eUi.CAPTURE_TIMEOUT_MS) {
-            "Open notification ($marker) posted=true" in e2e.fixture.openEvents()
-        }
         check(e2e.keyguard.isDeviceLocked) { "Device unlocked before checking the skip" }
         requireTargetStayedClosed()
 
@@ -94,7 +91,7 @@ class OpenNotificationE2ETest {
     @Test
     fun asksToUnlockThenOpens() {
         activateRule(overlayAllowed = true)
-        postAndLock()
+        postWhileLocked()
 
         ui.require(pinEntry, "the PIN prompt shown automatically", E2eUi.CAPTURE_TIMEOUT_MS)
         check(e2e.keyguard.isDeviceLocked) { "The PIN prompt appeared on an unlocked device" }
@@ -140,23 +137,28 @@ class OpenNotificationE2ETest {
         )
     }
 
-    private fun postAndLeaveFixture(delayMs: Long = POST_DELAY_MS) {
-        e2e.fixture.postOpen(marker, title, "QA notification with an open target", delayMs)
-        check(e2e.device.pressHome()) { "Could not press Home before the fixture posted" }
-        ui.waitGone(By.pkg(QaFixture.FIXTURE_PACKAGE), "the fixture after pressing Home")
-        check("Open notification ($marker) posted=true" !in e2e.fixture.openEvents()) { "The fixture posted before Home" }
+    private fun postFromHome() {
+        goHome()
+        post()
     }
 
-    private fun postAndLock() {
+    private fun postWhileLocked() {
         pinSetupAttempted = true
         val result = e2e.fixture.shell("locksettings set-pin $PIN")
         check(e2e.keyguard.isDeviceSecure) { "Could not set the test PIN: $result" }
 
-        postAndLeaveFixture(LOCKED_POST_DELAY_MS)
+        goHome()
         e2e.device.sleep()
-        ui.poll("the device to lock with the screen off") { e2e.keyguard.isDeviceLocked && !e2e.device.isScreenOn }
-        check("Open notification ($marker) posted=true" !in e2e.fixture.openEvents()) { "The fixture posted before the device locked" }
+        ui.poll("the device to lock with the screen off", E2eUi.CAPTURE_TIMEOUT_MS) { e2e.keyguard.isDeviceLocked && !e2e.device.isScreenOn }
+        post()
     }
+
+    private fun goHome() {
+        e2e.fixture.shell("input keyevent KEYCODE_HOME")
+        ui.waitGone(By.pkg(QaFixture.APP_PACKAGE), "Notificapp after pressing Home", E2eUi.CAPTURE_TIMEOUT_MS)
+    }
+
+    private fun post() = e2e.fixture.postOpen(marker, title, "QA notification with an open target")
 
     private fun enterPin() {
         ui.require(pinEntry, "the System UI PIN entry")
@@ -176,10 +178,6 @@ class OpenNotificationE2ETest {
     private companion object {
         const val PIN = "1234"
         const val SYSTEM_UI = "com.android.systemui"
-        const val POST_DELAY_MS = 5_000L
-
-        // Leaves time to go Home, turn the screen off and lock on a slow emulator.
-        const val LOCKED_POST_DELAY_MS = 15_000L
         const val PIN_ENTRY_PROBE_MS = 1_000L
         const val NO_OPEN_WINDOW_MS = 3_000L
     }

@@ -87,7 +87,7 @@ Fixtures must be deterministic: no `System.currentTimeMillis()` or other wall-cl
 
 10. **Send to another app (`SendBroadcastE2ETest`).** Create a Custom broadcast rule through the editor, search for the QA fixture as its explicit destination, and verify that it receives the default title, text, app and package extras. Check that the **Forwarding active** notification appears while the rule is enabled and clears after the rule is deleted.
 
-11. **Open the notification (`OpenNotificationE2ETest`).** Import a fixture-scoped rule and schedule a delayed `post_open` so the fixture can go to the background first.
+11. **Open the notification (`OpenNotificationE2ETest`).** Import a fixture-scoped rule, go Home or lock the phone, and only then have the fixture post from the background.
 
     - With overlay access allowed, press Home and verify that `Opened <marker>` appears without a tap.
     - With overlay access denied, verify that the target stays closed until you tap the **Tap to open Notificapp QA Fixture** row in the shade.
