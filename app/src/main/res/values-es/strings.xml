@@ -482,6 +482,17 @@
     <string name="action_type_flash_description">Hace parpadear el flash de la cámara cuando esta regla coincide</string>
     <string name="action_type_webhook_label">Enviar webhook</string>
     <string name="action_type_webhook_description">Envía los datos de la notificación mediante POST a un webhook configurado</string>
+    <string name="action_type_open_notification_label">Abrir la notificación</string>
+    <string name="action_type_open_notification_description">Abre lo mismo que al tocarla</string>
+    <string name="open_notification_summary_ask">Te pide que desbloquees el dispositivo si está bloqueado</string>
+    <string name="open_notification_summary_skip">No hace nada si el dispositivo está bloqueado</string>
+    <string name="open_notification_action_summary">%1$s (%2$s)</string>
+    <string name="open_notification_channel">Abrir notificaciones</string>
+    <string name="open_notification_prompt">Toca para abrir %1$s</string>
+    <string name="open_notification_unlock_title">Desbloquea para abrir %1$s</string>
+    <string name="open_notification_unlock">Desbloquear</string>
+    <string name="open_notification_not_now">Ahora no</string>
+    <string name="open_notification_outcome_requested">Solicitado</string>
     <string name="action_type_broadcast_label">Enviar a otra app</string>
     <string name="action_type_broadcast_summary">Enviar a otra app (%1$s)</string>
     <string name="action_type_broadcast_description">Pasa la notificación a Tasker, Home Assistant, ntfy u otra app de este teléfono.</string>

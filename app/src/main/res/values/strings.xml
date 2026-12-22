@@ -741,6 +741,17 @@
     <string name="action_type_flash_description">Blink the camera flash when this rule matches</string>
     <string name="action_type_webhook_label">Send webhook</string>
     <string name="action_type_webhook_description">POST notification data to a configured webhook</string>
+    <string name="action_type_open_notification_label">Open the notification</string>
+    <string name="action_type_open_notification_description">Opens what you\'d get by tapping it</string>
+    <string name="open_notification_summary_ask">Asks you to unlock if locked</string>
+    <string name="open_notification_summary_skip">Does nothing if locked</string>
+    <string name="open_notification_action_summary">%1$s (%2$s)</string>
+    <string name="open_notification_channel">Open notifications</string>
+    <string name="open_notification_prompt">Tap to open %1$s</string>
+    <string name="open_notification_unlock_title">Unlock to open %1$s</string>
+    <string name="open_notification_unlock">Unlock</string>
+    <string name="open_notification_not_now">Not now</string>
+    <string name="open_notification_outcome_requested">Requested</string>
     <string name="action_type_broadcast_label">Send to another app</string>
     <string name="action_type_broadcast_summary">Send to another app (%1$s)</string>
     <string name="action_type_broadcast_description">Pass the notification to Tasker, Home Assistant, ntfy or another app on this phone.</string>

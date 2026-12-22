@@ -9,6 +9,7 @@ import dev.gaferneira.notificapp.domain.model.QuickActionButton
 import dev.gaferneira.notificapp.domain.model.RuleAction
 import dev.gaferneira.notificapp.domain.model.getBroadcastAction
 import dev.gaferneira.notificapp.domain.model.getBroadcastPackage
+import dev.gaferneira.notificapp.domain.model.getLockedBehavior
 import dev.gaferneira.notificapp.domain.model.getQuickActionButtons
 import dev.gaferneira.notificapp.domain.model.getTapActionTarget
 
@@ -23,6 +24,7 @@ internal fun List<QuickActionButton>.quickActionsSummaryText(): String? {
 internal fun RuleAction.configuredActionText(): String? = when (type) {
     ActionType.TAP_NOTIFICATION_ACTION -> getTapActionTarget()?.summaryText()
     ActionType.QUICK_ACTIONS -> getQuickActionButtons().quickActionsSummaryText()
+    ActionType.OPEN_NOTIFICATION -> getLockedBehavior().summaryText()
     ActionType.SEND_BROADCAST -> stringResource(R.string.action_type_broadcast_summary, getBroadcastPackage() ?: getBroadcastAction())
     else -> null
 }

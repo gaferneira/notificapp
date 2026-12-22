@@ -151,7 +151,8 @@ private fun ActionSheetForType(
                 onSave = onSave,
                 onDismiss = onSheetDismiss,
             )
-        ActionType.DISMISS_NOTIFICATION, null -> Unit
+        // The lock-behavior sheet is added in work unit 2.
+        ActionType.OPEN_NOTIFICATION, ActionType.DISMISS_NOTIFICATION, null -> Unit
     }
 }
 
