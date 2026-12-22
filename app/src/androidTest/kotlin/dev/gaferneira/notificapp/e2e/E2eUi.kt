@@ -118,6 +118,8 @@ internal class E2eUi(val device: UiDevice, val targetContext: Context) {
         val deadline = System.nanoTime() + timeoutMs * NANOS_PER_MS
         while (!condition()) {
             if (System.nanoTime() > deadline) {
+                dropCachedNodes()
+                if (condition()) return
                 throw AssertionError("Timed out after ${timeoutMs}ms waiting for $description")
             }
             device.waitForIdle(POLL_INTERVAL_MS)
